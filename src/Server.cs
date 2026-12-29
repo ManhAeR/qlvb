@@ -1227,9 +1227,14 @@ static class App
             db.ExecPhu("UPDATE users SET tbDaDoc=MAX(IFNULL(tbDaDoc,''),?) WHERE id=?", luc.Length == 0 || string.CompareOrdinal(luc, nay) > 0 ? nay : luc, u["id"]);
             return Ok();
         }
-        if (a == "names" && m == "GET")
-            // Danh sách cán bộ đang hoạt động để chọn người xử lý (không kèm thông tin nhạy cảm)
-            return J(db.Query("SELECT fullname, username, role FROM users WHERE active=1 ORDER BY CASE role WHEN 'canbo' THEN 0 WHEN 'vanthu' THEN 1 WHEN 'lanhdao' THEN 2 ELSE 3 END, fullname"));
+        if (a == "names" && seg.Length == 1 && m == "GET")
+        {
+            // Danh sách cán bộ để chọn người xử lý / thống kê (không kèm thông tin nhạy cảm; ?tatCa=1 gồm cả tài khoản đã khóa)
+            bool tatCa = r.Q("tatCa") == "1";
+            return J(db.Query("SELECT fullname, username, role" + (tatCa ? ", active" : "") + ", IFNULL(toCongTac,'') AS toCongTac FROM users" +
+                (tatCa ? "" : " WHERE active=1") +
+                " ORDER BY " + (tatCa ? "active DESC, " : "") + "CASE role WHEN 'canbo' THEN 0 WHEN 'vanthu' THEN 1 WHEN 'lanhdao' THEN 2 ELSE 3 END, fullname"));
+        }
         // Trang hỏi trước khi đính kèm tệp cho văn bản mật (tren: người hỏi đang ngồi tại máy chủ)
         if (a == "kiem-tra-internet" && seg.Length == 1 && m == "GET")
             return J(new Dictionary<string, object> { { "mayChu", MangMay.Internet() }, { "tren", IsLocalRequest(r) } });

@@ -1464,6 +1464,31 @@ try {
   [void](Api $ad DELETE "/api/users/$bgAId")
   [void](Api $ad DELETE "/api/users/$bgBId")
   [void](Api $ad DELETE "/api/users/$bgCId")
+
+  Nhom 'Đợt 2.3: Mở rộng GET /api/names (toCongTac & tatCa=1)'
+  [void](Api $ad POST '/api/users' @{ username = 'tst_to_1'; fullname = 'Cán Bộ Tổ A'; password = $pw; role = 'canbo'; toCongTac = 'Tổ Nghiệp Vụ' })
+  [void](Api $ad POST '/api/users' @{ username = 'tst_to_2'; fullname = 'Cán Bộ Tổ B'; password = $pw; role = 'canbo'; toCongTac = 'Tổ Lưu Trữ' })
+  $toAId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_to_1' }).id
+  $toBId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_to_2' }).id
+  [void](Api $ad PUT "/api/users/$toBId" @{ active = $false })
+
+  $rNames = Api $vtLk GET '/api/names'
+  $nmAct = @($rNames.json)
+  $uAct = @($nmAct | Where-Object { $_.username -eq 'tst_to_1' })[0]
+  $uLockInDef = @($nmAct | Where-Object { $_.username -eq 'tst_to_2' })
+  $nhayCamDef = @($uAct.PSObject.Properties.Name | Where-Object { $_ -in 'pwhash', 'salt', 'soDienThoai', 'email', 'noiO', 'ngaySinh' })
+  Check ($rNames.code -eq 200 -and $null -ne $uAct -and $uAct.toCongTac -eq 'Tổ Nghiệp Vụ' -and $uLockInDef.Count -eq 0 -and $nhayCamDef.Count -eq 0) 'GET /api/names trả về toCongTac của tài khoản active, loại tài khoản khóa và không kèm thông tin nhạy cảm'
+
+  $rNamesAll = Api $vtLk GET '/api/names?tatCa=1'
+  $nmAll = @($rNamesAll.json)
+  $uAllAct = @($nmAll | Where-Object { $_.username -eq 'tst_to_1' })[0]
+  $uAllLock = @($nmAll | Where-Object { $_.username -eq 'tst_to_2' })[0]
+  $nhayCamAll = @($uAllLock.PSObject.Properties.Name | Where-Object { $_ -in 'pwhash', 'salt', 'soDienThoai', 'email', 'noiO', 'ngaySinh' })
+  Check ($rNamesAll.code -eq 200 -and $null -ne $uAllAct -and $uAllAct.active -eq 1 -and $uAllAct.toCongTac -eq 'Tổ Nghiệp Vụ' -and $null -ne $uAllLock -and $uAllLock.active -eq 0 -and $uAllLock.toCongTac -eq 'Tổ Lưu Trữ' -and $nhayCamAll.Count -eq 0) 'GET /api/names?tatCa=1 trả về cả tài khoản hoạt động/bị khóa kèm active, toCongTac và không kèm thông tin nhạy cảm'
+
+  # Dọn tài khoản tạm
+  [void](Api $ad DELETE "/api/users/$toAId")
+  [void](Api $ad DELETE "/api/users/$toBId")
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}
