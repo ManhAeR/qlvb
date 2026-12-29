@@ -4756,15 +4756,22 @@ static class Launcher
         return null;
     }
 
-    // "192.168.1.10" -> "http://192.168.1.10:8080" ; "may-chu:9000" -> "http://may-chu:9000"
+    // "192.168.1.10" -> "http://192.168.1.10:8080" ; "may-chu:9000" -> "http://may-chu:9000" ; sai cú pháp / ký tự nguy hiểm -> ""
     public static string NormalizeUrl(string a)
     {
-        a = Regex.Replace(a ?? "", @"\s+", "").TrimEnd('/');
+        a = a ?? "";
+        if (a.IndexOf('"') >= 0 || a.IndexOf('\\') >= 0 || Regex.IsMatch(a, @"[\x00-\x1f\x7f]")) return "";
+        a = a.Replace(" ", "").TrimEnd('/');
         if (a == "") a = "localhost:8080";
         if (!Regex.IsMatch(a, "^https?://", RegexOptions.IgnoreCase)) a = "http://" + a;
         a = Regex.Replace(a, "^https?://", x => x.Value.ToLowerInvariant(), RegexOptions.IgnoreCase);   // "HTTP://..." cũng nhận
         a = Regex.Match(a, "^https?://[^/?#]*").Value;   // dán cả địa chỉ trang từ trình duyệt: chỉ lấy máy chủ và cổng
-        return Regex.IsMatch(a, @":\d+$") ? a : a + ":8080";
+        if (!Regex.IsMatch(a, @":\d+$")) a = a + ":8080";
+        Uri uri;
+        if (!Regex.IsMatch(a, @"^https?://[A-Za-z0-9.\-:\[\]]+$") || !Uri.TryCreate(a, UriKind.Absolute, out uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) || uri.Host.Length == 0 || !string.IsNullOrEmpty(uri.UserInfo))
+            return "";
+        return a;
     }
 
     // Nội dung /api/me của máy chủ ở địa chỉ này; null nếu không kết nối được hoặc phần mềm khác trả lời ở cổng đó
@@ -5077,6 +5084,7 @@ static class Launcher
             url = HoiDiaChi(addr, saved, tim);
             if (url == null) return;
         }
+        if (string.IsNullOrEmpty(url)) { Console.WriteLine("  [LỖI] Địa chỉ máy chủ không hợp lệ."); return; }
         if (!quiet || TestServer(url))
         {
             // Nhập bằng IP: nếu gọi được máy chủ bằng TÊN MÁY thì dùng tên (máy chủ đổi IP vẫn vào được)
@@ -5110,8 +5118,10 @@ static class Launcher
             {
                 try
                 {
-                    KhayMayTram.SetAutoStart(true, url);
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ExePath, "khay-tram \"" + url + "\"")
+                    string safeUrl = KhayMayTram.ChuanHoaUrlAnToan(url);
+                    if (safeUrl.Length == 0) throw new ArgumentException("Địa chỉ máy chủ không hợp lệ.");
+                    KhayMayTram.SetAutoStart(true, safeUrl);
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ExePath, "khay-tram \"" + safeUrl + "\"")
                     {
                         UseShellExecute = true,
                         WorkingDirectory = Path.GetDirectoryName(ExePath)

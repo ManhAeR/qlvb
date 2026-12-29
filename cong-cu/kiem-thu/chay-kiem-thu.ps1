@@ -1786,6 +1786,15 @@ try {
   $cipherUni = [Text.Encoding]::Unicode.GetString($cipherBytes)
   $decText = [Text.Encoding]::UTF8.GetString($decBytes)
   Check ($cipherBytes.Length -gt $plainBytes.Length -and -not $cipherUtf8.Contains($tokMau) -and -not $cipherUni.Contains($tokMau) -and $decText -eq $mauJson) 'KhayMayTram.MaHoaDpapi/GiaiMaDpapi mã hóa khứ hồi đúng và bản mã không lộ token'
+  $chuanUrl = $khayType.GetMethod('ChuanHoaUrlAnToan')
+  $normUrl = $asmS.GetType('Launcher').GetMethod('NormalizeUrl')
+  $uBad1 = $normUrl.Invoke($null, @('http://127.0.0.1:8080"calc.exe'))
+  $uBad2 = $normUrl.Invoke($null, @('http://127.0.0.1:8080\'))
+  $uBad3 = $chuanUrl.Invoke($null, @('http://127.0.0.1:8080"calc.exe'))
+  $uBad4 = $chuanUrl.Invoke($null, @('http://127.0.0.1:8080\'))
+  $uOk1 = $chuanUrl.Invoke($null, @('http://127.0.0.1:8080'))
+  $uOk2 = $chuanUrl.Invoke($null, @('http://[::1]:8080'))
+  Check ($uBad1 -eq '' -and $uBad2 -eq '' -and $uBad3 -eq '' -and $uBad4 -eq '' -and $uOk1 -ceq 'http://127.0.0.1:8080' -and $uOk2 -ceq 'http://[::1]:8080') 'NormalizeUrl/ChuanHoaUrlAnToan chặn dấu ngoặc kép & gạch chéo ngược, chấp nhận IPv4/IPv6 hợp lệ'
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}

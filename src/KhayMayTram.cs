@@ -10,6 +10,7 @@ using System.IO;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -177,12 +178,28 @@ static class KhayMayTram
                 k.DeleteValue(REG_VAL, false);
                 return;
             }
-            string u = (url ?? "").Trim().TrimEnd('/');
+            string u = ChuanHoaUrlAnToan(url);
+            if (u.Length == 0) throw new ArgumentException("Địa chỉ máy chủ không hợp lệ.");
             k.SetValue(REG_VAL, "\"" + ExePath + "\" khay-tram \"" + u + "\"", RegistryValueKind.String);
         }
     }
 
-    // ===================== Tiện ích HTTP & phiên bản =====================
+    // ===================== Tiện ích HTTP, URL & phiên bản =====================
+    static bool UrlHopLe(string url)
+    {
+        if (string.IsNullOrEmpty(url)) return false;
+        if (url.IndexOf('"') >= 0 || url.IndexOf('\\') >= 0 || Regex.IsMatch(url, @"[\x00-\x1f\x7f]")) return false;
+        if (!Regex.IsMatch(url, @"^https?://[A-Za-z0-9.\-:\[\]]+$")) return false;
+        Uri uri;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out uri)) return false;
+        return (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) && uri.Host.Length > 0 && string.IsNullOrEmpty(uri.UserInfo);
+    }
+
+    public static string ChuanHoaUrlAnToan(string raw)
+    {
+        string u = Launcher.NormalizeUrl(raw);
+        return UrlHopLe(u) ? u.TrimEnd('/') : "";
+    }
     static string ChuanPhienBan(string v)
     {
         if (string.IsNullOrEmpty(v)) return null;
@@ -221,12 +238,12 @@ static class KhayMayTram
         ni.Text = text;
     }
 
-    static string DocBodyLoi(WebException ex)
+    static string DocBodyLoi(WebResponse resp)
     {
         try
         {
-            if (ex.Response == null) return "";
-            using (var s = ex.Response.GetResponseStream())
+            if (resp == null) return "";
+            using (var s = resp.GetResponseStream())
             {
                 if (s == null) return "";
                 using (var sr = new StreamReader(s, Encoding.UTF8))
@@ -236,9 +253,9 @@ static class KhayMayTram
         catch { return ""; }
     }
 
-    static int MaHttp(WebException ex)
+    static int MaHttp(WebResponse resp)
     {
-        var r = ex.Response as HttpWebResponse;
+        var r = resp as HttpWebResponse;
         return r != null ? (int)r.StatusCode : 0;
     }
 
@@ -277,20 +294,23 @@ static class KhayMayTram
         }
         catch (WebException ex)
         {
-            string body = DocBodyLoi(ex);
-            try
+            using (var resp = ex.Response)
             {
-                var d = App.Json.DeserializeObject(body) as Dictionary<string, object>;
-                string e = Str(d, "error");
-                if (e.Length > 0) { errMsg = e; return null; }
+                string body = DocBodyLoi(resp);
+                try
+                {
+                    var d = App.Json.DeserializeObject(body) as Dictionary<string, object>;
+                    string e = Str(d, "error");
+                    if (e.Length > 0) { errMsg = e; return null; }
+                }
+                catch { }
+                int code = MaHttp(resp);
+                if (code == 401) errMsg = "Sai tên đăng nhập hoặc mật khẩu.";
+                else if (code == 403) errMsg = "Tài khoản cần đổi mật khẩu trên phần mềm web trước khi bật nhắc việc.";
+                else if (code == 429) errMsg = "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút.";
+                else errMsg = "Không kết nối được tới máy chủ. Vui lòng kiểm tra mạng hoặc địa chỉ máy chủ.";
+                return null;
             }
-            catch { }
-            int code = MaHttp(ex);
-            if (code == 401) errMsg = "Sai tên đăng nhập hoặc mật khẩu.";
-            else if (code == 403) errMsg = "Tài khoản cần đổi mật khẩu trên phần mềm web trước khi bật nhắc việc.";
-            else if (code == 429) errMsg = "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút.";
-            else errMsg = "Không kết nối được tới máy chủ. Vui lòng kiểm tra mạng hoặc địa chỉ máy chủ.";
-            return null;
         }
         catch (Exception)
         {
@@ -318,7 +338,10 @@ static class KhayMayTram
                 return data != null ? (int)rs.StatusCode : 0;
             }
         }
-        catch (WebException ex) { return MaHttp(ex); }
+        catch (WebException ex)
+        {
+            using (var resp = ex.Response) return MaHttp(resp);
+        }
         catch { return 0; }
     }
 
@@ -335,6 +358,10 @@ static class KhayMayTram
             rq.Headers["X-VBD"] = "1";
             rq.Headers["X-VBD-Tram"] = token;
             using (var rs = rq.GetResponse()) { }
+        }
+        catch (WebException ex)
+        {
+            if (ex.Response != null) { try { ex.Response.Close(); } catch { } }
         }
         catch { }
     }
@@ -488,7 +515,16 @@ static class KhayMayTram
                     MessageBoxIcon.Warning);
                 return;
             }
-            string url = Launcher.NormalizeUrl(rawUrl).TrimEnd('/');
+            string url = ChuanHoaUrlAnToan(rawUrl);
+            if (url.Length == 0)
+            {
+                MessageBox.Show(
+                    "Địa chỉ máy chủ không hợp lệ. Vui lòng chạy lại \"Quản lý văn bản đến.exe\" và chọn Máy trạm để kết nối lại.",
+                    "Quản lý văn bản – nhắc việc",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
             string token = "";
             string fullname = "";
             if (luu != null && string.Equals(savedUrl, url, StringComparison.OrdinalIgnoreCase))
@@ -530,6 +566,7 @@ static class KhayMayTram
         string ngayBaoHan = "";
         bool daBaoHetHan = false;
         bool dangHoiDangNhap = false;
+        bool choKhoiDongLai = false;
         bool thoat = false;
         int dangKiem = 0;
 
@@ -612,11 +649,14 @@ static class KhayMayTram
                 }
                 try
                 {
-                    Process.Start(new ProcessStartInfo(ExePath, "khay-tram \"" + url + "\"")
+                    if (UrlHopLe(url))
                     {
-                        UseShellExecute = true,
-                        WorkingDirectory = Root
-                    });
+                        Process.Start(new ProcessStartInfo(ExePath, "khay-tram \"" + url + "\"")
+                        {
+                            UseShellExecute = true,
+                            WorkingDirectory = Root
+                        });
+                    }
                 }
                 catch { }
             }
@@ -631,6 +671,7 @@ static class KhayMayTram
             dangHoiDangNhap = false;
             if (dn == null)
             {
+                if (choKhoiDongLai) { thoatSach(true); return; }
                 if (token.Length == 0) thoatSach(false);
                 return;
             }
@@ -640,6 +681,7 @@ static class KhayMayTram
             daBaoMoi = "";
             ngayBaoHan = "";
             GhiLuu(url, token, fullname);
+            if (choKhoiDongLai) { thoatSach(true); return; }
             DatTooltip(ni, "Nhắc việc Quản lý văn bản – " + fullname);
             kiemTra(false);
         };
@@ -705,7 +747,12 @@ static class KhayMayTram
                     }
                     if (canKhoiDongLai)
                     {
-                        trenUi(() => thoatSach(true));
+                        trenUi(() =>
+                        {
+                            if (thoat) return;
+                            if (dangHoiDangNhap) { choKhoiDongLai = true; return; }
+                            thoatSach(true);
+                        });
                         return;
                     }
 
