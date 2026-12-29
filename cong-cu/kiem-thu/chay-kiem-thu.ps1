@@ -1685,6 +1685,86 @@ try {
   [void](Api $ad POST '/api/login' @{ username = 'quantri'; password = $pw })
   $rSkRest = Api $ad GET '/api/suc-khoe'
   Check ($rRestSk.code -eq 200 -and $rSkRest.code -eq 200 -and $rSkRest.json.oDia.tongBytes -gt 0 -and $rSkRest.json.csdlBytes -gt 0) 'sau khôi phục sao lưu DB, GET /api/suc-khoe trả 200 cleanly'
+
+  Nhom 'Đợt 4.2: API nhắc việc Máy trạm'
+  [void](Api $ad POST '/api/users' @{ username = 'tst_tramcb_1'; fullname = 'Cán Bộ Trạm Thử'; password = $pw; role = 'canbo' })
+  [void](Api $ad POST '/api/users' @{ username = 'tst_tramvt_1'; fullname = 'Văn Thư Trạm Thử'; password = $pw; role = 'vanthu' })
+  [void](Api $ad POST '/api/users' @{ username = 'tst_tramdmk_1'; fullname = 'Người Đổi MK Trạm'; password = '123456'; role = 'canbo'; phaiDoiMatKhau = $true })
+  [void](Api $ad POST '/api/users' @{ username = 'tst_tramlk_1'; fullname = 'Thử Khóa Trạm'; password = $pw; role = 'canbo' })
+  $trUsers = @((Api $ad GET '/api/users').json)
+  $trCbId = ($trUsers | Where-Object { $_.username -eq 'tst_tramcb_1' }).id
+  $trVtId = ($trUsers | Where-Object { $_.username -eq 'tst_tramvt_1' }).id
+  $trDmkId = ($trUsers | Where-Object { $_.username -eq 'tst_tramdmk_1' }).id
+  $trLockId = ($trUsers | Where-Object { $_.username -eq 'tst_tramlk_1' }).id
+
+  Check ((Api (Phien) POST '/api/tram-nhac/dang-nhap' @{ username = 'tst_tramcb_1'; password = $pw } @{ 'X-Khac' = '1' }).code -eq 403) 'dang-nhap thiếu X-VBD -> 403'
+  Check ((Api (Phien) POST '/api/tram-nhac/dang-nhap' @{ username = 'tst_tramcb_1'; password = 'sai-mat-khau' }).code -eq 401) 'dang-nhap sai mật khẩu -> 401'
+  Check ((Api (Phien) POST '/api/tram-nhac/dang-nhap' @{ username = 'tst_tramdmk_1'; password = '123456' }).code -eq 403) 'dang-nhap tài khoản doiMk=1 -> 403'
+
+  $etTram0 = (Api $ad GET '/api/docs').headers['ETag']
+  $rTrCb1 = Api (Phien) POST '/api/tram-nhac/dang-nhap' @{ username = 'tst_tramcb_1'; password = $pw; tenMay = 'MAY-CB-01' }
+  $rTrCb2 = Api (Phien) POST '/api/tram-nhac/dang-nhap' @{ username = 'tst_tramcb_1'; password = $pw; tenMay = 'MAY-CB-02' }
+  $rTrVt1 = Api (Phien) POST '/api/tram-nhac/dang-nhap' @{ username = 'tst_tramvt_1'; password = $pw; tenMay = 'MAY-VT-01' }
+  $etTramDn = (Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $etTram0 }).code
+  $tokCb1 = $rTrCb1.json.token
+  $tokCb2 = $rTrCb2.json.token
+  $tokVt1 = $rTrVt1.json.token
+  Check ($rTrCb1.code -eq 200 -and $tokCb1 -match '^[0-9a-f]{64}$' -and $rTrCb1.json.fullname -eq 'Cán Bộ Trạm Thử' -and $rTrCb1.json.role -eq 'canbo' -and $rTrCb1.json.phienBan -eq $pb -and $etTramDn -eq 304) 'dang-nhap hợp lệ -> 200, token 64-hex, fullname, role, phienBan, không phá ETag GET /api/docs'
+
+  $rVtBase = Api (Phien) GET '/api/tram-nhac/tom-tat' $null @{ 'X-VBD-Tram' = $tokVt1 }
+  $vtBaseQuaHan = [int]$rVtBase.json.quaHan
+  $vtBaseDenHan = [int]$rVtBase.json.denHan
+  $qua = (Get-Date).AddDays(-2).ToString('yyyy-MM-dd')
+  [void](Api $ad POST '/api/docs' @{ soDen = 4201; ngayDen = $nay; soKyHieu = '4201/TR'; coQuan = 'CQ TR'; trichYeu = 'TRAM_SECRET_ASSIGNED_OVERDUE'; nguoiXL = 'Cán Bộ Trạm Thử'; hanXL = $qua })
+  [void](Api $ad POST '/api/docs' @{ soDen = 4202; ngayDen = $nay; soKyHieu = '4202/TR'; coQuan = 'CQ TR'; trichYeu = 'TRAM_SECRET_ASSIGNED_TODAY'; nguoiXL = 'Cán Bộ Trạm Thử'; hanXL = $nay })
+  [void](Api $ad POST '/api/docs' @{ soDen = 4203; ngayDen = $nay; soKyHieu = '4203/TR'; coQuan = 'CQ TR'; trichYeu = 'TRAM_SECRET_UNASSIGNED_OVERDUE'; nguoiXL = 'Văn Thư Trạm Thử'; hanXL = $qua })
+  [void](Api $ad POST '/api/docs' @{ soDen = 4204; ngayDen = $nay; soKyHieu = '4204/TR'; coQuan = 'CQ TR'; trichYeu = 'TRAM_SECRET_DONE_OVERDUE'; nguoiXL = 'Cán Bộ Trạm Thử'; hanXL = $qua; trangThai = 'Đã xử lý'; ngayXong = $nay })
+
+  $etTram1 = (Api $ad GET '/api/docs').headers['ETag']
+  $rTtCb = Api (Phien) GET '/api/tram-nhac/tom-tat' $null @{ 'X-VBD-Tram' = $tokCb1 }
+  $rTtVt = Api (Phien) GET '/api/tram-nhac/tom-tat' $null @{ 'X-VBD-Tram' = $tokVt1 }
+  $ttCbJson = ($rTtCb.json | ConvertTo-Json -Compress)
+  Check ($rTtCb.code -eq 200 -and $rTtCb.json.fullname -eq 'Cán Bộ Trạm Thử' -and $rTtCb.json.phienBan -eq $pb -and [int]$rTtCb.json.quaHan -eq 1 -and [int]$rTtCb.json.denHan -eq 1 -and [int]$rTtCb.json.soMoi -ge 2 -and $rTtCb.json.mucMoiNhat.Length -gt 0 -and -not $ttCbJson.Contains('trichYeu') -and -not $ttCbJson.Contains('TRAM_SECRET')) 'canbo GET /api/tram-nhac/tom-tat đếm đúng VB được giao, không lộ trichYeu/nội dung'
+  Check ($rTtVt.code -eq 200 -and [int]$rTtVt.json.quaHan -eq ($vtBaseQuaHan + 2) -and [int]$rTtVt.json.denHan -eq ($vtBaseDenHan + 1)) 'vanthu GET /api/tram-nhac/tom-tat đếm toàn cơ quan'
+
+  # Token trạm là read-only scope: không dùng được ở API khác
+  Check ((Api (Phien) GET '/api/docs' $null @{ 'X-VBD-Tram' = $tokVt1 }).code -eq 401) 'X-VBD-Tram gọi GET /api/docs không cookie -> 401'
+  Check ((Api (Phien) POST '/api/docs' @{ soDen = 4299; ngayDen = $nay; trichYeu = 'X' } @{ 'X-VBD' = '1'; 'X-VBD-Tram' = $tokVt1 }).code -eq 401) 'X-VBD-Tram gọi POST /api/docs không cookie -> 401'
+  Check ((Api (Phien) GET '/api/tram-nhac/tom-tat' $null @{ 'X-VBD-Tram' = ('0' * 64) }).code -eq 401) 'token trạm sai -> 401'
+
+  # Ghi tram_token dùng ExecPhu: không phá ETag của GET /api/docs (so với sau khi tạo VB)
+  $rDelTok1 = Api (Phien) DELETE '/api/tram-nhac' $null @{ 'X-VBD' = '1'; 'X-VBD-Tram' = $tokCb1 }
+  $etTram2 = (Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $etTram1 }).code
+  Check ($rDelTok1.code -eq 200 -and [int]$rDelTok1.json.daThuHoi -eq 1 -and (Api (Phien) GET '/api/tram-nhac/tom-tat' $null @{ 'X-VBD-Tram' = $tokCb1 }).code -eq 401 -and (Api (Phien) GET '/api/tram-nhac/tom-tat' $null @{ 'X-VBD-Tram' = $tokCb2 }).code -eq 200 -and $etTram2 -eq 304) 'DELETE bằng X-VBD-Tram thu hồi đúng 1 token, không phá ETag GET /api/docs'
+  Check ((Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $etTram0 }).code -eq 200) 'ETag ban đầu đã thay đổi do thêm VB (xác nhận kiểm tra ETag hoạt động)'
+
+  # Thu hồi qua cookie và phân quyền admin ?userId=
+  $sessTrCb = Phien; [void](Api $sessTrCb POST '/api/login' @{ username = 'tst_tramcb_1'; password = $pw })
+  $tokCb3 = (Api (Phien) POST '/api/tram-nhac/dang-nhap' @{ username = 'tst_tramcb_1'; password = $pw; tenMay = 'MAY-CB-03' }).json.token
+  Check ((Api $sessTrCb DELETE "/api/tram-nhac?userId=$trVtId").code -eq 403) 'canbo thu hồi token người khác -> 403'
+  $rDelSelf = Api $sessTrCb DELETE '/api/tram-nhac'
+  Check ($rDelSelf.code -eq 200 -and [int]$rDelSelf.json.daThuHoi -eq 2 -and (Api (Phien) GET '/api/tram-nhac/tom-tat' $null @{ 'X-VBD-Tram' = $tokCb2 }).code -eq 401 -and (Api (Phien) GET '/api/tram-nhac/tom-tat' $null @{ 'X-VBD-Tram' = $tokCb3 }).code -eq 401 -and (Api (Phien) GET '/api/tram-nhac/tom-tat' $null @{ 'X-VBD-Tram' = $tokVt1 }).code -eq 200) 'DELETE bằng cookie tự thu hồi toàn bộ token của mình, không ảnh hưởng người khác'
+  $rDelAd = Api $ad DELETE "/api/tram-nhac?userId=$trVtId"
+  Check ($rDelAd.code -eq 200 -and [int]$rDelAd.json.daThuHoi -eq 1 -and (Api (Phien) GET '/api/tram-nhac/tom-tat' $null @{ 'X-VBD-Tram' = $tokVt1 }).code -eq 401) 'admin DELETE ?userId= thu hồi toàn bộ token của người khác'
+
+  # Đổi mật khẩu và khóa tài khoản thu hồi ngay tram_token
+  $tokCbPw = (Api (Phien) POST '/api/tram-nhac/dang-nhap' @{ username = 'tst_tramcb_1'; password = $pw; tenMay = 'MAY-CB-PW' }).json.token
+  $pw2 = $pw + '9'
+  $rChgPw = Api $sessTrCb POST '/api/password' @{ old = $pw; new = $pw2 }
+  Check ($rChgPw.code -eq 200 -and (Api (Phien) GET '/api/tram-nhac/tom-tat' $null @{ 'X-VBD-Tram' = $tokCbPw }).code -eq 401) 'đổi mật khẩu thu hồi ngay tram_token'
+
+  $tokCbLock = (Api (Phien) POST '/api/tram-nhac/dang-nhap' @{ username = 'tst_tramcb_1'; password = $pw2; tenMay = 'MAY-CB-LK' }).json.token
+  $rLock = Api $ad PUT "/api/users/$trCbId" @{ active = $false }
+  Check ($rLock.code -eq 200 -and (Api (Phien) GET '/api/tram-nhac/tom-tat' $null @{ 'X-VBD-Tram' = $tokCbLock }).code -eq 401) 'khóa tài khoản thu hồi ngay tram_token'
+
+  # Chia sẻ khóa brute-force giữa /api/tram-nhac/dang-nhap và /api/login (QA Wave A C1)
+  $sai5 = @(1..5 | ForEach-Object { (Api (Phien) POST '/api/tram-nhac/dang-nhap' @{ username = 'tst_tramlk_1'; password = 'sai' }).code })
+  Check (($sai5 -join ',') -eq '401,401,401,401,401' -and (Api (Phien) POST '/api/tram-nhac/dang-nhap' @{ username = 'tst_tramlk_1'; password = $pw }).code -eq 429 -and (Api (Phien) POST '/api/login' @{ username = 'tst_tramlk_1'; password = $pw }).code -eq 429) 'sai 5 lần trên dang-nhap máy trạm -> 429 chung với /api/login'
+
+  [void](Api $ad DELETE "/api/users/$trCbId")
+  [void](Api $ad DELETE "/api/users/$trVtId")
+  [void](Api $ad DELETE "/api/users/$trDmkId")
+  [void](Api $ad DELETE "/api/users/$trLockId")
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}

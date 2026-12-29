@@ -529,6 +529,7 @@ static class App
     const long MAX_JSON = 2L * 1024 * 1024;     // giới hạn yêu cầu không phải tải tệp
     static readonly SemaphoreSlim uploadSem = new SemaphoreSlim(4, 4);
     const int SESSION_HOURS = 12;
+    const int TRAM_TOKEN_DAYS = 180;
     static readonly Dictionary<string, Fail> fails = new Dictionary<string, Fail>();
     static readonly Dictionary<string, LockEntry> khoaThu = new Dictionary<string, LockEntry>();
     const int MAX_LOGIN_FAIL = 5;               // sai bấy nhiêu lần liên tiếp (cùng tài khoản, cùng máy) thì khóa đăng nhập 5 phút
@@ -784,7 +785,10 @@ static class App
             "CREATE TABLE IF NOT EXISTS ghim(username TEXT NOT NULL COLLATE NOCASE, docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, luc TEXT NOT NULL, PRIMARY KEY(username, docId))",
             // Bộ lọc lưu sẵn theo từng tài khoản (dùng AUTOINCREMENT + ExecPhu để không phá cache GET /api/docs)
             "CREATE TABLE IF NOT EXISTS bo_loc(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL COLLATE NOCASE, ten TEXT NOT NULL, cauHinh TEXT NOT NULL, taoLuc TEXT NOT NULL)",
-            "CREATE INDEX IF NOT EXISTS ix_boloc_user ON bo_loc(username)"
+            "CREATE INDEX IF NOT EXISTS ix_boloc_user ON bo_loc(username)",
+            // Token chỉ đọc cho khay nhắc việc máy trạm (dùng ExecPhu để không phá cache GET /api/docs)
+            "CREATE TABLE IF NOT EXISTS tram_token(tokenHash TEXT PRIMARY KEY, userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, tenMay TEXT NOT NULL, taoLuc TEXT NOT NULL, dungCuoi TEXT)",
+            "CREATE INDEX IF NOT EXISTS ix_tram_user ON tram_token(userId)"
         };
         foreach (var s in sql) db.Exec(s);
         // Cột path (đường dẫn tương đối của tệp trong data\files) – thêm cho CSDL tạo từ bản cũ
@@ -1213,6 +1217,12 @@ static class App
         if (a == "theme" && m == "GET") return GetTheme(u);      // giao diện mặc định: mọi trang (kể cả chưa đăng nhập) đều đọc; kèm giao diện cá nhân nếu đã đăng nhập
         if (a == "setup" && m == "POST") return Setup(r);
         if (a == "login" && m == "POST") return Login(r);
+        if (a == "tram-nhac")
+        {
+            if (seg.Length == 2 && seg[1] == "dang-nhap" && m == "POST") return TramDangNhap(r);
+            if (seg.Length == 2 && seg[1] == "tom-tat" && m == "GET") return TramTomTat(r);
+            if (seg.Length == 1 && m == "DELETE") return TramThuHoi(r, u);
+        }
 
         if (u == null) throw new HttpError(401, "Chưa đăng nhập hoặc phiên làm việc đã hết hạn");
 
@@ -1688,6 +1698,125 @@ static class App
         });
     }
 
+    static Resp TramDangNhap(Req r)
+    {
+        var b = r.Json();
+        string un = Regex.Replace(S(b, "username"), @"[\x00-\x1F]", " ").Trim();
+        if (un.Length > 100) un = un.Substring(0, 100);
+        string tenMay = Regex.Replace(S(b, "tenMay"), @"[\x00-\x1F]", " ").Trim();
+        if (tenMay.Length > 100) tenMay = tenMay.Substring(0, 100);
+        if (tenMay.Length == 0) tenMay = r.Ip;
+        string pw = S(b, "password"), key = un.ToLowerInvariant() + "|" + r.Ip, may = r.Ip;
+        return VoiKhoaThu(may, () =>
+        {
+            lock (fails)
+            {
+                Fail f;
+                if (DangKhoaDn(key, out f) || DangKhoaDn(may, out f))
+                    throw new HttpError(429, "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau " + Math.Ceiling((f.Until - DateTime.Now).TotalMinutes) + " phút.");
+                if (fails.Count > 200)
+                    foreach (var k in fails.Where(x => x.Value.Until <= DateTime.Now && x.Value.Last < DateTime.Now.AddMinutes(-15)).Select(x => x.Key).ToList())
+                        fails.Remove(k);
+            }
+            var rows = db.Query("SELECT * FROM users WHERE username=? AND active=1", un);
+            if (!VerifyPw(pw, rows.Count > 0 ? (string)rows[0]["salt"] : muoiGia, rows.Count > 0 ? (string)rows[0]["pwhash"] : ""))
+            {
+                int lan, lanMay;
+                lock (fails) { lan = DemSai(key, MAX_LOGIN_FAIL); lanMay = DemSai(may, MAX_LOGIN_FAIL_MAY); }
+                Console.WriteLine("[" + LogNow() + "] Đăng nhập sai (máy trạm): " + un + " từ " + r.Ip + " (lần " + lan + ")");
+                Log(new Dictionary<string, object> { { "username", Short(un) } }, "Đăng nhập sai", null,
+                    "Từ máy " + r.Ip + " (nhắc việc máy trạm, lần " + lan + "/" + MAX_LOGIN_FAIL + (lan >= MAX_LOGIN_FAIL ? ", tạm khóa 5 phút" : "") + ")" + (lanMay >= MAX_LOGIN_FAIL_MAY ? "; máy này đã sai " + lanMay + " lần: tạm khóa đăng nhập từ máy này 5 phút" : ""));
+                throw new HttpError(401, "Sai tên đăng nhập hoặc mật khẩu (sai lần " + lan + "/" + MAX_LOGIN_FAIL + "). " +
+                    (lan >= MAX_LOGIN_FAIL ? "Đăng nhập tạm khóa 5 phút."
+                        : "Còn " + (MAX_LOGIN_FAIL - lan) + " lần thử, sai " + MAX_LOGIN_FAIL + " lần sẽ tạm khóa đăng nhập 5 phút."));
+            }
+            lock (fails) { fails.Remove(key); }
+            var row = rows[0];
+            if (PhaiDoiMk(row))
+                throw new HttpError(403, "Bạn phải đăng nhập trên phần mềm để đổi mật khẩu mặc định trước khi bật nhắc việc máy trạm");
+            var tb = new byte[32];
+            using (var g = RandomNumberGenerator.Create()) g.GetBytes(tb);
+            string tok = BitConverter.ToString(tb).Replace("-", "").ToLowerInvariant();
+            string han = DateTime.Now.AddDays(-TRAM_TOKEN_DAYS).ToString("yyyy-MM-dd HH:mm:ss");
+            db.ExecPhu("DELETE FROM tram_token WHERE taoLuc<?", han);
+            db.ExecPhu("INSERT INTO tram_token(tokenHash,userId,tenMay,taoLuc,dungCuoi) VALUES(?,?,?,?,?)", Sha(tok), row["id"], tenMay, Now(), null);
+            Log(row, "Kết nối nhắc việc máy trạm", null, tenMay + " (" + r.Ip + ")");
+            return J(new Dictionary<string, object> { { "token", tok }, { "fullname", row["fullname"] }, { "role", row["role"] }, { "phienBan", PhienBan } });
+        });
+    }
+
+    static Dictionary<string, object> TramUserByToken(Req r, out string tokenHash)
+    {
+        string tok = (r.H("X-VBD-Tram") ?? "").Trim();
+        if (tok.Length < 32) { tokenHash = null; return null; }
+        tokenHash = Sha(tok);
+        string han = DateTime.Now.AddDays(-TRAM_TOKEN_DAYS).ToString("yyyy-MM-dd HH:mm:ss");
+        var rows = db.Query("SELECT u.id, u.username, u.fullname, u.role, u.doiMk, t.taoLuc FROM tram_token t JOIN users u ON u.id=t.userId WHERE t.tokenHash=? AND u.active=1 AND t.taoLuc>=?", tokenHash, han);
+        if (rows.Count == 0 || PhaiDoiMk(rows[0])) return null;
+        return rows[0];
+    }
+
+    static Resp TramTomTat(Req r)
+    {
+        string th;
+        var u = TramUserByToken(r, out th);
+        if (u == null) throw new HttpError(401, "Phiên nhắc việc máy trạm đã hết hạn hoặc bị thu hồi");
+        db.ExecPhu("UPDATE tram_token SET dungCuoi=? WHERE tokenHash=?", Now(), th);
+        var tb = ThongBao(u);
+        var ds = (List<Dictionary<string, object>>)tb["ds"];
+        int soMoi = Convert.ToInt32(tb["soMoi"]);
+        int choYKien = ds.Count(x => S(x["loai"]) == "trinh");
+        int baoCao = ds.Count(x => S(x["loai"]) == "baoCao");
+        string mucMoiNhat = ds.Count > 0 ? S(ds[0]["at"]) : "";
+        ILookup<long, Dictionary<string, object>> giao;
+        string nay = Today();
+        bool canbo = (string)u["role"] == "canbo";
+        string ten = (string)u["fullname"];
+        int quaHan = 0, denHan = 0;
+        foreach (var d in DocSo(out giao))
+        {
+            if (DA_XONG.Contains(S(d["trangThai"]))) continue;
+            string hanXL = S(d["hanXL"]);
+            if (hanXL.Length == 0) continue;
+            if (canbo && !IsAssigned(S(d["nguoiXL"]), ten)) continue;
+            if (string.CompareOrdinal(hanXL, nay) < 0) quaHan++;
+            else if (hanXL == nay) denHan++;
+        }
+        return J(new Dictionary<string, object>
+        {
+            { "fullname", u["fullname"] },
+            { "phienBan", PhienBan },
+            { "soMoi", soMoi },
+            { "quaHan", quaHan },
+            { "denHan", denHan },
+            { "choYKien", choYKien },
+            { "baoCao", baoCao },
+            { "mucMoiNhat", mucMoiNhat }
+        });
+    }
+
+    static Resp TramThuHoi(Req r, Dictionary<string, object> webUser)
+    {
+        string rawTok = (r.H("X-VBD-Tram") ?? "").Trim();
+        if (rawTok.Length >= 32)
+        {
+            int nTok = db.ExecPhu("DELETE FROM tram_token WHERE tokenHash=?", Sha(rawTok));
+            if (nTok > 0) return J(new Dictionary<string, object> { { "ok", true }, { "daThuHoi", nTok } });
+        }
+        if (webUser == null) throw new HttpError(401, "Chưa đăng nhập hoặc phiên làm việc đã hết hạn");
+        long targetUserId = (long)webUser["id"];
+        long qUid = ParseId(r.Q("userId"));
+        if (qUid > 0 && qUid != targetUserId)
+        {
+            if (PhaiDoiMk(webUser)) throw new HttpError(403, "Bạn phải đổi mật khẩu mặc định trước khi dùng phần mềm (☰ Khác → Đổi mật khẩu)");
+            Require(webUser, "admin");
+            targetUserId = qUid;
+        }
+        int n = db.ExecPhu("DELETE FROM tram_token WHERE userId=?", targetUserId);
+        Log(webUser, "Ngắt nhắc việc máy trạm", null, targetUserId == (long)webUser["id"] ? "Tự ngắt (" + n + " thiết bị)" : "Thu hồi tài khoản #" + targetUserId + " (" + n + " thiết bị)");
+        return J(new Dictionary<string, object> { { "ok", true }, { "daThuHoi", n } });
+    }
+
     static void CheckPassword(string pw)
     {
         if (pw.Length < 6) throw new HttpError(400, "Mật khẩu phải có ít nhất 6 ký tự");
@@ -1918,7 +2047,11 @@ static class App
                 db.Exec("UPDATE users SET pwhash=?, salt=? WHERE id=?", HashPw(pw, salt), salt, id);
                 changes.Add("đặt lại mật khẩu");
             }
-            if (active == 0 || pw.Length > 0) db.Exec("DELETE FROM sessions WHERE userId=?", id);
+            if (active == 0 || pw.Length > 0)
+            {
+                db.Exec("DELETE FROM sessions WHERE userId=?", id);
+                db.ExecPhu("DELETE FROM tram_token WHERE userId=?", id);
+            }
             if (changes.Count > 0)
                 Log(me, asAdmin ? "Sửa tài khoản" : "Sửa thông tin cá nhân", null, old["username"] + ": " + string.Join(", ", changes));
         }
@@ -1941,6 +2074,7 @@ static class App
                 Convert.ToInt64(db.Scalar("SELECT COUNT(*) FROM users WHERE role='admin' AND active=1 AND id<>?", id)) == 0)
                 throw new HttpError(400, "Phải còn ít nhất một tài khoản quản trị đang hoạt động");
             db.Exec("DELETE FROM sessions WHERE userId=?", id);
+            db.ExecPhu("DELETE FROM tram_token WHERE userId=?", id);
             db.Exec("DELETE FROM users WHERE id=?", id);
             // "Đã xem" gắn theo tên đăng nhập: xóa đi để tài khoản tạo sau trùng tên đăng nhập không được tính là đã xem
             db.Exec("DELETE FROM doc_xem WHERE username=?", u["username"]);
@@ -1996,6 +2130,7 @@ static class App
         {
             db.Exec("UPDATE users SET pwhash=?, salt=?, doiMk=0 WHERE id=?", hash, salt, u["id"]);
             db.Exec("DELETE FROM sessions WHERE userId=? AND tokenHash<>?", u["id"], u["_tok"]);
+            db.ExecPhu("DELETE FROM tram_token WHERE userId=?", u["id"]);
             Log(u, "Đổi mật khẩu", null, "");
             return Ok();
         });
