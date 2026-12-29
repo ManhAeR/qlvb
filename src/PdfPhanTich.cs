@@ -64,12 +64,14 @@ static class PdfPhanTich
     static readonly Regex RE_TRICH_VV = new Regex(
         @"(?i)(?:^|\n)\s*((?:V/v|Về\s+việc)\s+[^\n]+(?:\n(?!(?:Kính\s+gửi|Căn\s+cứ|Thực\s+hiện|Số\s*:|So\s*:|Nơi\s+nhận|Điều\s+1|QUYẾT\s+ĐỊNH|THÔNG\s+BÁO)\b|[-_–—=*]{3,})[^\n]{1,120}){0,2})",
         RegexOptions.None, HAN_REGEX);
-    static readonly Regex RE_HOA_TOC = new Regex(@"(?<![\p{L}\p{N}])HỎA\s+TỐC(?![\p{L}\p{N}])", RegexOptions.None, HAN_REGEX);
-    static readonly Regex RE_THUONG_KHAN = new Regex(@"(?<![\p{L}\p{N}])THƯỢNG\s+KHẨN(?![\p{L}\p{N}])", RegexOptions.None, HAN_REGEX);
-    static readonly Regex RE_KHAN = new Regex(@"(?m)(?:^|[ \t]{2,})[\[\(\-*]*[ \t]*KHẨN[ \t]*[\]\)\-*!:]*[ \t]*(?:$|[ \t]{2,})", RegexOptions.None, HAN_REGEX);
-    static readonly Regex RE_TUYET_MAT = new Regex(@"(?<![\p{L}\p{N}])TUYỆT\s+MẬT(?![\p{L}\p{N}])", RegexOptions.None, HAN_REGEX);
-    static readonly Regex RE_TOI_MAT = new Regex(@"(?<![\p{L}\p{N}])TỐI\s+MẬT(?![\p{L}\p{N}])", RegexOptions.None, HAN_REGEX);
-    static readonly Regex RE_MAT = new Regex(@"(?m)(?:^|[ \t]{2,})[\[\(\-*]*[ \t]*MẬT[ \t]*[\]\)\-*!:]*[ \t]*(?:$|[ \t]{2,})", RegexOptions.None, HAN_REGEX);
+    static readonly Regex RE_NGAY_SO = new Regex(@"^\d{1,2}/\d{1,2}/\d{2,4}$", RegexOptions.None, HAN_REGEX);
+    static readonly Regex RE_PHAN_SO = new Regex(@"^\d+/\d+$", RegexOptions.None, HAN_REGEX);
+    static readonly Regex RE_HOA_TOC = new Regex(@"(?m)^[\[\(\-*]*[ \t]*HỎA\s+TỐC[ \t]*[\]\)\-*!:]*[ \t]*$", RegexOptions.None, HAN_REGEX);
+    static readonly Regex RE_THUONG_KHAN = new Regex(@"(?m)^[\[\(\-*]*[ \t]*THƯỢNG\s+KHẨN[ \t]*[\]\)\-*!:]*[ \t]*$", RegexOptions.None, HAN_REGEX);
+    static readonly Regex RE_KHAN = new Regex(@"(?m)^[\[\(\-*]*[ \t]*KHẨN[ \t]*[\]\)\-*!:]*[ \t]*$", RegexOptions.None, HAN_REGEX);
+    static readonly Regex RE_TUYET_MAT = new Regex(@"(?m)^[\[\(\-*]*[ \t]*TUYỆT\s+MẬT[ \t]*[\]\)\-*!:]*[ \t]*$", RegexOptions.None, HAN_REGEX);
+    static readonly Regex RE_TOI_MAT = new Regex(@"(?m)^[\[\(\-*]*[ \t]*TỐI\s+MẬT[ \t]*[\]\)\-*!:]*[ \t]*$", RegexOptions.None, HAN_REGEX);
+    static readonly Regex RE_MAT = new Regex(@"(?m)^[\[\(\-*]*[ \t]*MẬT[ \t]*[\]\)\-*!:]*[ \t]*$", RegexOptions.None, HAN_REGEX);
 
     public static Dictionary<string, object> PhanTich(string text)
     {
@@ -128,10 +130,13 @@ static class PdfPhanTich
 
     static string TachSoKyHieu(string dau)
     {
-        var m = RE_SO.Match(dau);
-        if (!m.Success) return "";
-        string kq = RE_DAU_GACH_SO.Replace(m.Groups[1].Value.Trim(), "/").TrimEnd(',', ';', '.');
-        return Cat(kq, 100);
+        foreach (Match m in RE_SO.Matches(dau))
+        {
+            string kq = RE_DAU_GACH_SO.Replace(m.Groups[1].Value.Trim(), "/").TrimEnd(',', ';', '.');
+            if (RE_NGAY_SO.IsMatch(kq) || RE_PHAN_SO.IsMatch(kq)) continue;
+            return Cat(kq, 100);
+        }
+        return "";
     }
 
     static string TachNgayVB(string dau)
@@ -278,13 +283,6 @@ static class PdfPhanTich
 
     static string TachTrichYeu(string[] lines, string dau, int chiSoTieuDe)
     {
-        var m = RE_TRICH_VV.Match(dau);
-        if (m.Success)
-        {
-            string ty = m.Groups[1].Value.Replace('\n', ' ');
-            return Cat(RE_KHOANG_TRANG.Replace(ty, " "), 500);
-        }
-
         if (chiSoTieuDe >= 0 && chiSoTieuDe + 1 < lines.Length)
         {
             var phan = new List<string>();
@@ -296,6 +294,13 @@ static class PdfPhanTich
             }
             if (phan.Count > 0)
                 return Cat(RE_KHOANG_TRANG.Replace(string.Join(" ", phan.ToArray()), " "), 500);
+        }
+
+        var m = RE_TRICH_VV.Match(dau);
+        if (m.Success)
+        {
+            string ty = m.Groups[1].Value.Replace('\n', ' ');
+            return Cat(RE_KHOANG_TRANG.Replace(ty, " "), 500);
         }
 
         return "";

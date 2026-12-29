@@ -1794,7 +1794,66 @@ try {
   $uBad4 = $chuanUrl.Invoke($null, @('http://127.0.0.1:8080\'))
   $uOk1 = $chuanUrl.Invoke($null, @('http://127.0.0.1:8080'))
   $uOk2 = $chuanUrl.Invoke($null, @('http://[::1]:8080'))
-  Check ($uBad1 -eq '' -and $uBad2 -eq '' -and $uBad3 -eq '' -and $uBad4 -eq '' -and $uOk1 -ceq 'http://127.0.0.1:8080' -and $uOk2 -ceq 'http://[::1]:8080') 'NormalizeUrl/ChuanHoaUrlAnToan chặn dấu ngoặc kép & gạch chéo ngược, chấp nhận IPv4/IPv6 hợp lệ'
+  $uHttps = $normUrl.Invoke($null, @('https://qlvb.donvi.gov.vn'))
+  Check ($uBad1 -eq '' -and $uBad2 -eq '' -and $uBad3 -eq '' -and $uBad4 -eq '' -and $uOk1 -ceq 'http://127.0.0.1:8080' -and $uOk2 -ceq 'http://[::1]:8080' -and $uHttps -ceq 'https://qlvb.donvi.gov.vn') 'NormalizeUrl/ChuanHoaUrlAnToan chặn dấu ngoặc kép & gạch chéo ngược, giữ nguyên https:// chuẩn 443'
+
+  Nhom 'Hồi quy QA sau 4 đợt (Gói 1)'
+  # C1: Liên kết VB mật không lộ trích yếu qua lich-su cho canbo
+  [void](Api $ad POST '/api/users' @{ username = 'tst_qacb_1'; fullname = 'Cán Bộ QA Một'; password = $pw; role = 'canbo' })
+  [void](Api $ad POST '/api/users' @{ username = 'tst_qacb_2'; fullname = 'Cán Bộ QA Hai'; password = $pw; role = 'canbo' })
+  [void](Api $ad POST '/api/users' @{ username = 'tst_qald_1'; fullname = 'Lãnh Đạo QA Một'; password = $pw; role = 'lanhdao' })
+  [void](Api $ad POST '/api/users' @{ username = 'tst_qald_2'; fullname = 'Lãnh Đạo QA Hai'; password = $pw; role = 'lanhdao' })
+  $qaUsers = @((Api $ad GET '/api/users').json)
+  $qaCb1Id = ($qaUsers | Where-Object { $_.username -eq 'tst_qacb_1' }).id
+  $qaCb2Id = ($qaUsers | Where-Object { $_.username -eq 'tst_qacb_2' }).id
+  $qaLd1Id = ($qaUsers | Where-Object { $_.username -eq 'tst_qald_1' }).id
+  $qaLd2Id = ($qaUsers | Where-Object { $_.username -eq 'tst_qald_2' }).id
+  $qaCb1 = Phien; [void](Api $qaCb1 POST '/api/login' @{ username = 'tst_qacb_1'; password = $pw })
+  $qaLd1 = Phien; [void](Api $qaLd1 POST '/api/login' @{ username = 'tst_qald_1'; password = $pw })
+
+  $qaDocA = (Api $ad POST '/api/docs' @{ soDen = 4901; ngayDen = $nay; soKyHieu = '4901/QA-A'; coQuan = 'CQ QA'; trichYeu = 'VB công khai QA' }).json.id
+  [void](Api $qaLd1 PUT "/api/docs/$qaDocA" @{ nguoiXL = 'Cán Bộ QA Một' })
+  $qaDocB = (Api $ad POST '/api/docs' @{ soDen = 4902; ngayDen = $nay; soKyHieu = '4902/TM-BI-MAT'; coQuan = 'CQ QA'; trichYeu = 'BI_MAT_KHONG_DUOC_LO_QA'; doMat = 'Tuyệt mật' }).json.id
+  [void](Api $qaLd1 PUT "/api/docs/$qaDocB" @{ nguoiXL = 'Cán Bộ QA Hai' })
+  [void](Api $ad POST "/api/docs/$qaDocA/lien-ket" @{ lienQuanId = $qaDocB; loai = 'Liên quan' })
+  $qaLs = @((Api $qaCb1 GET "/api/docs/$qaDocA/lich-su").json)
+  $qaLo = @($qaLs | Where-Object { $_.detail -like '*4902/TM-BI-MAT*' -or $_.detail -like '*BI_MAT_KHONG_DUOC_LO_QA*' }).Count
+  Check ($qaLo -eq 0) 'C1: lịch sử liên kết không làm lộ số ký hiệu/trích yếu VB mật cho cán bộ không được giao'
+
+  # C2: DELETE /api/tram-nhac gửi X-VBD-Tram sai kèm cookie web -> 401, không xóa token thiết bị thật
+  $qaTok = (Api (Phien) POST '/api/tram-nhac/dang-nhap' @{ username = 'tst_qacb_1'; password = $pw; tenMay = 'MAY-QA-1' }).json.token
+  $qaDelBad = Api $qaCb1 DELETE '/api/tram-nhac' $null @{ 'X-VBD' = '1'; 'X-VBD-Tram' = ('a' * 64) }
+  $qaStillOk = Api (Phien) GET '/api/tram-nhac/tom-tat' $null @{ 'X-VBD-Tram' = $qaTok }
+  Check ($qaDelBad.code -eq 401 -and $qaStillOk.code -eq 200 -and $qaStillOk.json.mucMoiNhat -match '^[^|]+\|\d+\|') 'C2 & M2: DELETE X-VBD-Tram sai không rơi xuống cookie web xóa máy khác; mucMoiNhat có khóa loai|docId|at'
+
+  # C3: HangLoat trinh chặn 409 khi VB đang ChoYKien
+  $qaDocC = (Api $ad POST '/api/docs' @{ soDen = 4903; ngayDen = $nay; soKyHieu = '4903/QA-C'; coQuan = 'CQ QA'; trichYeu = 'VB chờ ý kiến QA'; trinhCho = 'tst_qald_1' }).json.id
+  $qaHlTr = Api $ad POST '/api/docs/hang-loat' @{ ids = @($qaDocC); hanhDong = 'trinh'; trinhCho = 'tst_qald_2' }
+  Check ($qaHlTr.code -eq 409) 'C3: thao tác hàng loạt trình lãnh đạo chặn 409 khi văn bản đang chờ ý kiến'
+
+  # M5: BanGiao từ B sang A (A đã có trong nguoiXL) không ghi đè ngayChuyen
+  $qaDocD = (Api $ad POST '/api/docs' @{ soDen = 4904; ngayDen = $nay; soKyHieu = '4904/QA-D'; coQuan = 'CQ QA'; trichYeu = 'VB giao 2 người QA' }).json.id
+  [void](Api $qaLd1 PUT "/api/docs/$qaDocD" @{ nguoiXL = 'Cán Bộ QA Một, Cán Bộ QA Hai' })
+  $ngChTruoc = ((Api $ad GET '/api/docs').json | Where-Object { $_.id -eq $qaDocD }).ngayChuyen
+  Start-Sleep -Seconds 2
+  $qaBg = Api $ad POST '/api/ban-giao' @{ tu = 'Cán Bộ QA Hai'; sang = 'Cán Bộ QA Một'; docIds = @($qaDocD) }
+  $ngChSau = ((Api $ad GET '/api/docs').json | Where-Object { $_.id -eq $qaDocD }).ngayChuyen
+  Check ($qaBg.code -eq 200 -and $ngChTruoc -eq $ngChSau) 'M5: bàn giao sang người đã có trong nguoiXL không ghi đè ngayChuyen'
+
+  # M6: PdfPhanTich không bắt nhầm ngày/trích dẫn TỐI MẬT/HỎA TỐC/V/v
+  $qaPdfTxt = "ỦY BAN NHÂN DÂN TỈNH QA`nSố 05/03/2026`nQUYẾT ĐỊNH`nVề việc ban hành quy chế nội bộ`nCăn cứ công văn V/v hướng dẫn khác`nLưu ý tài liệu TỐI MẬT và gửi HỎA TỐC"
+  $qaPtRes = $mPdfPt.Invoke($null, [object[]]@($qaPdfTxt))
+  $qaGy = $qaPtRes['goiY']
+  Check ($qaGy['soKyHieu'] -eq '' -and $qaGy['doKhan'] -eq '' -and $qaGy['doMat'] -eq '' -and $qaGy['trichYeu'] -eq 'Về việc ban hành quy chế nội bộ') 'M6: PdfPhanTich không nhận nhầm ngày thành số ký hiệu, không nhận nhầm TỐI MẬT/HỎA TỐC/V/v trong nội dung'
+
+  # L2: LocDanhMuc & TaoBoLoc chặn object/array không hợp lệ -> 400
+  Check ((Api $ad PUT '/api/danh-muc' @{ coQuan = @(@{ bad = 1 }); nguoiKy = @(); yKienMau = @() }).code -eq 400) 'L2: PUT /api/danh-muc chặn mục không phải chuỗi -> 400'
+  Check ((Api $ad POST '/api/bo-loc' @{ ten = 'Lọc lỗi'; cauHinh = @{ q = @{ nested = 1 } } }).code -eq 400) 'L2: POST /api/bo-loc chặn giá trị cấu hình lồng object -> 400'
+
+  [void](Api $ad DELETE "/api/users/$qaCb1Id")
+  [void](Api $ad DELETE "/api/users/$qaCb2Id")
+  [void](Api $ad DELETE "/api/users/$qaLd1Id")
+  [void](Api $ad DELETE "/api/users/$qaLd2Id")
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}
