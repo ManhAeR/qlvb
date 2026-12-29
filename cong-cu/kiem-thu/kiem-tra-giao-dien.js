@@ -711,6 +711,15 @@ async function chay(){
   kt('Trang chính Đợt 4.1: có #skBox trong #dlgBackup, option __chuaLuuHS, skSeq, CSS .sk-bar/.sk-tbl và giữ 13 cột',
     soCot === 13 && coSkBox && coOptionHS && coSkSeq && coCssSk,
     { soCot, coSkBox, coOptionHS, coSkSeq, coCssSk });
+
+  // --- Đợt 4.2: nút Ngắt nhắc việc máy trạm trong #dlgProfile ---
+  const nutNgatTram = docIdx.querySelector('#dlgProfile .pf-acts #pfNgatTram');
+  const coCssAnBatBuoc = /#dlgProfile\.bat-buoc\s+#pfNgatTram/.test(INDEX_HTML);
+  const coAnHienNgat = /\$\('#pfNgatTram'\)\.hidden\s*=\s*!u\s*\|\|\s*!u\.id\s*\|\|\s*!!pfBatBuoc/.test(INDEX_HTML);
+  const coGoiDeleteTram = /DELETE['"],\s*['"]\/api\/tram-nhac/.test(INDEX_HTML);
+  kt('Trang chính Đợt 4.2: #pfNgatTram trong #dlgProfile (mặc định hidden, ẩn khi bat-buoc/!u.id), gọi DELETE /api/tram-nhac và giữ 13 cột',
+    soCot === 13 && !!nutNgatTram && nutNgatTram.hasAttribute('hidden') && coCssAnBatBuoc && coAnHienNgat && coGoiDeleteTram,
+    { soCot, coNut: !!nutNgatTram, macDinhAn: !!nutNgatTram && nutNgatTram.hasAttribute('hidden'), coCssAnBatBuoc, coAnHienNgat, coGoiDeleteTram });
 }
 chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
 `;

@@ -577,30 +577,36 @@ static class CapNhat
 
     // Máy trạm mở phần mềm: máy chủ có bản mới hơn thì tải exe, xác thực rồi thay tệp của mình; lần mở sau dùng bản mới.
     // Lỗi gì cũng bỏ qua, lần mở sau thử lại: cập nhật không được làm người dùng mất cửa sổ đang dùng
-    public static void MayTram(string url)
+    public static void DonExeCu()
     {
-        if (Directory.Exists(Path.Combine(Root, "www")) && CheDoMay.DaLuu() != CheDoMay.TRAM) return;   // thư mục của máy chủ: có đường cập nhật riêng (máy trạm giải nén cả gói cũng có www)
+        try { string cu = Exe + ".cu"; if (File.Exists(cu)) File.Delete(cu); } catch { }
+    }
+
+    public static bool MayTram(string url)
+    {
+        if (Directory.Exists(Path.Combine(Root, "www")) && CheDoMay.DaLuu() != CheDoMay.TRAM) return false;   // thư mục của máy chủ: có đường cập nhật riêng (máy trạm giải nén cả gói cũng có www)
         string moiExe = Exe + ".moi", cuExe = Exe + ".cu";
         try
         {
             using (var m = new Mutex(false, TenKhoa))
             {
-                try { if (!m.WaitOne(0)) return; } catch (AbandonedMutexException) { }
+                try { if (!m.WaitOne(0)) return false; } catch (AbandonedMutexException) { }
                 try
                 {
                     try { File.Delete(cuExe); } catch (Exception) { }   // cửa sổ mở từ bản cũ còn chạy: lần sau xóa
                     var rq = YeuCau(url.TrimEnd('/') + "/api/may-tram/phien-ban"); rq.Proxy = null; rq.Timeout = 5000;
                     var b = DocThongTin(TaiChu(rq));
-                    if (!MoiHon(b.PhienBan, FileVersionInfo.GetVersionInfo(Exe).FileVersion)) return;   // theo tệp trên đĩa: cửa sổ khác có thể vừa thay xong
+                    if (!MoiHon(b.PhienBan, FileVersionInfo.GetVersionInfo(Exe).FileVersion)) return false;   // theo tệp trên đĩa: cửa sổ khác có thể vừa thay xong
                     rq = YeuCau(url.TrimEnd('/') + "/api/may-tram/exe"); rq.Proxy = null;
                     using (var f = File.Create(moiExe)) Tai(rq, f, MAX_GOI);
                     if (!string.Equals(Bam(moiExe), b.Tep[TEN_EXE], StringComparison.OrdinalIgnoreCase)) throw new Exception("Tệp tải về không khớp");
-                    if (File.Exists(cuExe)) return;
+                    if (File.Exists(cuExe)) return false;
                     File.Replace(moiExe, Exe, cuExe, true);
+                    return true;
                 }
                 finally { try { File.Delete(moiExe); } catch (Exception) { } m.ReleaseMutex(); }
             }
         }
-        catch (Exception) { }
+        catch (Exception) { return false; }
     }
 }

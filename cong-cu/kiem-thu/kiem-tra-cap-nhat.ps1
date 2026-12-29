@@ -48,7 +48,7 @@ function Dung([string]$pb, [string]$ra, [string]$them = '') {
   $kc = $kc -replace 'GOC = "[^"]*"', "GOC = `"http://127.0.0.1:$CongTai/`"" -replace 'KHOA = "[^"]*"', "KHOA = `"$pub`"" -replace 'CHO_DAU = 60', 'CHO_DAU = 1' -replace 'CHU_KY = 6 \* 3600', 'CHU_KY = 2' `
     -replace 'CHO_TRAM = 15', "CHO_TRAM = $choTram" -replace 'CHO_XONG = 60', 'CHO_XONG = 6' -replace 'CHO_KHOE = 60', 'CHO_KHOE = 10' -replace 'THU = false', 'THU = true'
   [IO.File]::WriteAllText("$s\KhoaCapNhat.cs", $kc, $u)
-  $o = & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe "/out:$ra" "/resource:$goc\src\app.ico,AppIcon.ico" /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "$s\Server.cs" "$s\PhienBan.cs" "$s\KhoaCapNhat.cs" "$goc\src\CapNhat.cs"
+  $o = & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe "/out:$ra" "/resource:$goc\src\app.ico,AppIcon.ico" /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "$s\Server.cs" "$s\PhienBan.cs" "$s\KhoaCapNhat.cs" "$goc\src\CapNhat.cs" "$goc\src\PdfPhanTich.cs" "$goc\src\KhayMayTram.cs"
   if ($LASTEXITCODE) { throw "Dựng $ra lỗi: $o" }
 }
 New-Item -ItemType Directory "$TAM\exe", "$TAM\moi", "$TAM\tai" | Out-Null
@@ -218,6 +218,14 @@ try {
       $mt = "$TAM\may $($x[0]) www"; New-Item -ItemType Directory "$mt\www" | Out-Null; Copy-Item "$TAM\exe\cu.exe" "$mt\$TEPEXE"; Set-Content "$mt\che-do.txt" $x[0]
       Check ((MoTram $m.B) -eq $x[1]) $x[2]
     }
+    # Kiểm tra giá trị trả về bool của CapNhat.MayTram và CapNhat.DonExeCu() (để KhayMayTram phối hợp khởi động lại)
+    $mtRet = "$TAM\may tram ret"; New-Item -ItemType Directory $mtRet | Out-Null; Copy-Item "$TAM\exe\cu.exe" "$mtRet\$TEPEXE"
+    $cmdRet1 = "`$a=[Reflection.Assembly]::LoadFrom('$mtRet\$TEPEXE'); `$mi=`$a.GetType('CapNhat').GetMethod('MayTram'); Write-Output (`$mi.ReturnType.FullName + '|' + `$mi.Invoke(`$null,@('$($m.B)')))"
+    $outRet1 = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -Command $cmdRet1 | Out-String).Trim()
+    $cmdRet2 = "`$a=[Reflection.Assembly]::LoadFrom('$mtRet\$TEPEXE'); `$t=`$a.GetType('CapNhat'); `$r2=`$t.GetMethod('MayTram').Invoke(`$null,@('$($m.B)')); [IO.File]::WriteAllText('$mtRet\$TEPEXE.cu','cu'); `$t.GetMethod('DonExeCu').Invoke(`$null,@()); Write-Output (`$r2.ToString() + '|' + (-not (Test-Path '$mtRet\$TEPEXE.cu')))"
+    $outRet2 = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -Command $cmdRet2 | Out-String).Trim()
+    Check ($outRet1 -eq 'System.Boolean|True' -and (Get-FileHash "$mtRet\$TEPEXE").Hash -eq $tot) "CapNhat.MayTram trả về bool=True khi cập nhật máy trạm ($outRet1)"
+    Check ($outRet2 -eq 'False|True') "CapNhat.MayTram trả về False khi đã mới nhất và DonExeCu xóa .exe.cu ($outRet2)"
   }
 
   Nhom 'Tệp đang tải lên' {

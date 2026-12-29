@@ -1774,6 +1774,18 @@ try {
   [void](Api $ad DELETE "/api/users/$trVtId")
   [void](Api $ad DELETE "/api/users/$trDmkId")
   [void](Api $ad DELETE "/api/users/$trLockId")
+
+  Nhom 'Khay nhắc việc máy trạm – mã hóa DPAPI'
+  $khayType = $asmS.GetType('KhayMayTram')
+  $tokMau = 'TOK_SECRET_DPAPI_9876543210'
+  $mauJson = "{`"url`":`"http://127.0.0.1:8080`",`"token`":`"$tokMau`",`"fullname`":`"Cán Bộ Thử DPAPI`"}"
+  $plainBytes = [Text.Encoding]::UTF8.GetBytes($mauJson)
+  $cipherBytes = [byte[]]$khayType.GetMethod('MaHoaDpapi').Invoke($null, @(,$plainBytes))
+  $decBytes = [byte[]]$khayType.GetMethod('GiaiMaDpapi').Invoke($null, @(,$cipherBytes))
+  $cipherUtf8 = [Text.Encoding]::UTF8.GetString($cipherBytes)
+  $cipherUni = [Text.Encoding]::Unicode.GetString($cipherBytes)
+  $decText = [Text.Encoding]::UTF8.GetString($decBytes)
+  Check ($cipherBytes.Length -gt $plainBytes.Length -and -not $cipherUtf8.Contains($tokMau) -and -not $cipherUni.Contains($tokMau) -and $decText -eq $mauJson) 'KhayMayTram.MaHoaDpapi/GiaiMaDpapi mã hóa khứ hồi đúng và bản mã không lộ token'
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}

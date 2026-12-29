@@ -94,7 +94,7 @@ details.faq li{margin:3px 0}
       <summary>Đổi mật khẩu, sửa thông tin cá nhân, đăng xuất</summary>
       <ul>
         <li><b>Khác → Đổi mật khẩu</b>: nhập mật khẩu hiện tại rồi mật khẩu mới, ít nhất 6 ký tự.</li>
-        <li><b>Khác → Sửa thông tin cá nhân</b>: sửa họ tên, ngày sinh, chức danh, chức vụ, số điện thoại, thư điện tử… Tên đăng nhập và vai trò do quản trị viên cấp.</li>
+        <li><b>Khác → Sửa thông tin cá nhân</b>: sửa họ tên, ngày sinh, chức danh, chức vụ, số điện thoại, thư điện tử… Tên đăng nhập và vai trò do quản trị viên cấp. Có thể bấm <b>Ngắt nhắc việc máy trạm</b> để thu hồi kết nối biểu tượng nhắc việc trên tất cả máy trạm của bạn.</li>
         <li><b>Khác → Đăng xuất</b>: nên bấm khi rời máy dùng chung.</li>
       </ul>
     </details>
@@ -234,8 +234,9 @@ details.faq li{margin:3px 0}
       </ul>
     </details>
     <details class="faq">
-      <summary>Chuông thông báo và nhắc hạn</summary>
+      <summary>Chuông thông báo, nhắc hạn và khay nhắc việc máy trạm</summary>
       <p>Số đỏ trên chuông là số thông báo mới. Bấm một dòng để mở văn bản, bấm “Đánh dấu đã đọc” để xóa số, bấm “Xem lại thông báo cũ” để xem 30 ngày gần nhất. Khi đăng nhập, phần mềm nhắc văn bản giao cho bạn đã quá hạn, đến hạn hoặc có báo cáo cần nộp.</p>
+      <p><b>Khay nhắc việc máy trạm:</b> trên máy trạm có thể bật biểu tượng nhắc việc chạy ngầm ở khay hệ thống (hỏi khi cài máy trạm hoặc chạy <code>"Quản lý văn bản đến.exe" khay-tram</code>). Biểu tượng kiểm tra định kỳ mỗi 2 phút chỉ lấy số lượng thông báo và hạn xử lý (không tải nội dung mật), hiện bóng thông báo khi có việc mới và tổng hợp lúc 07:00 hằng ngày. Không lưu mật khẩu; mã phiên được mã hóa riêng theo tài khoản Windows bằng DPAPI, tự thu hồi khi đổi mật khẩu, khóa tài khoản hoặc bấm <b>Ngắt nhắc việc máy trạm</b>. Khi máy chủ có bản mới, biểu tượng tự cập nhật và khởi động lại.</p>
     </details>
     <details class="faq">
       <summary>Trong trang chi tiết văn bản có gì?</summary>
@@ -349,6 +350,7 @@ details.faq li{margin:3px 0}
         <li>Phần mềm tự sao lưu mỗi ngày và mỗi khi tắt máy chủ, giữ 30 bản gần nhất.</li>
         <li><b>Khác → Sao lưu và Khôi phục</b>: chỉ bấm được trên chính máy chủ. Nên chọn “Sao lưu thêm” sang ổ đĩa khác hoặc USB để phòng hỏng ổ cứng.</li>
         <li>Khôi phục sẽ thay toàn bộ dữ liệu hiện tại bằng dữ liệu trong bản sao lưu. Phần mềm tự sao lưu dữ liệu hiện tại trước, sau đó mọi người phải đăng nhập lại.</li>
+        <li><b>Sức khỏe dữ liệu:</b> ngay trong hộp <b>Sao lưu và Khôi phục</b> hiển thị tình trạng cơ sở dữ liệu, tỷ lệ tệp đính kèm được sao lưu, cảnh báo tệp thiếu/hỏng và số văn bản “Đã xử lý” quá 30 ngày chưa chuyển lưu hồ sơ (có thể lọc nhanh bằng lựa chọn <b>Đã xử lý quá 30 ngày chưa lưu hồ sơ</b> trên Trang chính).</li>
         <li>Đừng sửa tệp ngay trong thư mục data\files. Nếu tệp ở đó bị sửa hoặc hỏng, bản trước đó vẫn còn trong data\backup\Tep_dinh_kem, tên có thêm “.cu-” và ngày giờ.</li>
       </ul>
     </details>
@@ -366,7 +368,7 @@ details.faq li{margin:3px 0}
     </details>
     <details class="faq">
       <summary>Cài thêm máy trạm</summary>
-      <p>Chép riêng tệp <b>Quản lý văn bản đến.exe</b> sang máy đó, bấm đúp, chọn “Máy trạm” (máy chủ phải đang bật). Phần mềm tự tìm máy chủ trong mạng, hiện địa chỉ chữ màu xanh: nhấn Enter để dùng; có nhiều máy chủ thì nhấn phím số ghi trước máy cần kết nối. Không tìm thấy thì nhập địa chỉ, xem trên máy chủ: chuột phải biểu tượng ở khay hệ thống → “Thông tin máy chủ và nhật ký”. Hướng dẫn cài đặt đầy đủ nằm ở tệp HUONG-DAN.txt trong thư mục phần mềm.</p>
+      <p>Chép riêng tệp <b>Quản lý văn bản đến.exe</b> sang máy đó, bấm đúp, chọn “Máy trạm” (máy chủ phải đang bật). Phần mềm tự tìm máy chủ trong mạng, hiện địa chỉ chữ màu xanh: nhấn Enter để dùng; có nhiều máy chủ thì nhấn phím số ghi trước máy cần kết nối. Không tìm thấy thì nhập địa chỉ, xem trên máy chủ: chuột phải biểu tượng ở khay hệ thống → “Thông tin máy chủ và nhật ký”. Cuối bước cài đặt, phần mềm hỏi có bật <b>Khay nhắc việc máy trạm</b> (tự chạy khi bật máy) hay không; quản trị viên có thể ngắt kết nối nhắc việc của từng người qua nút <b>Ngắt nhắc việc máy trạm</b> trong chi tiết tài khoản ở <b>Khác → Quản lý tài khoản</b>. Hướng dẫn cài đặt đầy đủ nằm ở tệp HUONG-DAN.txt trong thư mục phần mềm.</p>
     </details>
   </section>
 

@@ -609,6 +609,11 @@ static class App
             if (Launcher.FindAppBrowser() != null) AppWindowIcon.RunUntilClosed();   // mở bằng trình duyệt mặc định: không có cửa sổ app để giữ
             return;
         }
+        if (args.Length >= 1 && args[0] == "khay-tram")
+        {
+            KhayMayTram.Run(args.Length >= 2 ? args[1] : null);
+            return;
+        }
         if (args.Length == 2 && args[0] == "cap-nhat-phu") { CapNhat.ChayPhu(int.Parse(args[1])); return; }
         bool sauCapNhat = args.Contains("--sau-cap-nhat");
         // trước khi xét chế độ: lần cập nhật dở có thể đang thiếu thư mục www
@@ -1134,7 +1139,7 @@ static class App
         for (int i = 0; i < a.Length; i++) diff |= a[i] ^ b[i];
         return diff == 0;
     }
-    static string Sha(string s)
+    internal static string Sha(string s)
     {
         using (var h = SHA256.Create())
             return BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(s))).Replace("-", "");
@@ -5097,6 +5102,25 @@ static class Launcher
         Console.WriteLine("  Xong. Từ nay bấm đúp biểu tượng \"" + AppName + "\" ngoài màn hình để mở phần mềm.");
         Console.WriteLine("  Ghim lên thanh tác vụ: mở phần mềm, chuột phải biểu tượng dưới thanh tác vụ > \"Ghim vào thanh tác vụ\".");
         Console.WriteLine("  Đổi địa chỉ máy chủ: chạy lại \"Quản lý văn bản đến.exe\" trên máy này.");
+        if (!quiet && !noLaunch && dirOverride == null && !Console.IsInputRedirected)
+        {
+            Console.Write("  Bật biểu tượng nhắc việc ở khay hệ thống trên máy này? (C/K, mặc định K): ");
+            string tra = (Console.ReadLine() ?? "").Trim().ToLowerInvariant();
+            if (tra == "c" || tra == "co" || tra == "có" || tra == "y")
+            {
+                try
+                {
+                    KhayMayTram.SetAutoStart(true, url);
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ExePath, "khay-tram \"" + url + "\"")
+                    {
+                        UseShellExecute = true,
+                        WorkingDirectory = Path.GetDirectoryName(ExePath)
+                    });
+                    Console.WriteLine("  Đã bật nhắc việc ở khay hệ thống (tự chạy khi bật máy).");
+                }
+                catch (Exception ex) { Console.WriteLine("  Không bật được nhắc việc ở khay hệ thống: " + ex.Message); }
+            }
+        }
         if (!noLaunch && dirOverride == null) Launch(url);
         if (quiet) return;
         Console.WriteLine();
@@ -5582,14 +5606,14 @@ static class Tray
     }
 
     // Kích thước theo DPI màn hình (px ở 100%)
-    static int Dpi(int px)
+    internal static int Dpi(int px)
     {
         try { using (var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) return (int)Math.Round(px * g.DpiX / 96f); }
         catch { return px; }
     }
 
     // Icon Material Symbols (PNG 64px trong www\assets\icons\tray), thu nhỏ mịn về size px; thiếu tệp -> null
-    static System.Drawing.Image TrayIco(string name, int size)
+    internal static System.Drawing.Image TrayIco(string name, int size)
     {
         try
         {

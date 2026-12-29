@@ -177,7 +177,9 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Không tự đổi họ tên sang một tên đang ghi ở mục "Đơn vị/người xử lý" của văn bản (VD tên
      phòng, tên người chưa có tài khoản) – để tránh xem được văn bản không giao cho mình. Trường
      hợp này nhờ quản trị viên đổi trong Quản lý tài khoản.
-   - Nút "Lưu thông tin" và "Đổi mật khẩu" (phải nhập mật khẩu hiện tại).
+   - Nút "Lưu thông tin", "Đổi mật khẩu" (phải nhập mật khẩu hiện tại) và "Ngắt nhắc việc máy trạm"
+     (thu hồi kết nối biểu tượng nhắc việc ở khay hệ thống trên tất cả máy trạm của tài khoản; quản trị
+     viên cũng bấm được nút này trong Chi tiết tài khoản của người khác).
    - Khi đổi họ tên (tự sửa hoặc quản trị viên sửa), tên mới được tự động thay vào mục
      "Đơn vị/người xử lý" của các văn bản đã giao theo tên cũ, nên văn bản vẫn hiện trong
      "Việc của tôi". Nếu có hai tài khoản trùng họ tên cũ thì không tự thay (không biết văn bản
@@ -514,6 +516,10 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
                        mục data\backup (chọn được cả tệp .db ở thư mục khác, VD ổ USB).
                        Rồi bấm "Khôi phục dữ liệu" → cảnh báo ghi đè, mất dữ liệu hiện tại →
                        "Đồng ý" để khôi phục, "Không" để thôi.
+       Phần SỨC KHỎE DỮ LIỆU: ngay trong hộp Sao lưu và Khôi phục, hiển thị thanh tổng quan và bảng
+                       chi tiết về tính toàn vẹn CSDL, tỷ lệ tệp đính kèm đã sao lưu, cảnh báo tệp
+                       thiếu/hỏng và số văn bản "Đã xử lý" quá 30 ngày chưa lưu hồ sơ (lọc nhanh trên
+                       Trang chính qua ô Trạng thái).
      Khi khôi phục, phần mềm: kiểm tra tệp đúng là dữ liệu của phần mềm, không bị hỏng, có tài khoản quản trị;
      TỰ SAO LƯU dữ liệu hiện tại trước (lấy lại được nếu chọn nhầm); thay dữ liệu ngay, không cần
      tắt máy chủ; mọi người phải đăng nhập lại (theo tài khoản/mật khẩu trong bản sao lưu).
@@ -783,3 +789,18 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Máy chủ đổi địa chỉ IP: khi cài máy trạm bằng địa chỉ IP, nếu gọi được máy chủ bằng TÊN MÁY
      thì phần mềm tự dùng địa chỉ theo tên (VD http://MAY-CHU:8080), máy chủ đổi IP vẫn vào được.
      Nếu không, trên mỗi máy trạm chạy lại tệp chương trình: phần mềm tự tìm máy chủ, không thấy thì nhập địa chỉ mới.
+   - KHAY NHẮC VIỆC MÁY TRẠM (tùy chọn):
+       + Khi cài đặt máy trạm xong, phần mềm hỏi có bật biểu tượng nhắc việc ở khay hệ thống (mặc định K).
+         Chọn C để bật tự chạy cùng Windows (HKCU\Software\Microsoft\Windows\CurrentVersion\Run, mục
+         QLVB_NhacViecTram) và mở ngay biểu tượng khay. Có thể chạy tay bằng lệnh:
+           "Quản lý văn bản đến.exe" khay-tram [địa-chỉ-máy-chủ]
+       + Lần đầu đăng nhập bằng tài khoản của mình; phần mềm KHÔNG lưu mật khẩu. Mã phiên (token) chỉ có
+         quyền đọc số lượng thông báo / hạn xử lý (không tải trích yếu hay nội dung mật), được mã hóa bằng
+         Windows DPAPI riêng theo người dùng Windows tại %LOCALAPPDATA%\QuanLyVanBanDen\nhac-viec.dat.
+       + Mỗi 2 phút tự hỏi máy chủ: báo ngay khi có thông báo mới, tổng hợp quá hạn / đến hạn / báo cáo
+         định kỳ mỗi ngày một lần sau 07:00. Khi máy chủ có phiên bản mới, biểu tượng tự tải exe mới,
+         kiểm tra chữ ký, thay tệp và tự khởi động lại.
+       + Chuột phải biểu tượng khay: Mở phần mềm, Kiểm tra ngay, Tự chạy nhắc việc khi bật máy,
+         Đổi tài khoản / Đăng xuất nhắc việc, Tắt nhắc việc. Ngắt kết nối từ xa qua nút
+         "Ngắt nhắc việc máy trạm" trong Sửa thông tin cá nhân (hoặc Chi tiết tài khoản với quản trị viên);
+         đổi mật khẩu, khóa tài khoản hoặc khôi phục CSDL cũng tự thu hồi ngay.
