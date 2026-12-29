@@ -580,6 +580,7 @@
       <option value="__chuaGiao">Chưa có người xử lý</option>
       <option value="__choYK" hidden>Chờ lãnh đạo cho ý kiến</option>
       <option value="__baoCao">Cần nộp báo cáo định kỳ</option>
+      <option value="__chuaLuuHS">Đã xử lý quá 30 ngày chưa lập hồ sơ</option>
     </select>
     <select id="fKhan"><option value="">— Độ khẩn —</option><option>Thường</option><option>Khẩn</option><option>Thượng khẩn</option><option>Hỏa tốc</option></select>
     <label class="flt-chk flt-dt">Từ:<input type="date" id="fFrom"></label>
@@ -949,6 +950,10 @@
         </div>
         <div class="bk-act"><button type="button" class="danger" id="bkRestore"><img class="ico" src="/assets/icons/archive-restore.svg" alt="">Khôi phục dữ liệu</button></div>
         <p class="muted bk-note">Trước khi khôi phục, phần mềm sẽ tự động sao lưu dữ liệu hiện tại của máy chủ để có thể khôi phục lại nếu bị lỗi. Sau khi khôi phục, mọi tài khoản đang đăng nhập sẽ bị thoát ra, phải đăng nhập lại.</p>
+      </section>
+      <section class="ubox bk-col">
+        <h4><img class="ico" src="/assets/icons/info-circle.svg" alt="">Sức khỏe dữ liệu</h4>
+        <div id="skBox" class="sk-box"><p class="muted" style="margin:0">Đang tải thông tin sức khỏe dữ liệu…</p></div>
       </section>
     </div>
   </div>
@@ -1718,9 +1723,10 @@ function filtered(){
   const ghimOnly = fg && fg.checked && typeof ghimIds !== 'undefined';
   const trinhToi = ft && ft.checked;
   const myUn = (me && me.username || '').toLowerCase();
+  const moc30 = t === '__chuaLuuHS' ? (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })() : '';
   const rows = data.filter(r =>
     (!y || year(r) === y) && (!l || r.loai === l) && (!k || (r.doKhan || 'Thường') === k) &&
-    (!t || (t === '__done' ? done(r) : t === '__chuaGiao' ? chuaGiao(r) : t === '__choYK' ? choYK(r) : t === '__baoCao' ? (r.baoCao || []).length > 0 : t.startsWith('__') ? deadlineState(r) === t.slice(2) : r.trangThai === t)) &&
+    (!t || (t === '__done' ? done(r) : t === '__chuaGiao' ? chuaGiao(r) : t === '__choYK' ? choYK(r) : t === '__baoCao' ? (r.baoCao || []).length > 0 : t === '__chuaLuuHS' ? (r.trangThai === 'Đã xử lý' && !!r.ngayXong && r.ngayXong <= moc30 && !String(r.hoSo || '').trim()) : t.startsWith('__') ? deadlineState(r) === t.slice(2) : r.trangThai === t)) &&
     (!from || r.ngayDen >= from) && (!to || r.ngayDen <= to) &&
     (!mine || xlList(r.nguoiXL).some(p => p.toLowerCase() === mine)) &&
     (!thuocTo || xlList(r.nguoiXL).some(p => thuocTo.has(khoaTen(p)))) &&
@@ -3329,11 +3335,71 @@ function khoaSaoLuu(khoa){
   ['#bkDo', '#bkPick', '#bkRestore', '#bkOpenDir', '#bkThemChon', '#bkThemBo'].forEach(s => { $(s).disabled = khoa; $(s).title = khoa ? 'Chỉ thực hiện được trên chính máy chủ' : ''; });
   $('#dlgBackup').classList.toggle('bk-locked', khoa);
 }
+function fmtDungLuong(b){
+  const n = Number(b) || 0;
+  if (n >= 1073741824) return (n / 1073741824).toFixed(2).replace('.', ',') + ' GB';
+  if (n >= 1048576) return (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
+  if (n >= 1024) return (n / 1024).toFixed(1).replace('.', ',') + ' KB';
+  return n + ' B';
+}
+let skSeq = 0;
+async function loadSucKhoe(){
+  const box = $('#skBox'); if (!box) return;
+  const seq = ++skSeq, curUser = me && me.username;
+  box.innerHTML = '<p class="muted" style="margin:0">Đang tải thông tin sức khỏe dữ liệu…</p>';
+  let sk;
+  try { sk = await api('GET', '/api/suc-khoe'); }
+  catch (err) {
+    if (seq !== skSeq || !me || me.username !== curUser) return;
+    box.innerHTML = `<p class="bk-bad" style="margin:0">Không tải được thông tin sức khỏe dữ liệu: ${esc(err && err.message || 'lỗi kết nối')}</p>`;
+    return;
+  }
+  if (seq !== skSeq || !me || me.username !== curUser) return;
+  const od = sk.oDia || {};
+  const tong = Number(od.tongBytes) || 0, trong = Number(od.trongBytes) || 0, daDung = Math.max(0, tong - trong);
+  const pctTrong = Number(od.phanTramTrong) || 0;
+  const pctDung = tong > 0 ? Math.min(100, Math.max(0, (daDung * 100) / tong)) : 0;
+  const muc = od.canhBao || (tong > 0 && pctTrong < 10) ? 'bad' : pctTrong < 20 ? 'warn' : 'ok';
+  const nhanODia = tong > 0
+    ? `Ổ ${esc(od.o || '')}: đã dùng ${esc(fmtDungLuong(daDung))} / ${esc(fmtDungLuong(tong))} — còn trống ${esc(fmtDungLuong(trong))} (${esc(String(pctTrong).replace('.', ','))}%)`
+    : `Ổ ${esc(od.o || '—')}: không đọc được dung lượng`;
+  const namRows = Array.isArray(sk.tepTheoNam) ? sk.tepTheoNam : [];
+  const hs = sk.chuaLuuHoSo || {}, soHS = Number(hs.tong) || 0;
+  const cbs = Array.isArray(sk.canhBaoSaoLuu) ? sk.canhBaoSaoLuu : [];
+  box.innerHTML =
+    `<div class="sk-disk">` +
+      `<div class="sk-disk-lbl">${nhanODia}</div>` +
+      `<div class="sk-bar" role="progressbar" aria-valuenow="${Math.round(pctDung)}" aria-valuemin="0" aria-valuemax="100"><span class="sk-bar-fill ${muc}" style="width:${pctDung.toFixed(1)}%"></span></div>` +
+    `</div>` +
+    `<dl class="info bk-info sk-info">` +
+      `<dt>Cơ sở dữ liệu:</dt><dd>${esc(fmtDungLuong(sk.csdlBytes))}</dd>` +
+      `<dt>Tệp đính kèm:</dt><dd>${esc(String(Number(sk.tongSoTep) || 0))} tệp (${esc(fmtDungLuong(sk.tongTepBytes))})</dd>` +
+      `<dt>Sao lưu:</dt><dd>${esc(String(Number(sk.soBanSaoLuu) || 0))} bản (${esc(fmtDungLuong(sk.saoLuuBytes))})</dd>` +
+      `<dt>Thùng rác:</dt><dd>${esc(String(Number(sk.thungRac) || 0))} văn bản</dd>` +
+    `</dl>` +
+    (namRows.length ? `<div class="sk-nam-wrap"><table class="sk-tbl"><thead><tr><th>Năm</th><th>Số tệp</th><th>Dung lượng</th></tr></thead><tbody>` +
+      namRows.map(x => `<tr><td>${esc(x.nam)}</td><td>${esc(String(Number(x.soTep) || 0))}</td><td>${esc(fmtDungLuong(x.dungLuongBytes))}</td></tr>`).join('') +
+      `</tbody></table></div>` : '') +
+    (soHS > 0 ? `<div class="sk-hs">` +
+      `<p class="sk-hs-txt">Có <b>${soHS}</b> văn bản đã xử lý quá 30 ngày nhưng chưa đưa vào hồ sơ lưu trữ.</p>` +
+      `<button type="button" id="skXemChuaLuuHS">Xem ${soHS} văn bản chờ lập hồ sơ</button>` +
+      `</div>` : `<p class="muted sk-hs-ok">Không có văn bản đã xử lý quá 30 ngày nào bị chờ lập hồ sơ.</p>`) +
+    (cbs.length ? `<ul class="sk-warns">${cbs.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : '');
+  const btnHs = box.querySelector('#skXemChuaLuuHS');
+  if (btnHs) btnHs.onclick = () => {
+    if ($('#dlgBackup').open) $('#dlgBackup').close();
+    xoaLoc();
+    $('#fTT').value = '__chuaLuuHS';
+    cheDoXem = 'so';
+    render();
+  };
+}
 async function openBackup(){
   bkChosen = null;
   const r = await loadBackups(); showBkSel();
   khoaSaoLuu(!r.local);
   if (!$('#dlgBackup').open) $('#dlgBackup').showModal();
+  loadSucKhoe();
 }
 $('#bkDo').addEventListener('click', async () => {
   if (!await hoiXacNhan('Bạn có chắc chắn thực hiện Sao lưu dữ liệu tại thời điểm này?', 'Có', 'Không')) return;
@@ -3341,6 +3407,7 @@ $('#bkDo').addEventListener('click', async () => {
   try {
     const r = await api('POST', '/api/backup');
     const i = await loadBackups(), th = i.them || {};
+    loadSucKhoe();
     await thongBao(`Đã sao lưu dữ liệu thành công.\nTệp: ${r.file}\nThư mục: ${r.dir}` +
       (r.kiemTra?.ok ? `\nKiểm tra: đạt – ${r.kiemTra.soVB} văn bản, ${r.kiemTra.soTK} tài khoản, ${r.kiemTra.soTep} tệp đính kèm` : '') +
       `\nTệp đính kèm: đã sao lưu ${i.tep?.soTep ?? 0}/${i.tep?.goc ?? 0} tệp` +
@@ -4959,7 +5026,7 @@ addEventListener('resize', () => document.querySelectorAll('.isel-list').forEach
 // Icon cho từng ô chọn
 const ICO_TT = { '': 'list-filter', 'Chờ xử lý': 'hourglass', 'Đang xử lý': 'refresh', 'Đã xử lý': 'circle-check-big',
   'Lưu hồ sơ': 'archive', '__done': 'folder-check', '__ok': 'check-circle', '__soon': 'alarm-clock',
-  '__due': 'clock-alert', '__overdue': 'alert-triangle', '__chuaGiao': 'user-plus', '__choYK': 'hourglass', '__baoCao': 'bell' };
+  '__due': 'clock-alert', '__overdue': 'alert-triangle', '__chuaGiao': 'user-plus', '__choYK': 'hourglass', '__baoCao': 'bell', '__chuaLuuHS': 'archive' };
 const ICO_KHAN = { '': 'gauge', 'Thường': 'file-text', 'Khẩn': 'zap', 'Thượng khẩn': 'flame', 'Hỏa tốc': 'siren' };
 const ICO_MAT = { 'Thường': 'unlock', 'Mật': 'lock', 'Tối mật': 'lock-keyhole', 'Tuyệt mật': 'shield-alert' };
 const ICO_HT = { 'Trực tiếp': 'handshake', 'Phần mềm QLVB': 'monitor', 'Qua Email': 'mail' };

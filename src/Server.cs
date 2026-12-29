@@ -1538,6 +1538,7 @@ static class App
             if (cu != null) Log(u, "Bỏ nơi sao lưu thêm", null, cu);
             return J(new Dictionary<string, object> { { "ok", true } });
         }
+        if (a == "suc-khoe" && seg.Length == 1 && m == "GET") { Require(u, "admin"); return SucKhoeDuLieu(); }
 
         throw new HttpError(404, "Không tìm thấy");
     }
@@ -4051,7 +4052,36 @@ static class App
         }
     }
 
-    // Cảnh báo cho quản trị viên trên trang chủ: quá 48 giờ chưa có bản sao lưu mới, sao lưu tự động lỗi, nơi sao lưu thêm lỗi
+    // Kiểm tra dung lượng trống của ổ đĩa chứa thư mục dữ liệu (cảnh báo khi < 2 GB hoặc < 10%)
+    static Dictionary<string, object> KiemTraODia()
+    {
+        string rootDrive = "";
+        try
+        {
+            rootDrive = Path.GetPathRoot(Path.GetFullPath(filesDir)) ?? "";
+            if (rootDrive.Length > 0)
+            {
+                var di = new DriveInfo(rootDrive);
+                long tong = di.TotalSize;
+                long trong = di.AvailableFreeSpace;
+                double pct = tong > 0 ? Math.Round(trong * 100.0 / tong, 1) : 0.0;
+                bool canhBao = tong > 0 && (trong < 2L * 1024 * 1024 * 1024 || pct < 10.0);
+                return new Dictionary<string, object> {
+                    { "o", rootDrive }, { "tongBytes", tong }, { "trongBytes", trong },
+                    { "phanTramTrong", pct }, { "canhBao", canhBao }
+                };
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        catch (ArgumentException) { }
+        return new Dictionary<string, object> {
+            { "o", rootDrive }, { "tongBytes", 0L }, { "trongBytes", 0L },
+            { "phanTramTrong", 0.0 }, { "canhBao", false }
+        };
+    }
+
+    // Cảnh báo cho quản trị viên trên trang chủ: quá 48 giờ chưa có bản sao lưu mới, sao lưu tự động lỗi, nơi sao lưu thêm lỗi, ổ đĩa sắp đầy
     static volatile string saoLuuLoi;
     static List<string> CanhBaoSaoLuu()
     {
@@ -4066,7 +4096,108 @@ static class App
         if (saoLuuLoi != null) ds.Add("Sao lưu tự động bị lỗi: " + saoLuuLoi);
         if (NoiThem() != null && themLoi != null) ds.Add("Nơi sao lưu thêm bị lỗi: " + themLoi);
         if (tepThieu > 0) ds.Add(tepThieu + " tệp đính kèm không còn trên máy chủ (có thể đã bị phần mềm diệt virus xóa). Tên tệp ghi trong nhật ký máy chủ; cách lấy lại: HUONG-DAN.txt, mục 7.");
+        var od = KiemTraODia();
+        if ((bool)od["canhBao"])
+        {
+            double trongGb = Math.Round(Convert.ToDouble(od["trongBytes"]) / (1024.0 * 1024.0 * 1024.0), 2);
+            ds.Add("Ổ đĩa chứa dữ liệu (" + od["o"] + ") sắp đầy: chỉ còn trống " + trongGb + " GB (" + od["phanTramTrong"] + "%).");
+        }
         return ds;
+    }
+
+    // Báo cáo sức khỏe dữ liệu (chỉ đọc, không sửa CSDL hoặc nenSo)
+    static Resp SucKhoeDuLieu()
+    {
+        var oDia = KiemTraODia();
+        string dataDir = Path.GetDirectoryName(Path.GetFullPath(filesDir));
+        long csdlBytes = 0;
+        foreach (string name in new[] { "vanban.db", "vanban.db-wal", "vanban.db-shm" })
+        {
+            try { string fp = Path.Combine(dataDir, name); if (File.Exists(fp)) csdlBytes += new FileInfo(fp).Length; } catch { }
+        }
+
+        var tepTheoNam = new List<object>();
+        long tongTepBytes = 0, tongSoTep = 0;
+        try
+        {
+            if (Directory.Exists(filesDir))
+            {
+                var dirs = Directory.GetDirectories(filesDir)
+                    .OrderByDescending(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+                foreach (string d in dirs)
+                {
+                    long soTep = 0, dungLuong = 0;
+                    try
+                    {
+                        foreach (string f in Directory.GetFiles(d, "*", SearchOption.AllDirectories))
+                        {
+                            try { dungLuong += new FileInfo(f).Length; soTep++; } catch { }
+                        }
+                    }
+                    catch { }
+                    tongSoTep += soTep;
+                    tongTepBytes += dungLuong;
+                    tepTheoNam.Add(new Dictionary<string, object> {
+                        { "nam", Path.GetFileName(d) }, { "soTep", soTep }, { "dungLuongBytes", dungLuong }
+                    });
+                }
+                long khacSo = 0, khacBytes = 0;
+                try
+                {
+                    foreach (string f in Directory.GetFiles(filesDir, "*", SearchOption.TopDirectoryOnly))
+                    {
+                        try { khacBytes += new FileInfo(f).Length; khacSo++; } catch { }
+                    }
+                }
+                catch { }
+                if (khacSo > 0)
+                {
+                    tongSoTep += khacSo;
+                    tongTepBytes += khacBytes;
+                    tepTheoNam.Add(new Dictionary<string, object> {
+                        { "nam", "Khác" }, { "soTep", khacSo }, { "dungLuongBytes", khacBytes }
+                    });
+                }
+            }
+        }
+        catch { }
+
+        int soBanSaoLuu = 0;
+        long saoLuuBytes = 0;
+        try { soBanSaoLuu = BackupFiles().Length; } catch { }
+        try
+        {
+            if (Directory.Exists(backupDir))
+            {
+                foreach (string f in Directory.GetFiles(backupDir, "*", SearchOption.AllDirectories))
+                {
+                    try { saoLuuBytes += new FileInfo(f).Length; } catch { }
+                }
+            }
+        }
+        catch { }
+
+        long thungRac = Convert.ToInt64(db.Scalar("SELECT COUNT(*) FROM docs WHERE xoaLuc IS NOT NULL"));
+        string moc = DateTime.Today.AddDays(-30).ToString("yyyy-MM-dd");
+        var rows = db.Query("SELECT id, nam, soDen, soKyHieu, trichYeu, ngayXong FROM docs WHERE xoaLuc IS NULL AND trangThai='Đã xử lý' AND IFNULL(ngayXong,'')<>'' AND ngayXong<=? AND IFNULL(trim(hoSo),'')='' ORDER BY ngayXong ASC, id ASC", moc);
+        var chuaLuuHoSo = new Dictionary<string, object> {
+            { "tong", rows.Count },
+            { "ds", rows.Take(50).Select(x => (object)x).ToList() }
+        };
+
+        return J(new Dictionary<string, object> {
+            { "oDia", oDia },
+            { "csdlBytes", csdlBytes },
+            { "tepTheoNam", tepTheoNam },
+            { "tongTepBytes", tongTepBytes },
+            { "tongSoTep", tongSoTep },
+            { "saoLuuBytes", saoLuuBytes },
+            { "soBanSaoLuu", soBanSaoLuu },
+            { "thungRac", thungRac },
+            { "chuaLuuHoSo", chuaLuuHoSo },
+            { "canhBaoSaoLuu", CanhBaoSaoLuu() }
+        });
     }
 
     static Dictionary<string, object> TinhTrangNoiThem()

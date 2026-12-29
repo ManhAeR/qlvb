@@ -687,11 +687,35 @@ async function chay(){
     && /\bblSeq\s*=\s*0/.test(INDEX_HTML) && /\+\+blSeq/.test(INDEX_HTML);
   kt('Trang chính Đợt 3: giữ 13 cột #docTable, đủ khung Danh mục gợi ý/Ý kiến mẫu/Bộ lọc lưu sẵn và pdfGoiYSeq/dmSeq/blSeq',
     soCot === 13 && coKhungDot3 && coGuardsDot3, { soCot, coKhungDot3, coGuardsDot3 });
+
+  // --- Đợt 4.1: Sức khỏe dữ liệu & bộ lọc __chuaLuuHS ---
+  const dNgay = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  data = [
+    vb(1, { trangThai: 'Đã xử lý', ngayXong: dNgay(-45), hoSo: '' }),
+    vb(2, { trangThai: 'Đã xử lý', ngayXong: dNgay(-30), hoSo: '   ' }),
+    vb(3, { trangThai: 'Đã xử lý', ngayXong: dNgay(-29), hoSo: '' }),
+    vb(4, { trangThai: 'Đã xử lý', ngayXong: dNgay(-45), hoSo: 'HS-01' }),
+    vb(5, { trangThai: 'Lưu hồ sơ', ngayXong: dNgay(-45), hoSo: '' }),
+    vb(6, { trangThai: 'Đã xử lý', ngayXong: '', hoSo: '' }),
+    vb(7, { trangThai: 'Đang xử lý', ngayXong: dNgay(-45), hoSo: '' }),
+  ];
+  loc('#fTT', '__chuaLuuHS');
+  const kqChuaLuuHS = filtered().map(r => r.id);
+  kt('Lọc #fTT=__chuaLuuHS: chỉ giữ VB Đã xử lý, ngayXong <= hôm nay - 30 ngày và hoSo trống',
+    bang(kqChuaLuuHS, [1, 2]), kqChuaLuuHS);
+
+  const coSkBox = !!docIdx.querySelector('#dlgBackup #skBox');
+  const coOptionHS = !!docIdx.querySelector('#fTT option[value="__chuaLuuHS"]');
+  const coSkSeq = /\bskSeq\s*=\s*0/.test(INDEX_HTML) && /\+\+skSeq/.test(INDEX_HTML) && /seq\s*!==\s*skSeq/.test(INDEX_HTML);
+  const coCssSk = /\.sk-bar/.test(CSS_CHUNG) && /\.sk-tbl/.test(CSS_CHUNG);
+  kt('Trang chính Đợt 4.1: có #skBox trong #dlgBackup, option __chuaLuuHS, skSeq, CSS .sk-bar/.sk-tbl và giữ 13 cột',
+    soCot === 13 && coSkBox && coOptionHS && coSkSeq && coCssSk,
+    { soCot, coSkBox, coOptionHS, coSkSeq, coCssSk });
 }
 chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
 `;
 const trang = `<!doctype html><html><head><meta charset="utf-8"></head><body>
-<input id="q"><select id="fYear"></select><select id="fLoai"></select><select id="fTT"><option value=""></option></select><datalist id="dsCoQuan"></datalist>
+<input id="q"><select id="fYear"></select><select id="fLoai"></select><select id="fTT"><option value=""></option><option value="__chuaLuuHS"></option></select><datalist id="dsCoQuan"></datalist>
 <select id="fKhan"><option value=""></option><option>Thường</option><option>Khẩn</option><option>Thượng khẩn</option><option>Hỏa tốc</option></select>
 <div id="oYk"></div><input id="fFrom"><input id="fTo"><input type="checkbox" id="fMine"><input type="checkbox" id="fGhim"><input type="checkbox" id="fTrinhToi"><input type="date" id="oNgay">
 <form id="frm">${(html.match(/<select name="(?:hinhThuc|doMat|doKhan|trangThai)">.*?<\/select>/g) || []).join('')}<input type="hidden" name="nguoiXL"></form><dialog id="dlgForm"><button id="frmSave"></button><b id="frmTitle"></b><b id="frmNhap"></b><b id="frmNote"></b><b id="matNote"></b></dialog><datalist id="dsHoSo"></datalist><dialog id="dlgKhac"></dialog><dialog id="dlgPw"></dialog><table id="docTable"><thead></thead></table>

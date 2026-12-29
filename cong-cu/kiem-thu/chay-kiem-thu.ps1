@@ -1640,6 +1640,51 @@ try {
 
   [void](Api $ad DELETE "/api/users/$blA3NewId")
   [void](Api $ad DELETE "/api/users/$blBId")
+
+  Nhom 'Đợt 4.1: Sức khỏe dữ liệu'
+  [void](Api $ad POST '/api/users' @{ username = 'tst_sk_1'; fullname = 'Lãnh Đạo SK'; password = $pw; role = 'lanhdao' })
+  $skLdId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_sk_1' }).id
+  $skLd = Phien; [void](Api $skLd POST '/api/login' @{ username = 'tst_sk_1'; password = $pw })
+  Check ((Api $vtLk GET '/api/suc-khoe').code -eq 403) 'vanthu gọi GET /api/suc-khoe -> 403'
+  Check ((Api $cbLk GET '/api/suc-khoe').code -eq 403) 'canbo gọi GET /api/suc-khoe -> 403'
+  Check ((Api $skLd GET '/api/suc-khoe').code -eq 403) 'lanhdao gọi GET /api/suc-khoe -> 403'
+  [void](Api $ad DELETE "/api/users/$skLdId")
+
+  $rSk0 = Api $ad GET '/api/suc-khoe'
+  $sk0 = $rSk0.json
+  $coNamNay = @($sk0.tepTheoNam | Where-Object { $_.nam -eq "$nam" -and $_.soTep -ge 1 -and $_.dungLuongBytes -gt 0 }).Count -ge 1
+  Check ($rSk0.code -eq 200 -and $sk0.oDia.tongBytes -gt 0 -and $sk0.csdlBytes -gt 0 -and $sk0.tongSoTep -ge 1 -and $sk0.tongTepBytes -gt 0 -and $coNamNay -and $sk0.soBanSaoLuu -ge 1 -and $sk0.saoLuuBytes -gt 0) 'admin GET /api/suc-khoe -> 200, đủ oDia, csdlBytes, tepTheoNam năm hiện tại, saoLuu'
+
+  # Kiểm tra thungRac chính xác khi đưa 1 văn bản vào thùng rác
+  $skRacTruoc = [int64]$sk0.thungRac
+  $docSkRac = (Api $ad POST '/api/docs' @{ soDen = 4101; ngayDen = $nay; soKyHieu = '4101/SK'; coQuan = 'CQ SK'; trichYeu = 'VB thử thùng rác SK' }).json.id
+  [void](Api $ad DELETE "/api/docs/$docSkRac")
+  $skSauRac = (Api $ad GET '/api/suc-khoe').json
+  Check ([int64]$skSauRac.thungRac -eq ($skRacTruoc + 1)) 'thungRac tăng đúng +1 sau khi xóa mềm 1 văn bản'
+
+  # Kiểm tra chuaLuuHoSo: Đã xử lý quá 30 ngày, hoSo rỗng
+  $ngay45 = (Get-Date).AddDays(-45).ToString('yyyy-MM-dd')
+  $ngay10 = (Get-Date).AddDays(-10).ToString('yyyy-MM-dd')
+  $hsTruoc = [int64]$skSauRac.chuaLuuHoSo.tong
+  $rSkCu = Api $ad POST '/api/docs' @{ soDen = 4102; ngayDen = $ngay45; soKyHieu = '4102/SK'; coQuan = 'CQ SK'; trichYeu = 'VB quá 30 ngày chưa lập HS'; trangThai = 'Đã xử lý'; ngayXong = $ngay45; hoSo = '' }
+  $docSkCu = $rSkCu.json.id
+  [void](Api $ad POST '/api/docs' @{ soDen = 4103; ngayDen = $ngay10; soKyHieu = '4103/SK'; coQuan = 'CQ SK'; trichYeu = 'VB mới xong 10 ngày'; trangThai = 'Đã xử lý'; ngayXong = $ngay10; hoSo = '' })
+  [void](Api $ad POST '/api/docs' @{ soDen = 4104; ngayDen = $ngay45; soKyHieu = '4104/SK'; coQuan = 'CQ SK'; trichYeu = 'VB cũ đã có số HS'; trangThai = 'Đã xử lý'; ngayXong = $ngay45; hoSo = 'HS-01' })
+  $rSkHs1 = Api $ad GET '/api/suc-khoe'
+  $skHs1 = $rSkHs1.json
+  Check ($rSkCu.code -eq 200 -and $rSkHs1.code -eq 200 -and [int64]$skHs1.chuaLuuHoSo.tong -eq ($hsTruoc + 1) -and @($skHs1.chuaLuuHoSo.ds | Where-Object { $_.id -eq $docSkCu }).Count -eq 1) 'chuaLuuHoSo chỉ tính VB Đã xử lý quá 30 ngày và hoSo rỗng (+1)'
+
+  [void](Api $ad PUT "/api/docs/$docSkCu" @{ trangThai = 'Lưu hồ sơ'; hoSo = 'HS-4102' })
+  $rSkHs2 = Api $ad GET '/api/suc-khoe'
+  $skHs2 = $rSkHs2.json
+  Check ($rSkHs2.code -eq 200 -and [int64]$skHs2.chuaLuuHoSo.tong -eq $hsTruoc -and @($skHs2.chuaLuuHoSo.ds | Where-Object { $_.id -eq $docSkCu }).Count -eq 0) 'chuyển sang Lưu hồ sơ / điền hoSo thì chuaLuuHoSo giảm lại đúng 1'
+
+  # Review Focus #1: sau khi khôi phục một bản sao lưu DB, GET /api/suc-khoe trả 200 cleanly
+  $bkSk = (Api $ad POST '/api/backup').json.file
+  $rRestSk = Api $ad POST '/api/restore' @{ name = $bkSk }
+  [void](Api $ad POST '/api/login' @{ username = 'quantri'; password = $pw })
+  $rSkRest = Api $ad GET '/api/suc-khoe'
+  Check ($rRestSk.code -eq 200 -and $rSkRest.code -eq 200 -and $rSkRest.json.oDia.tongBytes -gt 0 -and $rSkRest.json.csdlBytes -gt 0) 'sau khôi phục sao lưu DB, GET /api/suc-khoe trả 200 cleanly'
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}
