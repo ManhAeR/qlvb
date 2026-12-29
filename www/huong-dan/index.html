@@ -115,7 +115,7 @@ details.faq li{margin:3px 0}
         <li>Ghi “Ý kiến chỉ đạo/phân công”, chọn “Đơn vị/người xử lý” và “Hạn xử lý”. Phải có ít nhất ý kiến chỉ đạo hoặc người xử lý.</li>
         <li>Bấm “Lưu”. Cán bộ được giao và văn thư nhận thông báo ở chuông.</li>
       </ol>
-      <p>Có nhiều lãnh đạo thì ai cho ý kiến cũng được. Chọn nhiều người xử lý thì người đứng đầu là chủ trì, những người sau phối hợp.</p>
+      <p>Có nhiều lãnh đạo thì ai cho ý kiến cũng được. Khi đơn vị có từ 2 tài khoản Lãnh đạo trở lên, có thể tích “Trình đích danh tôi” trên Trang chính để lọc văn bản trình riêng cho mình; văn bản đang trình cho lãnh đạo khác sẽ có khung lưu ý màu vàng nhưng bạn vẫn cho ý kiến thay được nếu cần. Chọn nhiều người xử lý thì người đứng đầu là chủ trì, những người sau phối hợp.</p>
     </details>
     <details class="faq">
       <summary>Duyệt đề nghị gia hạn</summary>
@@ -144,8 +144,8 @@ details.faq li{margin:3px 0}
       <summary>Giao việc, trình lãnh đạo</summary>
       <ul>
         <li><b>Đơn vị không có tài khoản Lãnh đạo:</b> văn thư ghi ý kiến chỉ đạo, chọn người xử lý và hạn ngay khi vào sổ.</li>
-        <li><b>Đơn vị có tài khoản Lãnh đạo:</b> bấm “Lưu” là văn bản tự trình. Người xử lý, ý kiến chỉ đạo, trạng thái bị khóa cho tới khi lãnh đạo cho ý kiến; hạn văn thư ghi là hạn đề xuất.</li>
-        <li>Cần xin ý kiến lại thì mở văn bản, bấm “Trình lại”.</li>
+        <li><b>Đơn vị có tài khoản Lãnh đạo:</b> bấm “Lưu” là văn bản tự trình. Người xử lý, ý kiến chỉ đạo, trạng thái bị khóa cho tới khi lãnh đạo cho ý kiến; hạn văn thư ghi là hạn đề xuất. Nếu đơn vị có từ 2 lãnh đạo trở lên, có thể chọn trình đích danh một lãnh đạo hoặc “Tất cả lãnh đạo”.</li>
+        <li>Cần xin ý kiến lại thì mở văn bản, bấm “Trình lại” (có từ 2 lãnh đạo trở lên sẽ hiện hộp chọn lãnh đạo trước khi gửi).</li>
         <li>Chọn nhiều người thì người đứng đầu là chủ trì, những người sau phối hợp.</li>
       </ul>
     </details>
@@ -215,7 +215,8 @@ details.faq li{margin:3px 0}
       <summary>Tìm và lọc văn bản</summary>
       <ul>
         <li>Ô tìm kiếm không phân biệt dấu và chữ hoa, thường: gõ “bao cao” vẫn ra “Báo cáo”. Tìm được cả chữ trong tệp PDF, trừ bản scan ảnh và PDF có mật khẩu.</li>
-        <li>Lọc theo năm, loại văn bản, trạng thái, độ khẩn, khoảng ngày nhận.<span data-vai="admin lanhdao vanthu"> Tích “Việc của tôi” để chỉ xem văn bản giao cho mình.</span></li>
+        <li>Lọc theo năm, loại văn bản, trạng thái, độ khẩn, khoảng ngày nhận.<span data-vai="admin lanhdao vanthu"> Tích “Việc của tôi” để chỉ xem văn bản giao cho mình.</span><span data-vai="lanhdao"> Khi có từ 2 lãnh đạo trở lên, có thêm ô “Trình đích danh tôi”.</span> Tích “Đã ghim” để chỉ xem các văn bản bạn đã bấm ngôi sao ghim theo dõi.</li>
+        <li>Chuyển giữa hai chế độ xem <b>Sổ văn bản</b> và <b>Lịch hạn</b> (xem hạn xử lý và hạn báo cáo định kỳ theo Tháng hoặc Tuần bắt đầu Thứ Hai; mỗi ngày tối đa 4 thẻ, bấm “+N văn bản nữa” để xem hết).</li>
         <li>Bấm một ô thống kê ở đầu trang để lọc nhanh, bấm tiêu đề cột để sắp xếp. Bấm “Xóa lọc” để xem lại tất cả.</li>
       </ul>
     </details>
@@ -234,6 +235,8 @@ details.faq li{margin:3px 0}
     <details class="faq">
       <summary>Trong trang chi tiết văn bản có gì?</summary>
       <ul>
+        <li><b>Ghim theo dõi (nút ngôi sao):</b> ghim hoặc bỏ ghim riêng cho từng tài khoản ở bảng hoặc trong trang chi tiết.</li>
+        <li><b>Văn bản liên quan:</b> xem và thêm liên kết hai chiều (Đôn đốc, Sửa đổi, bổ sung, Thay thế, Liên quan); bấm văn bản liên quan để mở nhanh và dùng nút “Quay lại văn bản trước” để trở về.</li>
         <li><b>Tệp đính kèm:</b> bấm “Xem trực tiếp” để đọc và in PDF, ảnh, tệp TXT ngay trong phần mềm.</li>
         <li><b>Ý kiến trao đổi:</b> ghi tiến độ, hỏi đáp; những người liên quan nhận thông báo.</li>
         <li><b>Báo xong phần phối hợp:</b> dành cho người phối hợp khi đã làm xong phần mình.</li>

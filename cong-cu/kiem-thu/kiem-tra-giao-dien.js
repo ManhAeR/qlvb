@@ -7,6 +7,7 @@ const docWww = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', 'www',
 const chuoiJs = x => JSON.stringify(x).replace(/</g, '\\u003c');   // chuỗi đặt được trong <script>
 const html = docWww('index.html');
 const ma = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+const lichHanJs = (() => { try { return docWww('assets', 'lich-han.js'); } catch { return ''; } })();
 
 const theme = docWww('assets', 'theme.js');
 const maLuu = theme.slice(theme.indexOf('  let hen = 0'), theme.indexOf('  kiemTraMacDinh();\n'));
@@ -46,7 +47,7 @@ const HAM = ['LOAI_MAC_DINH', 'dsLoaiVb', 'boDau', 'today', 'fmt', 'esc', 'done'
 const thu = String.raw`
 let data = [], names = [], users = [], me = { username: 'vt', fullname: 'Văn Thư', role: 'vanthu' };
 let pwBatBuoc = null, pfBatBuoc = null, hoSo = [];
-let sortKey = 'soDen', sortDir = 1, timTep = new Map(), timTepQ = '';
+let sortKey = 'soDen', sortDir = 1, timTep = new Map(), timTepQ = '', ghimIds = new Set();
 const $ = s => document.querySelector(s);
 const kq = []; const kt = (ten, dung, them) => kq.push([!!dung, ten + (dung ? '' : ' -> ' + JSON.stringify(them))]);
 const nem = async f => { try { await f(); return ''; } catch (e) { return e.message; } };
@@ -358,15 +359,79 @@ async function chay(){
   }
   const vaiLa = [...new DOMParser().parseFromString(HD, 'text/html').querySelectorAll('[data-vai]')].flatMap(e => e.dataset.vai.split(' ')).filter(v => !['admin', 'lanhdao', 'vanthu', 'canbo'].includes(v));
   kt('Hướng dẫn sử dụng: chỉ dùng tên vai trò có thật; chưa đăng nhập thì chỉ còn phần đăng nhập', !vaiLa.length && /Đăng nhập/.test(chuHd('')) && !/Quản lý tài khoản|Danh mục hồ sơ/.test(chuHd('')), vaiLa);
+
+  // --- Đợt 1: Lịch hạn (VbdLichHan), Ghim, Trình đích danh, cấu trúc DOM ---
+  const LH = window.VbdLichHan;
+  kt('VbdLichHan: nạp module và có tinhSuKienNgay, render', !!LH && typeof LH.tinhSuKienNgay === 'function' && typeof LH.render === 'function', typeof LH);
+  if (LH && typeof LH.tinhSuKienNgay === 'function') {
+    const congNgay = n => { const d = new Date(); d.setDate(d.getDate() + n); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+    const nQua = congNgay(-2), nHomNay = congNgay(0), nHai = congNgay(2), nNam = congNgay(5), nBc = congNgay(3);
+    const docsLH = [
+      vb(1, { hanXL: nQua, trichYeu: 'Quá hạn' }),
+      vb(2, { hanXL: nHomNay, trichYeu: 'Hôm nay' }),
+      vb(3, { hanXL: nHai, trichYeu: 'Còn 2 ngày' }),
+      vb(4, { hanXL: nNam, trichYeu: 'Còn 5 ngày' }),
+      vb(5, { hanXL: nQua, trangThai: 'Đã xử lý', trichYeu: 'Xong 1' }),
+      vb(6, { hanXL: nHomNay, trangThai: 'Lưu hồ sơ', trichYeu: 'Xong 2' }),
+      vb(7, { hanXL: '', baoCao: [{ loai: 'bcThang', han: nBc, tre: true }, { loai: 'bcQuy', han: nNam, tre: false }] })
+    ];
+    const mapLH = LH.tinhSuKienNgay(docsLH);
+    const layEv = (ngay, id) => (mapLH.get(ngay) || []).find(e => e.docId === id);
+    const mucOk = layEv(nQua, 1)?.muc === 'do' && layEv(nHomNay, 2)?.muc === 'do' && layEv(nHai, 3)?.muc === 'vang' && layEv(nNam, 4)?.muc === 'xanh'
+      && layEv(nQua, 5)?.daXong === true && layEv(nQua, 5)?.muc === 'xong'
+      && layEv(nHomNay, 6)?.daXong === true && layEv(nHomNay, 6)?.muc === 'xong';
+    kt('VbdLichHan.tinhSuKienNgay: gán đúng mức do/vang/xanh và daXong cho Đã xử lý/Lưu hồ sơ', mucOk, [layEv(nQua, 1), layEv(nHomNay, 2), layEv(nHai, 3), layEv(nNam, 4), layEv(nQua, 5), layEv(nHomNay, 6)]);
+    const evBc1 = layEv(nBc, 7), evBc2 = layEv(nNam, 7);
+    kt('VbdLichHan.tinhSuKienNgay: gom baoCao[].han đúng ngày, loai=baoCao, muc theo tre', evBc1?.loai === 'baoCao' && evBc1?.muc === 'do' && evBc1?.tre === true && evBc1?.nhanBc === 'bcThang' && evBc2?.loai === 'baoCao' && evBc2?.muc === 'vang' && evBc2?.tre === false, [evBc1, evBc2]);
+    // Kiểm tra render: tuần bắt đầu Thứ Hai, giới hạn 4 thẻ + "+N văn bản nữa", chống XSS, bấm gọi onChon
+    const boxLH = document.createElement('div'); document.body.append(boxLH);
+    const docsNhieu = [1, 2, 3, 4, 5, 6].map(i => vb(10 + i, { hanXL: '2026-12-28', trichYeu: i === 1 ? '<img src=x onerror=alert(1)>' : 'VB ' + i }));
+    let chonId = 0;
+    LH.render(boxLH, docsNhieu, { cheDo: 'tuan', moc: new Date(2026, 11, 30), onChon: id => { chonId = id; }, onDoi: () => {} });
+    const tieuDeTuan = boxLH.textContent;
+    const thuDau = [...boxLH.querySelectorAll('.lh-head > *')].map(e => e.textContent.trim()).join(',');
+    const coThem = /\+2 văn bản nữa/.test(tieuDeTuan);
+    const xssSach = !boxLH.querySelector('img[onerror]') && tieuDeTuan.includes('<img src=x onerror=alert(1)>');
+    boxLH.querySelector('[data-doc="11"]')?.click();
+    boxLH.querySelector('.lh-them')?.click();
+    const sauBung = boxLH.querySelectorAll('[data-doc]').length;
+    kt('VbdLichHan.render: tuần T2-CN, cắt 4 thẻ + bung đủ 6, chống XSS, bấm gọi onChon', thuDau === 'T2,T3,T4,T5,T6,T7,CN' && tieuDeTuan.includes('28/12/2026') && tieuDeTuan.includes('03/01/2027') && coThem && xssSach && chonId === 11 && sauBung === 6, { thuDau, coThem, xssSach, chonId, sauBung });
+    boxLH.remove();
+  }
+  // Kiểm tra lọc #fGhim và #fTrinhToi trong filtered()
+  names = [{ fullname: 'LĐ 1', username: 'ld1', role: 'lanhdao' }, { fullname: 'LĐ 2', username: 'ld2', role: 'lanhdao' }];
+  me = { username: 'ld1', fullname: 'LĐ 1', role: 'lanhdao' };
+  data = [
+    vb(1, { trinhLuc: '2026-05-01 08:00:00', trinhCho: 'ld1' }),
+    vb(2, { trinhLuc: '2026-05-01 08:00:00', trinhCho: 'ld2' }),
+    vb(3, { trinhLuc: '2026-05-01 08:00:00', trinhCho: '' }),
+    vb(4, { trinhLuc: '2026-05-01 08:00:00', trinhCho: 'ld1', ykLuc: '2026-05-01 09:00:00' })
+  ];
+  loc(); ghimIds = new Set([2, 4]);
+  $('#fGhim').checked = true; const kqGhim = filtered().map(r => r.id);
+  $('#fGhim').checked = false; const kqBoGhim = filtered().map(r => r.id);
+  kt('Lọc #fGhim: tích chỉ hiện văn bản đã ghim, bỏ tích hiện tất cả', bang(kqGhim, [2, 4]) && kqBoGhim.length === 4, { kqGhim, kqBoGhim });
+  $('#fTrinhToi').checked = true; const kqToi = filtered().map(r => r.id);
+  $('#fTrinhToi').checked = false; const kqBoToi = filtered().map(r => r.id);
+  kt('Lọc #fTrinhToi: tích chỉ hiện văn bản chờ ý kiến trình đích danh tôi', bang(kqToi, [1]) && kqBoToi.length === 4, { kqToi, kqBoToi });
+  ghimIds = new Set(); me = vaiTruoc;
+  // Kiểm tra cấu trúc HTML của www/index.html
+  const docIdx = new DOMParser().parseFromString(INDEX_HTML, 'text/html');
+  const soCot = docIdx.querySelectorAll('#docTable thead th').length;
+  const coNutCheDo = !!docIdx.querySelector('#btnCheDoSo') && !!docIdx.querySelector('#btnCheDoLich');
+  const coKhungDot1 = !!docIdx.querySelector('#lichHanWrap') && !!docIdx.querySelector('#trinhChoWrap') && !!docIdx.querySelector('#fTrinhCho') && !!docIdx.querySelector('#fGhim') && !!docIdx.querySelector('#fTrinhToi');
+  const vtLichJs = INDEX_HTML.indexOf('/assets/lich-han.js'), vtScriptCuoi = INDEX_HTML.lastIndexOf('<script>');
+  kt('Trang chính Đợt 1: giữ nguyên 13 cột #docTable, đủ khung mới, lich-han.js nạp trước <script> chính', soCot === 13 && coNutCheDo && coKhungDot1 && vtLichJs > 0 && vtLichJs < vtScriptCuoi, { soCot, coNutCheDo, coKhungDot1, vtLichJs, vtScriptCuoi });
 }
 chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
 `;
 const trang = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <input id="q"><select id="fYear"></select><select id="fLoai"></select><select id="fTT"><option value=""></option></select><datalist id="dsCoQuan"></datalist>
 <select id="fKhan"><option value=""></option><option>Thường</option><option>Khẩn</option><option>Thượng khẩn</option><option>Hỏa tốc</option></select>
-<div id="oYk"></div><input id="fFrom"><input id="fTo"><input type="checkbox" id="fMine"><input type="date" id="oNgay">
+<div id="oYk"></div><input id="fFrom"><input id="fTo"><input type="checkbox" id="fMine"><input type="checkbox" id="fGhim"><input type="checkbox" id="fTrinhToi"><input type="date" id="oNgay">
 <form id="frm">${(html.match(/<select name="(?:hinhThuc|doMat|doKhan|trangThai)">.*?<\/select>/g) || []).join('')}<input type="hidden" name="nguoiXL"></form><dialog id="dlgForm"><button id="frmSave"></button><b id="frmTitle"></b><b id="frmNhap"></b><b id="frmNote"></b><b id="matNote"></b></dialog><datalist id="dsHoSo"></datalist><dialog id="dlgKhac"></dialog><dialog id="dlgPw"></dialog><table id="docTable"><thead></thead></table>
-<script>const HD = ${chuoiJs(hdNoiDung)}, MENU_KHAC = ${menuKhac}, CONG_CU = ${congCu}, DUOC_THAY = ${duocThay};
+<script>${lichHanJs}</script>
+<script>const HD = ${chuoiJs(hdNoiDung)}, INDEX_HTML = ${chuoiJs(html)}, MENU_KHAC = ${menuKhac}, CONG_CU = ${congCu}, DUOC_THAY = ${duocThay};
 ${hdLoc}
 const ROI_FORM = new Function('cuaSoCon', ${chuoiJs(maRoiForm)} + ';return roiForm')(() => window);
 const O_TIP = ${chuoiJs(oTip)}, LIEN_HE = new Function('esc', ${chuoiJs(maLienHe)} + ';return value')(s => s);

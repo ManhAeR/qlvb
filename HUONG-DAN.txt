@@ -281,6 +281,10 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
           người xử lý, Ý kiến chỉ đạo, Trạng thái bị khóa; Hạn xử lý văn thư ghi là hạn đề xuất.
        2. Lãnh đạo nhận thông báo ở chuông, mở văn bản, bấm "Cho ý kiến": ghi ý kiến chỉ đạo, chọn người xử lý, hạn
           xử lý rồi Lưu. Phải có ý kiến chỉ đạo hoặc người xử lý. Có nhiều lãnh đạo thì ai cho ý kiến cũng được.
+          Khi đơn vị có từ 2 tài khoản Lãnh đạo trở lên, văn thư có thể chọn "Trình đích danh" một lãnh đạo hoặc
+          "Tất cả lãnh đạo" (cả khi vào sổ và khi bấm "Trình lại"); lãnh đạo có ô lọc "Trình đích danh tôi" trên
+          Trang chính. Văn bản đang trình cho lãnh đạo khác sẽ hiện lưu ý màu vàng nhưng lãnh đạo khác vẫn cho ý
+          kiến thay được nếu cần.
        3. Cán bộ được giao và văn thư nhận thông báo. Văn thư vẫn chọn lại được người xử lý, trạng thái; ý kiến chỉ
           đạo thì chỉ lãnh đạo sửa. Cần xin ý kiến lại: mở văn bản, bấm "Trình lại".
      Xem các văn bản đang chờ: ô Trạng thái → "Chờ lãnh đạo cho ý kiến".
@@ -301,6 +305,11 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      đóng cửa sổ phần mềm thì mất.
    - LỊCH SỬ THAY ĐỔI (cuối bảng xem chi tiết): bấm để xem ai đã vào sổ, sửa gì (giá trị cũ → mới),
      thêm/xóa ý kiến, lúc nào.
+   - VĂN BẢN LIÊN QUAN (trong bảng xem chi tiết): liên kết hai chiều giữa các văn bản theo 4 loại
+     ("Đôn đốc", "Sửa đổi, bổ sung", "Thay thế", "Liên quan"). Bấm vào văn bản liên quan để mở ngay
+     và dùng nút "Quay lại văn bản trước" ở đầu trang chi tiết khi nhảy qua nhiều văn bản. Nút "+ Thêm
+     liên kết" cho tìm nhanh theo số đến, số ký hiệu, trích yếu không dấu (tối đa 15 gợi ý). Người tạo
+     liên kết hoặc văn thư, lãnh đạo, quản trị viên được xóa liên kết.
    - NHẬP TỪ EXCEL (Khác → Nhập văn bản từ Excel, hoặc nút "Nhập văn bản từ Excel" ở giữa thanh
      tiêu đề trang "Vào sổ văn bản"; quản trị viên, văn thư): bấm "Tải tệp mẫu", mỗi văn bản
      một dòng; bắt buộc Ngày nhận, Số ký hiệu, Cơ quan ban hành,
@@ -338,7 +347,13 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      Rê chuột vào dòng thì nền đậm hơn một chút. Tệp Excel xuất ra cũng đánh dấu theo màu như trên.
    - Các dòng cao bằng nhau, nội dung căn giữa ô. Chữ dài bị cắt có "…" và "Xem thêm" để mở rộng.
    - Ô lọc ở trên bảng: theo năm (ô "— Theo năm —", để trống là mọi năm), loại văn bản, trạng thái / mức hạn xử lý / chưa có người xử lý, độ khẩn, khoảng ngày,
-     "Việc của tôi" (chỉ hiện văn bản có tên bạn; tài khoản cán bộ không có ô này vì chỉ thấy văn bản của mình).
+     "Việc của tôi" (chỉ hiện văn bản có tên bạn; tài khoản cán bộ không có ô này vì chỉ thấy văn bản của mình),
+     "Trình đích danh tôi" (chỉ hiện với lãnh đạo khi đơn vị có từ 2 lãnh đạo trở lên) và "Đã ghim".
+   - GHIM VĂN BẢN THEO DÕI: bấm nút ngôi sao ở cột Thao tác (hoặc trong trang chi tiết) để ghim/bỏ ghim
+     riêng cho tài khoản của bạn. Ô lọc "Đã ghim" hiển thị số lượng văn bản đang ghim và lọc nhanh danh sách.
+   - CHẾ ĐỘ XEM LỊCH HẠN: dùng bộ nút "Sổ văn bản" | "Lịch hạn" trên Trang chính để xem hạn xử lý và hạn
+     báo cáo định kỳ (nhãn BC) dạng lịch Tháng hoặc Tuần (bắt đầu Thứ Hai T2 → CN), tuân theo bộ lọc đang
+     chọn. Mỗi ngày hiển thị tối đa 4 thẻ, bấm "+N văn bản nữa" để xem hết; bấm vào thẻ để mở chi tiết.
    - Bấm tiêu đề cột để sắp xếp (bấm lần nữa: đảo chiều): chữ xếp theo thứ tự tiếng Việt, số ký hiệu xếp theo giá trị
      số (2/CV trước 10/CV), Độ mật / Độ khẩn / Trạng thái xếp theo mức.
    - Ô TÌM KIẾM không phân biệt dấu và chữ hoa/thường: gõ "bao cao" vẫn ra "Báo cáo".

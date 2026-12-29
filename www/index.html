@@ -6,6 +6,7 @@
 <title>Quản lý văn bản</title>
 <link rel="icon" href="/favicon.ico?v=4">
 <script src="/assets/theme.js"></script>
+<script src="/assets/lich-han.js"></script>
 <link rel="stylesheet" href="/assets/theme.css">
 <style>
   /* Riêng Trang chính – phần dùng chung nằm trong /assets/theme.css */
@@ -583,7 +584,16 @@
     <label class="flt-chk flt-dt">Từ:<input type="date" id="fFrom"></label>
     <label class="flt-chk flt-dt">Đến:<input type="date" id="fTo"></label>
     <label class="flt-chk" title="Chỉ hiện văn bản có tên bạn trong ô Đơn vị/người xử lý"><input type="checkbox" id="fMine">Việc của tôi</label>
+    <label class="flt-chk" id="lblTrinhToi" hidden title="Chỉ hiện văn bản chờ ý kiến trình đích danh bạn"><input type="checkbox" id="fTrinhToi">Trình đích danh tôi</label>
+    <label class="flt-chk" id="lblGhim" title="Chỉ hiện văn bản bạn đã ghim theo dõi"><input type="checkbox" id="fGhim">Đã ghim<span id="ghimDem" class="ghim-dem"></span></label>
     <span class="flt-btns"><button id="btnClear">Xóa lọc</button><button id="btnReload" title="Tải lại dữ liệu mới nhất">Tải lại</button></span>
+  </div>
+
+  <div class="chedo-bar">
+    <div class="chedo-seg" role="group" aria-label="Chế độ xem">
+      <button type="button" id="btnCheDoSo" class="on" aria-pressed="true">Sổ văn bản</button>
+      <button type="button" id="btnCheDoLich" aria-pressed="false">Lịch hạn</button>
+    </div>
   </div>
 
   <div class="tablewrap">
@@ -617,6 +627,7 @@
       <span><button id="prev">‹</button> <span id="pageInfo"></span> <button id="next">›</button></span>
     </div>
   </div>
+  <div id="lichHanWrap" class="lh-wrap" hidden></div>
 </main>
 <!-- Vào sổ văn bản: góc dưới bên phải, ngay trên chân trang; dính theo màn hình khi cuộn (sticky) -->
 <div class="fab-btns">
@@ -663,6 +674,7 @@
           <input type="hidden" name="nguoiXL">
         </div>
         <label>Hạn xử lý:<input name="hanXL" type="date"></label>
+        <label id="trinhChoWrap" hidden><span>Trình lãnh đạo</span><select name="trinhCho" id="fTrinhCho"></select></label>
         <label class="full">Ý kiến chỉ đạo/phân công:<textarea placeholder="Ví dụ: Giao tổ Tổng hợp chủ trì, thực hiện xong trước ngày 20/12/2026" name="yKien" rows="1"></textarea></label>
         <label>Trạng thái:<select name="trangThai"><option>Chờ xử lý</option><option>Đang xử lý</option><option>Đã xử lý</option><option>Lưu hồ sơ</option></select></label>
         <label id="lblNgayXong">Ngày hoàn thành:<input name="ngayXong" type="date"></label>
@@ -688,7 +700,7 @@
   <div class="dlg-h"><span><img class="ico" src="/assets/icons/eye.svg" alt="">Chi tiết văn bản đến:</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
   <div class="dlg-b"><dl class="detail grid" id="viewBody"></dl></div>
   <!-- Các thao tác với văn bản (Sửa / Cập nhật / Xóa) chỉ hiện ở đây, không hiện trong bảng -->
-  <div class="dlg-f"><button type="button" id="viewDel" class="danger" hidden>Xóa</button><button type="button" id="viewPhieu" data-ico="printer">In phiếu giải quyết</button><button type="button" id="viewTrinh" data-ico="send" hidden>Trình lãnh đạo</button><button type="button" id="viewEdit" class="pri">Sửa</button><button type="button" data-close>Đóng</button></div>
+  <div class="dlg-f"><button type="button" id="viewDel" class="danger" hidden>Xóa</button><button type="button" id="viewPhieu" data-ico="printer">In phiếu giải quyết</button><button type="button" id="viewGhim" class="btn-ghim" aria-pressed="false" title="Ghim theo dõi"></button><button type="button" id="viewTrinh" data-ico="send" hidden>Trình lãnh đạo</button><button type="button" id="viewEdit" class="pri">Sửa</button><button type="button" data-close>Đóng</button></div>
 </dialog>
 
 <!-- Xem tệp đính kèm trực tiếp (phủ kín cửa sổ phần mềm) -->
@@ -742,6 +754,18 @@
       <label><span id="ghLyDo">Lý do gia hạn</span><textarea name="lyDo" rows="1" maxlength="500" placeholder="Ví dụ: Chờ ý kiến chỉ đạo của lãnh đạo"></textarea></label>
     </div>
     <div class="dlg-f"><button type="button" data-close>Hủy</button><button class="pri" id="ghLuu">Lưu gia hạn</button></div>
+  </form>
+</dialog>
+
+<!-- Trình đích danh lãnh đạo (khi đơn vị có từ 2 lãnh đạo trở lên) -->
+<dialog id="dlgTrinh" class="small">
+  <form id="fTrinh">
+    <div class="dlg-h"><span><img class="ico" src="/assets/icons/send.svg" alt=""><span id="trinhTitle">Trình lãnh đạo</span></span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
+    <div class="dlg-b stack">
+      <p class="muted" id="trinhMsg" style="margin:0"></p>
+      <label><span>Trình lãnh đạo</span><select id="trinhChon"></select></label>
+    </div>
+    <div class="dlg-f"><button type="button" data-close>Hủy</button><button type="submit" class="pri">Trình</button></div>
   </form>
 </dialog>
 
@@ -1037,6 +1061,10 @@ const PAGE_SIZES = [25, 50, 100];
 let PAGE = PAGE_SIZES.includes(+localStorage.getItem('vbd_page_size')) ? +localStorage.getItem('vbd_page_size') : 25;
 let me = null, data = [], names = [], logData = [];
 let sortKey = 'soDen', sortDir = -1, page = 1, editing = null, newFiles = [];
+let ghimIds = new Set(), viewBackStack = [], curViewId = null;
+let cheDoXem = 'so', lichCheDo = 'thang', lichMoc = new Date();
+const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+const dsLanhDao = () => names.filter(n => n.role === 'lanhdao');
 // Giống DUOI_CAM trong Server.cs
 const DUOI_CAM = /\.(exe|com|bat|cmd|msi|scr|pif|vbs|vbe|js|jse|wsf|wsh|ps1|hta|lnk|cpl|reg|jar|dll|msc|chm|application|msp|url|appref-ms|xll|msix|msixbundle|appx|appxbundle|appinstaller|scf|wsc|sct|mst|inf|settingcontent-ms|library-ms)[.\s]*$/i;
 const $ = s => document.querySelector(s);
@@ -1292,7 +1320,7 @@ let nguoiTruoc = '';
 async function enter(user){
   if ($('#dlgForm').open && user.username !== chuForm) $('#dlgForm').close();   // người khác đăng nhập: không thấy nội dung của người trước
   pwBatBuoc = pfBatBuoc = null; $('#dlgPw').classList.remove('bat-buoc');   // hết phiên lúc đang bắt đổi mật khẩu: không giữ sang lần đăng nhập này
-  if (user.username !== nguoiTruoc) nhapDs = nhapTk = [];   // bảng nhập Excel dở của người trước
+  if (user.username !== nguoiTruoc) { nhapDs = nhapTk = []; ghimIds = new Set(); viewBackStack = []; cheDoXem = 'so'; }   // bảng nhập Excel dở, ghim, lịch sử xem của người trước
   me = user; nguoiTruoc = user.username;
   // Tài khoản nhập theo danh sách Excel (mật khẩu mặc định): phải cập nhật thông tin và đổi mật khẩu trước khi vào phần mềm (máy chủ cũng chặn)
   // Lần đăng nhập đầu: cập nhật thông tin cá nhân rồi đặt mật khẩu mới (bắt buộc cả hai)
@@ -1301,6 +1329,9 @@ async function enter(user){
   // Cán bộ xử lý chỉ nhận được văn bản giao cho mình -> không cần ô "Việc của tôi"
   $('#fMine').checked = false;
   $('#fMine').closest('label').hidden = me.role === 'canbo';
+  if ($('#fGhim')) $('#fGhim').checked = false;
+  if ($('#fTrinhToi')) $('#fTrinhToi').checked = false;
+  if ($('#lblTrinhToi')) $('#lblTrinhToi').hidden = true;
   $('#fTT option[value="__chuaGiao"]').hidden = me.role === 'canbo';   // cán bộ chỉ thấy văn bản đã giao cho mình
   $('#scopeNote').hidden = me.role !== 'canbo';
   $('#scopeNote').innerHTML = `Bạn đang xem các văn bản được giao cho <b>${esc(me.fullname)}</b>.`;
@@ -1427,7 +1458,9 @@ async function loadNames(){
 }
 async function reload(){
   try {
-    [data] = await Promise.all([api('GET','/api/docs'), loadNames()]);
+    const [docs, , gh] = await Promise.all([api('GET','/api/docs'), loadNames(), api('GET','/api/ghim').catch(() => null)]);
+    data = docs;
+    if (typeof ghimIds !== 'undefined' && Array.isArray(gh)) ghimIds = new Set(gh.map(Number));
     render();
     if ($('#dlgHS').open) veHoSo();   // sửa / xóa văn bản mở từ Danh mục hồ sơ: danh sách và bản in mục lục đổi theo
     return true;
@@ -1466,11 +1499,17 @@ function filtered(){
   const q = boDau($('#q').value);
   const y = $('#fYear').value, l = $('#fLoai').value, t = $('#fTT').value, k = $('#fKhan').value;
   const from = $('#fFrom').value, to = $('#fTo').value, mine = $('#fMine').checked && me.fullname.trim().toLowerCase();
+  const fg = $('#fGhim'), ft = $('#fTrinhToi');
+  const ghimOnly = fg && fg.checked && typeof ghimIds !== 'undefined';
+  const trinhToi = ft && ft.checked;
+  const myUn = (me && me.username || '').toLowerCase();
   const rows = data.filter(r =>
     (!y || year(r) === y) && (!l || r.loai === l) && (!k || (r.doKhan || 'Thường') === k) &&
     (!t || (t === '__done' ? done(r) : t === '__chuaGiao' ? chuaGiao(r) : t === '__choYK' ? choYK(r) : t === '__baoCao' ? (r.baoCao || []).length > 0 : t.startsWith('__') ? deadlineState(r) === t.slice(2) : r.trangThai === t)) &&
     (!from || r.ngayDen >= from) && (!to || r.ngayDen <= to) &&
     (!mine || xlList(r.nguoiXL).some(p => p.toLowerCase() === mine)) &&
+    (!ghimOnly || ghimIds.has(r.id)) &&
+    (!trinhToi || (choYK(r) && !!r.trinhCho && r.trinhCho.toLowerCase() === myUn)) &&
     (!q || chuTim(r).includes(q)
         || (timTepQ === q && timTep.has(r.id))));
   return rows.sort((a, b) => soSanh(a, b, sortKey) * sortDir);
@@ -1527,9 +1566,51 @@ function badgeTT(s){ const c = {'Chờ xử lý':'s-cho','Đang xử lý':'s-dan
 function badgeKhan(k){ return k && k !== 'Thường' ? `<span class="badge ${k==='Khẩn'?'k-khan':'k-hoatoc'}">${esc(k)}</span>` : '<span class="badge k-thuong">Thường</span>'; }
 function badgeMat(k){ return k && k !== 'Thường' ? `<span class="badge k-hoatoc">${esc(k)}</span>` : '<span class="badge k-thuong">Thường</span>'; }
 
+function capNhatNutGhim(btn, docId, kemChu){
+  if (!btn) return;
+  const daGhim = typeof ghimIds !== 'undefined' && ghimIds.has(+docId);
+  btn.classList.toggle('on', daGhim);
+  btn.setAttribute('aria-pressed', String(daGhim));
+  btn.title = daGhim ? 'Bỏ ghim theo dõi' : 'Ghim theo dõi';
+  btn.innerHTML = STAR_SVG + (kemChu ? (daGhim ? 'Đã ghim' : 'Ghim') : '');
+}
+async function doiGhim(docId){
+  const id = +docId;
+  const hienTai = ghimIds.has(id);
+  try {
+    const res = await api('POST', `/api/docs/${id}/ghim`, { ghim: !hienTai });
+    ghimIds = new Set((res && Array.isArray(res.ids) ? res.ids : []).map(Number));
+    if ($('#dlgView').open && curViewId === id) capNhatNutGhim($('#viewGhim'), id, true);
+    render();
+  } catch(e) { toast(e.message, true); }
+}
+function capNhatCheDo(rows){
+  const bSo = $('#btnCheDoSo'), bLich = $('#btnCheDoLich');
+  const tw = document.querySelector('.tablewrap'), lw = $('#lichHanWrap');
+  if (bSo) { bSo.classList.toggle('on', cheDoXem === 'so'); bSo.setAttribute('aria-pressed', String(cheDoXem === 'so')); }
+  if (bLich) { bLich.classList.toggle('on', cheDoXem === 'lich'); bLich.setAttribute('aria-pressed', String(cheDoXem === 'lich')); }
+  if (tw) tw.hidden = cheDoXem !== 'so';
+  if (lw) lw.hidden = cheDoXem !== 'lich';
+  if (cheDoXem === 'lich' && lw && window.VbdLichHan) {
+    window.VbdLichHan.render(lw, rows, {
+      cheDo: lichCheDo,
+      moc: lichMoc,
+      onChon: id => openView(id),
+      onDoi: (cd, m) => { lichCheDo = cd; lichMoc = m; capNhatCheDo(filtered()); }
+    });
+  }
+}
 function render(){
   gioVe = new Date().getHours();
   $('#fTT option[value="__choYK"]').hidden = me.role === 'canbo' || !coLanhDao();
+  const lblToi = $('#lblTrinhToi');
+  if (lblToi) {
+    const hienToi = me.role === 'lanhdao' && dsLanhDao().length >= 2;
+    lblToi.hidden = !hienToi;
+    if (!hienToi && $('#fTrinhToi')) $('#fTrinhToi').checked = false;
+  }
+  const gDem = $('#ghimDem');
+  if (gDem && typeof ghimIds !== 'undefined') gDem.textContent = ghimIds.size ? ` (${ghimIds.size})` : '';
   refreshLists();
   const y = $('#fYear').value, inYear = data.filter(r => !y || year(r) === y);
   const m = today().slice(0,7);
@@ -1557,6 +1638,7 @@ function render(){
   const slice = rows.slice((page-1)*PAGE, page*PAGE);
   $('#tbody').innerHTML = slice.length ? slice.map(r => {
     const lv = (deadlineInfo(r) || {}).lv;
+    const daGhim = typeof ghimIds !== 'undefined' && ghimIds.has(r.id);
     return `<tr${lv ? ` class="row-${lv}"` : ''}>
       <td><b>${esc(r.soDen)}</b></td>
       <td>${badgeMat(r.doMat)}</td>
@@ -1570,10 +1652,9 @@ function render(){
       <td class="files-n">${r.fileCount || ''}</td>
       <td class="han">${badgeHan(r)}</td>
       <td>${choYK(r) ? '<span class="badge s-cho" title="Đã trình, chờ lãnh đạo cho ý kiến">Chờ ý kiến</span>' : badgeTT(r.trangThai)}</td>
-      <td class="acts"><button data-view="${r.id}">Xem</button></td>
+      <td class="acts"><button type="button" class="btn-ghim${daGhim ? ' on' : ''}" data-ghim="${r.id}" aria-pressed="${daGhim}" title="${daGhim ? 'Bỏ ghim theo dõi' : 'Ghim theo dõi'}">${STAR_SVG}</button><button data-view="${r.id}">Xem</button></td>
     </tr>`;
   }).join('') : `<tr><td colspan="13" class="empty">${data.length ? iconHtml('search-x') + 'Không có văn bản phù hợp bộ lọc.' : iconHtml('inbox') + (me.role==='canbo' ? 'Chưa có văn bản nào được giao cho bạn.' : 'Chưa có văn bản nào. Bấm “' + iconHtml('file-plus') + 'Vào sổ văn bản” để bắt đầu.')}</td></tr>`;
-  markCuts();
   $('#count').textContent = `${rows.length} văn bản`;
   $('#pageInfo').textContent = `Trang ${page}/${pages}`;
   document.querySelectorAll('#docTable th[data-k]').forEach(th => {
@@ -1583,7 +1664,8 @@ function render(){
     const [, dau, cuoi] = lbl.match(/^(.*?)(\S+)$/) || ['', '', lbl];   // icon luôn dính vào chữ cuối, không rơi xuống dòng riêng
     th.innerHTML = `<span class="th-in">${esc(dau)}<span class="sort-lbl">${esc(cuoi)}${iconHtml(sortDir > 0 ? 'chevron-up' : 'chevron-down').replace('class="ico"', 'class="ico sort-ico"')}</span></span>`;
   });
-  coCotBang();   // độ rộng cột theo nội dung các dòng vừa hiện (gồm cả markCuts)
+  capNhatCheDo(rows);
+  if (cheDoXem === 'so') { markCuts(); coCotBang(); }   // độ rộng cột theo nội dung các dòng vừa hiện (gồm cả markCuts)
 }
 
 /* ---------- Form văn bản ---------- */
@@ -1647,6 +1729,21 @@ async function openForm(id){
     : trinh ? (editing ? 'Văn bản này <b>đang chờ lãnh đạo cho ý kiến</b>' : 'Bấm Lưu thì văn bản được <b>trình lãnh đạo</b> cho ý kiến') + ': người xử lý, ý kiến chỉ đạo, trạng thái chỉ sửa được sau khi lãnh đạo cho ý kiến. Hạn xử lý ghi ở đây là hạn đề xuất.' : '';
   $('#frmNote').hidden = !$('#frmNote').innerHTML;
   for (const el of frm.elements) if (el.name) el.disabled = khoa.includes(el.name);
+  const tcWrap = $('#trinhChoWrap'), tcSel = $('#fTrinhCho');
+  if (tcWrap && tcSel) {
+    const ld = names.filter(n => n.role === 'lanhdao');
+    const hienTrinhCho = ld.length >= 2 && (!editing || (laVanThu() && choYK(editing)));
+    tcWrap.hidden = !hienTrinhCho;
+    tcSel.disabled = !hienTrinhCho;
+    if (hienTrinhCho) {
+      tcSel.innerHTML = '<option value="">Tất cả lãnh đạo</option>' + ld.map(n => `<option value="${esc(n.username)}">${esc(n.fullname)}</option>`).join('');
+      tcSel.value = (editing && editing.trinhCho) || '';
+      if (tcSel.selectedIndex < 0) tcSel.value = '';
+    } else {
+      tcSel.innerHTML = '';
+      tcSel.value = '';
+    }
+  }
   datNhac(editing || {}, khoa);
   $('#matNote').hidden = !laMat(frm.elements.doMat.value);
   picker.set(editing ? editing.nguoiXL : '');   // không đọc từ ô nguoiXL: ô ẩn không được frm.reset() xóa, còn giữ người của văn bản mở trước
@@ -1969,12 +2066,21 @@ const WIDE = ['trichYeu','yKien'];
 // Chiếm 2/3 hàng để đứng cùng hàng với trường bên cạnh: Cơ quan ban hành | Người ký, Đơn vị/người xử lý | Hạn xử lý,
 // Hàng "Trạng thái | Ngày hoàn thành | Kết quả xử lý" mỗi trường 1 cột.
 const TWO = ['coQuan','nguoiXL'];
-async function openView(id){
-  let r; try { [r] = await Promise.all([api('GET', '/api/docs/' + id), loadNames()]); } catch(e) { return toast(e.message, true); }   // kèm tài khoản: nút Gia hạn / Xin gia hạn, Trình tùy có Lãnh đạo hay không
+async function openView(id, opts){
+  const o = opts || {}, numId = +id;
+  if (o.fromLink && curViewId && curViewId !== numId) viewBackStack.push(curViewId);
+  else if (!o.keepBack && curViewId !== numId) viewBackStack = [];
+  let r; try { [r] = await Promise.all([api('GET', '/api/docs/' + numId), loadNames()]); } catch(e) { return toast(e.message, true); }   // kèm tài khoản: nút Gia hạn / Xin gia hạn, Trình tùy có Lãnh đạo hay không
+  curViewId = r.id;
   const dl = deadlineInfo(r);
-  // Thứ tự: cảnh báo thời hạn xử lý → Tệp đính kèm → các trường thông tin
-  $('#viewBody').innerHTML = (dl ? `<div class="full dl-alert dl-alert-${dl.lv}">${iconHtml(dl.st === 'overdue' ? 'alert-triangle' : 'alarm-clock')}<b>${dl.text}</b> · Hạn xử lý: ${fmt(r.hanXL)}</div>` : '')
-  + (choYK(r) ? `<div class="full dl-alert dl-alert-yellow">${iconHtml('hourglass')}<b>Đang chờ lãnh đạo cho ý kiến</b> · trình lúc ${esc(fmtStamp(r.trinhLuc))}</div>` : '')
+  const choNguoiKhac = me.role === 'lanhdao' && choYK(r) && !!r.trinhCho && r.trinhCho.toLowerCase() !== me.username.toLowerCase();
+  const lks = r.lienKet || [];
+  const coQuyenXoaLk = lk => ['admin', 'vanthu', 'lanhdao'].includes(me.role) || (!!lk.taoBoi && lk.taoBoi.toLowerCase() === me.username.toLowerCase());
+  // Thứ tự: nút quay lại (nếu nhảy từ liên kết) → cảnh báo thời hạn xử lý → Tệp đính kèm → các trường thông tin → Văn bản liên quan → Ý kiến → Lịch sử
+  $('#viewBody').innerHTML = (viewBackStack.length ? `<div class="full lk-back-row"><button type="button" id="btnViewBack">← Quay lại văn bản trước</button></div>` : '')
+  + (dl ? `<div class="full dl-alert dl-alert-${dl.lv}">${iconHtml(dl.st === 'overdue' ? 'alert-triangle' : 'alarm-clock')}<b>${dl.text}</b> · Hạn xử lý: ${fmt(r.hanXL)}</div>` : '')
+  + (choYK(r) ? `<div class="full dl-alert dl-alert-yellow">${iconHtml('hourglass')}<b>Đang chờ lãnh đạo cho ý kiến</b> · trình lúc ${esc(fmtStamp(r.trinhLuc))}${r.trinhChoTen ? ` · Trình cho: <b>${esc(r.trinhChoTen)}</b>` : ''}</div>` : (r.trinhChoTen ? `<div class="full trinh-cho-line">${iconHtml('send')}Trình cho: <b>${esc(r.trinhChoTen)}</b></div>` : ''))
+  + (choNguoiKhac ? `<div class="full dl-alert dl-alert-yellow">${iconHtml('alert-triangle')}Văn bản này đang trình cho <b>${esc(r.trinhChoTen || r.trinhCho)}</b>, bạn vẫn có thể cho ý kiến thay nếu cần.</div>` : '')
   + (r.baoCao || []).map((b, i) => `<div class="full dl-alert dl-alert-${b.tre ? 'red' : 'yellow'}">${iconHtml('bell')}<b>${BAO_CAO.find(x => x[0] === b.loai)[1]} ${b.tre ? 'đã quá hạn nộp' : 'đến hạn nộp'} ${fmt(b.han)}</b> <button type="button" data-nop="${i}" data-ico="check-circle">Đã nộp báo cáo</button></div>`).join('')
   + `<div class="vf full files files-top"><dt>${iconLbl("Tệp đính kèm")}Tệp đính kèm:</dt><dd>${(r.files||[]).map(f => `<div class="att">
       <div class="att-name"><img class="ico" src="/assets/icons/paperclip.svg" alt=""><a href="/api/files/${f.id}" target="_blank">${esc(f.name)}</a>
@@ -1991,6 +2097,9 @@ async function openView(id){
       + (k === 'loai' && laBaoCao(r) ? `<div class="full bc-view">${BAO_CAO.map(([kb, lb]) =>
           `<div class="vf"><dt>${iconLbl(lb)}${lb}:</dt><dd>${esc(r[kb]) || '—'}${r[NHAC[kb][0]] ? `<br><small class="muted">Nhắc nộp: ${chuNhac(kb, r[NHAC[kb][0]])}</small>` : ''}</dd></div>`).join('')}</div>` : '');
   }).join('')
+  + `<div class="full lk-box" id="lkBox"><div class="lk-head"><h4>${iconHtml('files', '#0d9488')}Văn bản liên quan${lks.length ? ` (${lks.length})` : ''}</h4><button type="button" id="btnLkThem">+ Thêm liên kết</button></div>`
+  + `<div id="lkList" class="lk-list">${lks.length ? lks.map(lk => `<div class="lk-item"><button type="button" class="lk-link" data-lk-open="${esc(lk.docId)}"><span class="badge lk-nhan">${esc(lk.nhan)}</span><b>${esc(lk.soDen)}/${esc(lk.nam)}</b><span class="lk-skh">${esc(lk.soKyHieu || '')}</span><span class="lk-ty">${esc(lk.trichYeu || '')}</span></button>${coQuyenXoaLk(lk) ? `<button type="button" class="lk-del" data-lk-del="${esc(lk.id)}" title="Xóa liên kết" aria-label="Xóa liên kết">×</button>` : ''}</div>`).join('') : '<span class="muted">Chưa có văn bản liên quan.</span>'}</div>`
+  + `<div id="lkForm" class="lk-form" hidden><div class="lk-form-row"><input type="search" id="lkTim" placeholder="Tìm số đến, số ký hiệu, trích yếu…" autocomplete="off" aria-label="Tìm văn bản để liên kết"><select id="lkLoai" aria-label="Loại liên kết"><option value="Đôn đốc">Đôn đốc</option><option value="Sửa đổi, bổ sung">Sửa đổi, bổ sung</option><option value="Thay thế">Thay thế</option><option value="Liên quan">Liên quan</option></select><button type="button" id="btnLkLuu" class="pri" disabled>Lưu liên kết</button><button type="button" id="btnLkHuy">Hủy</button></div><div id="lkChonInfo" class="lk-chosen muted" hidden></div><div id="lkGoiY" class="lk-suggest" hidden></div></div></div>`
   + `<div class="full yk-box"><h4>${iconHtml('forum', '#0d9488')}Ý kiến trao đổi</h4><div id="ykList" class="muted">Đang tải…</div>`
   + `<div class="yk-form"><textarea id="ykText" rows="1" maxlength="2000" placeholder="Nhập ý kiến, tiến độ xử lý… (Ctrl+Enter để gửi)"></textarea><button type="button" id="ykGui" class="pri">${iconHtml('send')}Gửi ý kiến</button></div></div>`
   + `<details class="full ls-box" id="lsBox"><summary>${iconHtml('history', '#0d9488')}Lịch sử thay đổi</summary><div id="lsList" class="muted">Đang tải…</div></details>`
@@ -2002,12 +2111,66 @@ async function openView(id){
       + (xem.length ? 'Đã xem: ' + xem.map(x => `${esc(x.fullname)} (${esc(fmtStamp(x.at))})`).join('; ') + '. ' : '')
       + (chua.length ? `<span class="chua">Chưa xem: ${chua.map(x => esc(x.fullname)).join(', ')}.</span>` : '') + '</div>');
   }
-  ganYKien(id);
+  ganYKien(r.id);
+  $('#btnViewBack')?.addEventListener('click', () => {
+    const prev = viewBackStack.pop();
+    if (prev) openView(prev, { keepBack: true });
+  });
+  const lkExclude = new Set([r.id, ...lks.map(x => +x.docId)]);
+  let lkChonId = 0;
+  const veGoiYLk = () => {
+    const q = boDau($('#lkTim').value);
+    const goiY = $('#lkGoiY');
+    const ds = data.filter(d => !lkExclude.has(d.id) && (!q || boDau(`${d.soDen}/${d.nam}`).includes(q) || chuTim(d).includes(q))).slice(0, 15);
+    goiY.innerHTML = ds.length
+      ? ds.map(d => `<button type="button" class="lk-opt" data-lk-pick="${d.id}"><b>${esc(d.soDen)}/${esc(d.nam)}</b>${d.soKyHieu ? ' · ' + esc(d.soKyHieu) : ''}${d.trichYeu ? ' – ' + esc(d.trichYeu) : ''}</button>`).join('')
+      : '<div class="pempty">Không tìm thấy văn bản phù hợp.</div>';
+    goiY.hidden = false;
+  };
+  $('#btnLkThem')?.addEventListener('click', () => {
+    const f = $('#lkForm'); f.hidden = !f.hidden;
+    if (!f.hidden) { lkChonId = 0; $('#btnLkLuu').disabled = true; $('#lkChonInfo').hidden = true; $('#lkTim').value = ''; veGoiYLk(); $('#lkTim').focus(); }
+  });
+  $('#btnLkHuy')?.addEventListener('click', () => { $('#lkForm').hidden = true; });
+  $('#lkTim')?.addEventListener('input', () => { lkChonId = 0; $('#btnLkLuu').disabled = true; $('#lkChonInfo').hidden = true; veGoiYLk(); });
+  $('#lkGoiY')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-lk-pick]'); if (!b) return;
+    lkChonId = +b.dataset.lkPick;
+    const d = data.find(x => x.id === lkChonId);
+    $('#btnLkLuu').disabled = !lkChonId;
+    $('#lkChonInfo').innerHTML = d ? `Đã chọn: <b>${esc(d.soDen)}/${esc(d.nam)}</b>${d.soKyHieu ? ' · ' + esc(d.soKyHieu) : ''} – ${esc(d.trichYeu || '')}` : '';
+    $('#lkChonInfo').hidden = !d;
+    $('#lkGoiY').hidden = true;
+  });
+  $('#btnLkLuu')?.addEventListener('click', async () => {
+    if (!lkChonId) return;
+    const btn = $('#btnLkLuu'); btn.disabled = true;
+    try {
+      await api('POST', `/api/docs/${r.id}/lien-ket`, { lienQuanId: lkChonId, loai: $('#lkLoai').value });
+      toast('Đã thêm liên kết văn bản.');
+      openView(r.id, { keepBack: true });
+    } catch(err) { btn.disabled = false; toast(err.message, true); }
+  });
+  $('#lkList')?.addEventListener('click', async e => {
+    const openBtn = e.target.closest('[data-lk-open]');
+    if (openBtn) { openView(+openBtn.dataset.lkOpen, { fromLink: true }); return; }
+    const delBtn = e.target.closest('[data-lk-del]');
+    if (delBtn) {
+      if (!await hoiXacNhan('Xóa liên kết văn bản này?', 'Xóa', 'Hủy')) return;
+      try {
+        await api('DELETE', `/api/lien-ket/${delBtn.dataset.lkDel}`);
+        toast('Đã xóa liên kết văn bản.');
+        openView(r.id, { keepBack: true });
+      } catch(err) { toast(err.message, true); }
+    }
+  });
+  capNhatNutGhim($('#viewGhim'), r.id, true);
+  if ($('#viewGhim')) $('#viewGhim').onclick = () => doiGhim(r.id);
   $('#btnGiaHan')?.addEventListener('click', () => moGiaHan(r));
   const xin = choDuyet(r), lam = async (duong, body, bao) => {
     let loi = '';
     try { await api('POST', `/api/docs/${r.id}/${duong}`, body); } catch(e) { if (!e.status) return toast(e.message, true); loi = e.message; }
-    toast(loi || bao, !!loi); reload(); openView(r.id);   // bị từ chối (VD người khác vừa duyệt): cũng vẽ lại cho đúng hiện trạng
+    toast(loi || bao, !!loi); reload(); openView(r.id, { keepBack: true });   // bị từ chối (VD người khác vừa duyệt): cũng vẽ lại cho đúng hiện trạng
   };
   $('#btnDuyet')?.addEventListener('click', () => lam('duyet-gia-han', { id: xin.id, dongY: true }, `Đã đồng ý gia hạn đến ${fmt(xin.hanMoi)}.`));
   $('#btnTuChoi')?.addEventListener('click', () => moGiaHan(r, xin));
@@ -2016,6 +2179,23 @@ async function openView(id){
   $('#viewTrinh').hidden = !laVanThu() || !coLanhDao() || done(r) || choYK(r);
   $('#viewTrinh').textContent = r.trinhLuc ? 'Trình lại' : 'Trình lãnh đạo';
   $('#viewTrinh').onclick = async () => {
+    const ld = dsLanhDao();
+    if (ld.length >= 2) {
+      $('#trinhTitle').textContent = r.trinhLuc ? 'Trình lại lãnh đạo' : 'Trình lãnh đạo';
+      $('#trinhMsg').textContent = `Văn bản đến số ${r.soDen}/${r.nam} (${r.soKyHieu}). Người xử lý, ý kiến chỉ đạo, trạng thái sẽ chờ lãnh đạo cho ý kiến${r.ykLuc ? ' lại' : ''}.`;
+      const sel = $('#trinhChon');
+      sel.innerHTML = '<option value="">Tất cả lãnh đạo</option>' + ld.map(n => `<option value="${esc(n.username)}">${esc(n.fullname)}</option>`).join('');
+      sel.value = r.trinhCho || '';
+      if (sel.selectedIndex < 0) sel.value = '';
+      $('#fTrinh').onsubmit = async ev => {
+        ev.preventDefault();
+        const trinhCho = sel.value;
+        $('#dlgTrinh').close();
+        await lam('trinh', { trinhCho }, 'Đã trình lãnh đạo.');
+      };
+      $('#dlgTrinh').showModal();
+      return;
+    }
     if (await hoiXacNhan(`Trình lãnh đạo văn bản đến số ${r.soDen}/${r.nam} (${r.soKyHieu})?\nNgười xử lý, ý kiến chỉ đạo, trạng thái sẽ chờ lãnh đạo cho ý kiến${r.ykLuc ? ' lại' : ''}.`, 'Trình', 'Hủy')) lam('trinh', {}, 'Đã trình lãnh đạo.');
   };
   $('#btnPhoiHop')?.addEventListener('click', async () => {
@@ -3451,6 +3631,8 @@ document.addEventListener('click', async e => {
     t.textContent = open ? 'Thu gọn' : 'Xem thêm';
     t.setAttribute('aria-expanded', open);
   }
+  const g = t.closest('[data-ghim]');
+  if (g) { e.stopPropagation(); doiGhim(+g.dataset.ghim); return; }
   if (t.dataset.view) openView(t.dataset.view);
   const stat = t.closest('.stat');
   if (stat) {
@@ -3461,11 +3643,14 @@ document.addEventListener('click', async e => {
   const th = t.closest('#docTable th[data-k]');
   if (th) { sortDir = sortKey === th.dataset.k ? -sortDir : 1; sortKey = th.dataset.k; render(); }
 });
-const FILTERS = ['#q','#fYear','#fLoai','#fTT','#fKhan','#fFrom','#fTo','#fMine'];
-FILTERS.forEach(s => $(s).addEventListener('input', () => { page = 1; render(); }));
+const FILTERS = ['#q','#fYear','#fLoai','#fTT','#fKhan','#fFrom','#fTo','#fMine','#fGhim','#fTrinhToi'];
+FILTERS.forEach(s => { const el = $(s); if (el) el.addEventListener('input', () => { page = 1; render(); }); });
+$('#btnCheDoSo')?.addEventListener('click', () => { if (cheDoXem !== 'so') { cheDoXem = 'so'; render(); } });
+$('#btnCheDoLich')?.addEventListener('click', () => { if (cheDoXem !== 'lich') { cheDoXem = 'lich'; render(); } });
+$('#dlgView')?.addEventListener('close', () => { curViewId = null; viewBackStack = []; });
 $('#q').addEventListener('input', timTrongTep);
 // Xóa toàn bộ bộ lọc (không vẽ lại bảng: dùng được cả lúc đăng xuất, khi chưa có tài khoản đăng nhập)
-function xoaLoc(){ FILTERS.forEach(s => { const el = $(s); el.type === 'checkbox' ? el.checked = false : el.value = ''; }); page = 1; }
+function xoaLoc(){ FILTERS.forEach(s => { const el = $(s); if (!el) return; el.type === 'checkbox' ? el.checked = false : el.value = ''; }); page = 1; }
 $('#btnClear').onclick = () => { xoaLoc(); render(); };
 $('#btnReload').onclick = () => reload().then(ok => ok && toast('Đã tải lại dữ liệu.'));
 /* ---------- Ô chọn có icon ----------
