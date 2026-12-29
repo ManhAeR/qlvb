@@ -1051,6 +1051,48 @@ try {
   [void](Api $ad DELETE "/api/users/$ld1Id")
   [void](Api $ad DELETE "/api/users/$ld2Id")
   Check (-not (Api $ad GET "/api/docs/$($r2.json.id)").json.trinhCho) 'xóa lãnh đạo đang được trình: văn bản tự mở trinhCho rỗng'
+
+  Nhom 'Đợt 1.2: Liên kết văn bản liên quan'
+  $vtLk = Phien; [void](Api $vtLk POST '/api/login' @{ username = 'tst_vanthu_1'; password = $pw })
+  $cbLk = Phien; [void](Api $cbLk POST '/api/login' @{ username = 'tst_canbo_1'; password = $pw })
+  $idA = (Api $ad POST '/api/docs' @{ soDen = 980; ngayDen = $nay; soKyHieu = '980/LK'; coQuan = 'X'; trichYeu = 'VB gốc A'; nguoiXL = 'Cán Bộ Thử' }).json.id
+  $idB = (Api $ad POST '/api/docs' @{ soDen = 981; ngayDen = $nay; soKyHieu = '981/LK'; coQuan = 'X'; trichYeu = 'VB đích B' }).json.id
+  $idC = (Api $ad POST '/api/docs' @{ soDen = 982; ngayDen = $nay; soKyHieu = '982/LK'; coQuan = 'X'; trichYeu = 'VB C của cán bộ'; nguoiXL = 'Cán Bộ Thử' }).json.id
+  $etLk = (Api $ad GET '/api/docs').headers['ETag']
+  $rLk = Api $ad POST "/api/docs/$idA/lien-ket" @{ lienQuanId = $idB; loai = 'Đôn đốc' }
+  Check ($rLk.code -eq 200 -and @($rLk.json | Where-Object { $_.docId -eq $idB }).Count -eq 1) 'POST /api/docs/{idA}/lien-ket tạo liên kết Đôn đốc -> 200'
+  Check ((Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $etLk }).code -eq 304) 'thêm liên kết không phá ETag của GET /api/docs (ExecPhu)'
+  $lkId = @($rLk.json | Where-Object { $_.docId -eq $idB })[0].id
+  $lkA = @((Api $ad GET "/api/docs/$idA").json.lienKet | Where-Object { $_.docId -eq $idB })
+  $lkB = @((Api $ad GET "/api/docs/$idB").json.lienKet | Where-Object { $_.docId -eq $idA })
+  Check ($lkA.Count -eq 1 -and $lkA[0].chieu -eq 'di' -and $lkA[0].nhan -eq 'Đôn đốc' -and $lkA[0].taoBoi -eq 'quantri') 'GET /api/docs/{idA}: lienKet chứa idB chiều đi, nhãn Đôn đốc'
+  Check ($lkB.Count -eq 1 -and $lkB[0].chieu -eq 'den' -and $lkB[0].nhan -eq 'Được đôn đốc bởi') 'GET /api/docs/{idB}: lienKet chứa idA chiều đến, nhãn Được đôn đốc bởi'
+  Check ((Api $ad POST "/api/docs/$idA/lien-ket" @{ lienQuanId = $idA; loai = 'Liên quan' }).code -eq 400) 'tự liên kết -> 400'
+  Check ((Api $ad POST "/api/docs/$idA/lien-ket" @{ lienQuanId = $idB; loai = 'Không hợp lệ' }).code -eq 400) 'loại liên kết sai -> 400'
+  Check ((Api $ad POST "/api/docs/$idA/lien-ket" @{ lienQuanId = $idB; loai = 'Liên quan' }).code -eq 409) 'trùng chiều thuận (idA -> idB) -> 409'
+  Check ((Api $ad POST "/api/docs/$idB/lien-ket" @{ lienQuanId = $idA; loai = 'Liên quan' }).code -eq 409) 'trùng chiều ngược (idB -> idA) -> 409'
+  $rCbGetA = Api $cbLk GET "/api/docs/$idA"
+  $rCbPutA = Api $cbLk PUT "/api/docs/$idA" @{ ghiChu = 'cb kiểm tra cô lập' }
+  $cbGetA = @($rCbGetA.json.lienKet | Where-Object { $_.docId -eq $idB })
+  $cbPutA = @($rCbPutA.json.lienKet | Where-Object { $_.docId -eq $idB })
+  Check ($rCbGetA.code -eq 200 -and $rCbPutA.code -eq 200 -and $cbGetA.Count -eq 0 -and $cbPutA.Count -eq 0) 'cô lập canbo: GET và PUT idA không lộ idB chưa được giao'
+  Check ((Api $cbLk POST "/api/docs/$idA/lien-ket" @{ lienQuanId = $idB; loai = 'Liên quan' }).code -eq 403) 'cô lập canbo: POST liên kết tới idB chưa được giao -> 403'
+  Check ((Api $ad DELETE "/api/docs/$idB").code -eq 200) 'chuyển idB vào Thùng rác'
+  Check (@((Api $ad GET "/api/docs/$idA").json.lienKet | Where-Object { $_.docId -eq $idB }).Count -eq 0) 'idB trong Thùng rác: không hiện trong lienKet của idA'
+  Check ((Api $ad POST "/api/docs/$idA/lien-ket" @{ lienQuanId = $idB; loai = 'Liên quan' }).code -eq 404) 'admin liên kết tới văn bản trong Thùng rác -> 404'
+  Check ((Api $ad POST "/api/docs/$idB/khoi-phuc").code -eq 200) 'khôi phục idB khỏi Thùng rác'
+  Check (@((Api $ad GET "/api/docs/$idA").json.lienKet | Where-Object { $_.docId -eq $idB }).Count -eq 1) 'khôi phục idB: liên kết hiện lại ở idA'
+  Check ((Api $cbLk DELETE "/api/lien-ket/$lkId").code -eq 403) 'canbo không tạo liên kết thử xóa -> 403'
+  $etLk2 = (Api $ad GET '/api/docs').headers['ETag']
+  $rDelLk = Api $vtLk DELETE "/api/lien-ket/$lkId"
+  Check ($rDelLk.code -eq 200 -and @($rDelLk.json | Where-Object { $_.docId -eq $idB }).Count -eq 0) 'văn thư xóa liên kết -> 200'
+  Check ((Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $etLk2 }).code -eq 304) 'xóa liên kết không phá ETag của GET /api/docs (ExecPhu)'
+  Check (@((Api $ad GET "/api/docs/$idA").json.lienKet | Where-Object { $_.docId -eq $idB }).Count -eq 0 -and @((Api $ad GET "/api/docs/$idB").json.lienKet | Where-Object { $_.docId -eq $idA }).Count -eq 0) 'liên kết biến mất ở cả hai chiều sau khi xóa'
+  $rLkCb = Api $cbLk POST "/api/docs/$idA/lien-ket" @{ lienQuanId = $idC; loai = 'Thay thế' }
+  $lkCbId = @($rLkCb.json | Where-Object { $_.docId -eq $idC })[0].id
+  $lkC = @((Api $cbLk GET "/api/docs/$idC").json.lienKet | Where-Object { $_.docId -eq $idA })
+  Check ($rLkCb.code -eq 200 -and $lkC.Count -eq 1 -and $lkC[0].nhan -eq 'Bị thay thế bởi') 'canbo tạo liên kết Thay thế giữa 2 VB được giao; chiều đến nhãn Bị thay thế bởi'
+  Check ((Api $cbLk DELETE "/api/lien-ket/$lkCbId").code -eq 200) 'người tạo (canbo) tự xóa liên kết của mình -> 200'
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}
