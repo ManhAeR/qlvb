@@ -1268,6 +1268,12 @@ static class App
             foreach (var x in ds) x["xoaBoiTen"] = FullName(S(x["xoaBoi"]));
             return J(new Dictionary<string, object> { { "ngayGiu", NGAY_GIU_THUNG_RAC }, { "ds", ds } });
         }
+        if (a == "ban-giao" && seg.Length == 1)
+        {
+            Require(u, "admin", "vanthu", "lanhdao");
+            if (m == "GET") return XemBanGiao(r, u);
+            if (m == "POST") return db.Tran(() => ThucHienBanGiao(r, u));
+        }
 
         if (a == "docs")
         {
@@ -2940,6 +2946,144 @@ static class App
         }
 
         return J(new Dictionary<string, object> { { "ok", true }, { "soCapNhat", soCapNhat } });
+    }
+
+    static Resp XemBanGiao(Req r, Dictionary<string, object> u)
+    {
+        string tu = Regex.Replace(S(r.Q("tu")).Trim(), @"\s+", " ");
+        if (tu.Length == 0) throw new HttpError(400, "Chưa chọn cán bộ bàn giao");
+        var rows = db.Query("SELECT id, nam, soDen, ngayDen, soKyHieu, coQuan, trichYeu, hanXL, trangThai, nguoiXL, trinhLuc, ykLuc FROM docs " +
+            "WHERE xoaLuc IS NULL AND IFNULL(trangThai,'') NOT IN ('Đã xử lý','Lưu hồ sơ') ORDER BY nam DESC, soDen DESC");
+        bool khoaChoYK = CoLanhDao() && (string)u["role"] != "lanhdao";
+        var ds = new List<Dictionary<string, object>>();
+        var boQuaChoYKien = new List<Dictionary<string, object>>();
+        foreach (var d in rows)
+        {
+            string nguoiXL = S(d["nguoiXL"]);
+            if (!IsAssigned(nguoiXL, tu)) continue;
+            var dsXl = DsXuLy(nguoiXL);
+            var item = new Dictionary<string, object>
+            {
+                { "id", d["id"] },
+                { "nam", d["nam"] },
+                { "soDen", d["soDen"] },
+                { "ngayDen", d["ngayDen"] },
+                { "soKyHieu", d["soKyHieu"] },
+                { "coQuan", d["coQuan"] },
+                { "trichYeu", d["trichYeu"] },
+                { "hanXL", d["hanXL"] },
+                { "trangThai", d["trangThai"] },
+                { "nguoiXL", d["nguoiXL"] },
+                { "vaiTro", (dsXl.Count > 0 && CungTen(dsXl[0], tu)) ? "Chủ trì" : "Phối hợp" }
+            };
+            if (khoaChoYK && ChoYKien(d)) boQuaChoYKien.Add(item);
+            else ds.Add(item);
+        }
+        return J(new Dictionary<string, object> { { "ds", ds }, { "boQuaChoYKien", boQuaChoYKien } });
+    }
+
+    static Resp ThucHienBanGiao(Req r, Dictionary<string, object> u)
+    {
+        var b = r.Json();
+        string tu = Regex.Replace(S(b, "tu").Trim(), @"\s+", " ");
+        string sang = Regex.Replace(S(b, "sang").Trim(), @"\s+", " ");
+        string ghiChu = S(b, "ghiChu").Trim();
+        if (tu.Length == 0) throw new HttpError(400, "Chưa chọn cán bộ bàn giao");
+        if (sang.Length == 0) throw new HttpError(400, "Chưa chọn cán bộ nhận bàn giao");
+        if (CungTen(tu, sang)) throw new HttpError(400, "Người nhận bàn giao phải khác người bàn giao");
+        if (ghiChu.Length > 500) throw new HttpError(400, "Ghi chú bàn giao dài quá 500 ký tự");
+
+        var nguoiNhan = db.Query("SELECT fullname FROM users WHERE active=1").FirstOrDefault(x => CungTen(S(x["fullname"]), sang));
+        if (nguoiNhan == null) throw new HttpError(400, "Người nhận bàn giao không tồn tại hoặc tài khoản đã bị khóa");
+        sang = S(nguoiNhan["fullname"]);
+
+        List<long> docIds = null;
+        object rawDocIds;
+        if (b.TryGetValue("docIds", out rawDocIds) && rawDocIds != null)
+        {
+            System.Collections.IEnumerable idEnum = rawDocIds as object[];
+            if (idEnum == null) idEnum = rawDocIds as System.Collections.ArrayList;
+            if (idEnum == null) throw new HttpError(400, "Danh sách văn bản không hợp lệ");
+            docIds = new List<long>();
+            var seenIds = new HashSet<long>();
+            foreach (var item in idEnum)
+            {
+                long docId;
+                if (item is int) docId = (int)item;
+                else if (item is long) docId = (long)item;
+                else if (item is string && long.TryParse(((string)item).Trim(), out docId)) { }
+                else throw new HttpError(400, "Danh sách văn bản không hợp lệ");
+                if (docId <= 0) throw new HttpError(400, "Danh sách văn bản không hợp lệ");
+                if (seenIds.Add(docId)) docIds.Add(docId);
+            }
+            if (docIds.Count == 0) throw new HttpError(400, "Chưa chọn văn bản cần bàn giao");
+            if (docIds.Count > 500) throw new HttpError(400, "Chỉ bàn giao tối đa 500 văn bản mỗi lần");
+        }
+        bool chonCuThe = docIds != null;
+        bool khoaChoYK = CoLanhDao() && (string)u["role"] != "lanhdao";
+        int boQuaChoYKien = 0;
+        var canChuyen = new List<Dictionary<string, object>>();
+
+        if (chonCuThe)
+        {
+            foreach (var id in docIds)
+            {
+                var d = LayVB(id);
+                if (d["xoaLuc"] != null) throw new HttpError(404, "Không tìm thấy văn bản #" + id + " (đang ở Thùng rác)");
+                if (DA_XONG.Contains(S(d["trangThai"])))
+                    throw new HttpError(400, "Văn bản số đến " + d["soDen"] + "/" + d["nam"] + " đã xử lý xong, không thể bàn giao");
+                if (!IsAssigned(S(d["nguoiXL"]), tu))
+                    throw new HttpError(400, "Văn bản số đến " + d["soDen"] + "/" + d["nam"] + " không còn giao cho " + tu);
+                if (khoaChoYK && ChoYKien(d))
+                    throw new HttpError(403, "Văn bản số đến " + d["soDen"] + "/" + d["nam"] + " đang chờ lãnh đạo cho ý kiến: không thể bàn giao trước khi lãnh đạo cho ý kiến");
+                canChuyen.Add(d);
+            }
+        }
+        else
+        {
+            var rows = db.Query("SELECT id, nam, soDen, ngayDen, soKyHieu, coQuan, trichYeu, hanXL, trangThai, nguoiXL, trinhLuc, ykLuc FROM docs " +
+                "WHERE xoaLuc IS NULL AND IFNULL(trangThai,'') NOT IN ('Đã xử lý','Lưu hồ sơ') ORDER BY nam DESC, soDen DESC");
+            foreach (var d in rows)
+            {
+                if (!IsAssigned(S(d["nguoiXL"]), tu)) continue;
+                if (khoaChoYK && ChoYKien(d)) { boQuaChoYKien++; continue; }
+                canChuyen.Add(d);
+            }
+        }
+
+        string now = Now(), lucSua = LucSua();
+        int soVanBan = 0;
+        foreach (var d in canChuyen)
+        {
+            long docId = (long)d["id"];
+            var parts = new List<string>();
+            var seenNames = new HashSet<string>();
+            foreach (var n in DsXuLy(S(d["nguoiXL"])))
+            {
+                string chon = CungTen(n, tu) ? sang : Regex.Replace(n, @"\s+", " ");
+                if (seenNames.Add(NameKey(chon))) parts.Add(chon);
+            }
+            string moiXL = string.Join(", ", parts);
+            db.Exec("UPDATE docs SET nguoiXL=?, capNhat=?, capNhatBoi=? WHERE id=?", moiXL, lucSua, u["username"], docId);
+            GhiGiao(docId, sang, now);
+            bool sangLaChuTri = parts.Count > 0 && CungTen(parts[0], sang);
+            foreach (var p in db.Query("SELECT fullname FROM phoi_hop WHERE docId=?", docId))
+            {
+                string pf = S(p["fullname"]);
+                if (CungTen(pf, tu) || (sangLaChuTri && CungTen(pf, sang)))
+                    db.Exec("DELETE FROM phoi_hop WHERE docId=? AND fullname=?", docId, p["fullname"]);
+            }
+            var dMoi = new Dictionary<string, object>(d);
+            dMoi["nguoiXL"] = moiXL;
+            var dongGH = DongXinGiaHan(docId, dMoi).ToList();
+            Log(u, "Bàn giao công việc", docId,
+                "Số đến " + d["soDen"] + "/" + d["nam"] + ": Từ " + tu + " → " + sang +
+                (ghiChu.Length > 0 ? "; " + ghiChu : "") +
+                (dongGH.Count > 0 ? "; " + string.Join("; ", dongGH) : ""));
+            soVanBan++;
+        }
+
+        return J(new Dictionary<string, object> { { "ok", true }, { "soVanBan", soVanBan }, { "boQuaChoYKien", boQuaChoYKien } });
     }
 
     // Xóa văn bản. xoaTep = true: xóa cả tệp đính kèm trong data\files (và thư mục ngày nếu trống);

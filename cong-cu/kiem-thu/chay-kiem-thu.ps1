@@ -1363,6 +1363,107 @@ try {
 
   # Dọn tài khoản lãnh đạo tạm
   [void](Api $ad DELETE "/api/users/$hlLdId")
+
+  Nhom 'Đợt 2.2: Bàn giao công việc'
+  [void](Api $ad POST '/api/users' @{ username = 'tst_bg_1'; fullname = 'Cán Bộ BG A'; password = $pw; role = 'canbo' })
+  [void](Api $ad POST '/api/users' @{ username = 'tst_bg_2'; fullname = 'Cán Bộ BG B'; password = $pw; role = 'canbo' })
+  [void](Api $ad POST '/api/users' @{ username = 'tst_bg_3'; fullname = 'Cán Bộ BG C'; password = $pw; role = 'canbo' })
+  $bgAId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_bg_1' }).id
+  $bgBId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_bg_2' }).id
+  $bgCId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_bg_3' }).id
+  [void](Api $ad PUT "/api/users/$bgCId" @{ active = $false })
+  $bgA = Phien; [void](Api $bgA POST '/api/login' @{ username = 'tst_bg_1'; password = $pw })
+  $bgB = Phien; [void](Api $bgB POST '/api/login' @{ username = 'tst_bg_2'; password = $pw })
+
+  # 1. Phân quyền và kiểm tra đầu vào
+  Check ((Api $bgA GET '/api/ban-giao?tu=C%C3%A1n%20B%E1%BB%99%20BG%20A').code -eq 403 -and (Api $bgA POST '/api/ban-giao' @{ tu = 'Cán Bộ BG A'; sang = 'Cán Bộ BG B' }).code -eq 403) 'canbo gọi GET/POST /api/ban-giao -> 403'
+  Check ((Api $vtLk GET '/api/ban-giao?tu=').code -eq 400) 'GET /api/ban-giao thiếu tu -> 400'
+  Check ((Api $vtLk POST '/api/ban-giao' @{ tu = ''; sang = 'Cán Bộ BG B' }).code -eq 400) 'POST thiếu tu -> 400'
+  Check ((Api $vtLk POST '/api/ban-giao' @{ tu = 'Cán Bộ BG A'; sang = '' }).code -eq 400) 'POST thiếu sang -> 400'
+  Check ((Api $vtLk POST '/api/ban-giao' @{ tu = 'Cán Bộ BG A'; sang = 'cán bộ bg a' }).code -eq 400) 'POST sang trùng tu -> 400'
+  Check ((Api $vtLk POST '/api/ban-giao' @{ tu = 'Cán Bộ BG A'; sang = 'Không Tồn Tại' }).code -eq 400) 'POST sang không tồn tại -> 400'
+  Check ((Api $vtLk POST '/api/ban-giao' @{ tu = 'Cán Bộ BG A'; sang = 'Cán Bộ BG C' }).code -eq 400) 'POST sang bị khóa (active=0) -> 400'
+  Check ((Api $vtLk POST '/api/ban-giao' @{ tu = 'Cán Bộ BG A'; sang = 'Cán Bộ BG B'; docIds = @() }).code -eq 400) 'POST docIds rỗng -> 400'
+  Check ((Api $vtLk POST '/api/ban-giao' @{ tu = 'Cán Bộ BG A'; sang = 'Cán Bộ BG B'; ghiChu = ('x' * 501) }).code -eq 400) 'POST ghiChu > 500 ký tự -> 400'
+
+  # 2. Tạo dữ liệu bàn giao: trùng chủ trì/phối hợp, đã báo xong phối hợp, đang xin gia hạn, VB đã hoàn thành/lưu hồ sơ
+  $idBg1 = (Api $ad POST '/api/docs' @{ soDen = 3001; ngayDen = $nay; soKyHieu = '3001/BG'; coQuan = 'CQ BG'; trichYeu = 'BG chủ trì sang phối hợp'; nguoiXL = 'Cán Bộ BG A, Cán Bộ BG B'; hanXL = $han1 }).json.id
+  $idBg2 = (Api $ad POST '/api/docs' @{ soDen = 3002; ngayDen = $nay; soKyHieu = '3002/BG'; coQuan = 'CQ BG'; trichYeu = 'BG đã xử lý'; nguoiXL = 'Cán Bộ BG A'; trangThai = 'Đã xử lý'; ngayXong = $nay }).json.id
+  $idBg3 = (Api $ad POST '/api/docs' @{ soDen = 3003; ngayDen = $nay; soKyHieu = '3003/BG'; coQuan = 'CQ BG'; trichYeu = 'BG lưu hồ sơ'; nguoiXL = 'Cán Bộ BG A'; trangThai = 'Lưu hồ sơ'; ngayXong = $nay }).json.id
+  $idBg4 = (Api $ad POST '/api/docs' @{ soDen = 3004; ngayDen = $nay; soKyHieu = '3004/BG'; coQuan = 'CQ BG'; trichYeu = 'BG giữ phối hợp khác'; nguoiXL = 'Cán Bộ BG A, Cán Bộ Thử' }).json.id
+  Check ((Api $bgB POST "/api/docs/$idBg1/phoi-hop" @{ xong = $true }).code -eq 200) 'chuẩn bị Cán Bộ BG B đã báo xong phối hợp idBg1'
+  Check ((Api $bgA POST "/api/docs/$idBg1/xin-gia-han" @{ hanMoi = $han2; lyDo = 'Xin trước khi bàn giao' }).code -eq 200) 'chuẩn bị Cán Bộ BG A đang xin gia hạn idBg1'
+
+  # 3. GET /api/ban-giao loại bỏ VB đã xử lý / lưu hồ sơ và ghi đúng vaiTro
+  $tuAEnc = [uri]::EscapeDataString('Cán Bộ BG A')
+  $tuBEnc = [uri]::EscapeDataString('Cán Bộ BG B')
+  $rBgGetA = Api $vtLk GET "/api/ban-giao?tu=$tuAEnc"
+  $idsBgGetA = @($rBgGetA.json.ds | ForEach-Object { $_.id })
+  $bg1Item = @($rBgGetA.json.ds | Where-Object { $_.id -eq $idBg1 })[0]
+  $rBgGetB = Api $vtLk GET "/api/ban-giao?tu=$tuBEnc"
+  $bg1ItemB = @($rBgGetB.json.ds | Where-Object { $_.id -eq $idBg1 })[0]
+  Check ($rBgGetA.code -eq 200 -and ($idsBgGetA -contains $idBg1) -and ($idsBgGetA -contains $idBg4) -and -not ($idsBgGetA -contains $idBg2) -and -not ($idsBgGetA -contains $idBg3) -and $bg1Item.vaiTro -eq 'Chủ trì' -and $bg1ItemB.vaiTro -eq 'Phối hợp') 'GET /api/ban-giao chỉ lấy VB chưa xong, đúng vaiTro Chủ trì/Phối hợp'
+
+  # 4. Chặn bàn giao VB đã xong hoặc không thuộc người bàn giao
+  Check ((Api $vtLk POST '/api/ban-giao' @{ tu = 'Cán Bộ BG A'; sang = 'Cán Bộ BG B'; docIds = @($idBg2) }).code -eq 400) 'POST bàn giao VB Đã xử lý -> 400'
+  Check ((Api $vtLk POST '/api/ban-giao' @{ tu = 'Cán Bộ BG A'; sang = 'Cán Bộ BG B'; docIds = @($idBg3) }).code -eq 400) 'POST bàn giao VB Lưu hồ sơ -> 400'
+  Check ((Api $vtLk POST '/api/ban-giao' @{ tu = 'Cán Bộ BG B'; sang = 'Cán Bộ BG A'; docIds = @($idBg4) }).code -eq 400) 'POST bàn giao VB không giao cho tu -> 400'
+
+  # 5. Bàn giao idBg1 (A chủ trì, B phối hợp đã xong) từ A -> b (khác hoa/thường): thăng B làm chủ trì, không lặp, dọn phoi_hop, cập nhật giao_viec, đóng xin_gia_han, ghi lịch sử
+  [void](Api $bgB POST '/api/thong-bao/da-doc')
+  Start-Sleep -Milliseconds 1100
+  $rBg1 = Api $vtLk POST '/api/ban-giao' @{ tu = 'Cán Bộ BG A'; sang = 'cán bộ bg b'; docIds = @($idBg1); ghiChu = 'Nghỉ phép' }
+  $dBg1After = (Api $vtLk GET "/api/docs/$idBg1").json
+  $dBg4Still = (Api $vtLk GET "/api/docs/$idBg4").json
+  $phBg1 = DemCsdl "SELECT COUNT(*) FROM phoi_hop WHERE docId=$idBg1"
+  $gvBg1 = DemCsdl "SELECT COUNT(*) FROM giao_viec WHERE docId=$idBg1 AND fullname='Cán Bộ BG B'"
+  $xghBg1 = DemCsdl "SELECT COUNT(*) FROM xin_gia_han WHERE docId=$idBg1 AND duyetLuc IS NULL"
+  $lsBg1 = @((Api $vtLk GET "/api/docs/$idBg1/lich-su").json | Where-Object { $_.action -eq 'Bàn giao công việc' -and $_.detail -like '*Cán Bộ BG A*Cán Bộ BG B*Nghỉ phép*' }).Count
+  $tbBgB = @((Api $bgB GET '/api/thong-bao').json.ds | Where-Object { $_.docId -eq $idBg1 }).Count
+  Check ($rBg1.code -eq 200 -and $rBg1.json.ok -eq $true -and $rBg1.json.soVanBan -eq 1 -and $rBg1.json.boQuaChoYKien -eq 0 -and $dBg1After.nguoiXL -eq 'Cán Bộ BG B' -and $dBg4Still.nguoiXL -eq 'Cán Bộ BG A, Cán Bộ Thử' -and $phBg1 -eq 0 -and $gvBg1 -eq 1 -and $xghBg1 -eq 0 -and $lsBg1 -ge 1 -and $tbBgB -ge 1) "bàn giao A->B thăng B chủ trì không lặp, dọn phoi_hop ($phBg1), đóng xin_gia_han ($xghBg1), ghi giao_viec ($gvBg1)/thông báo ($tbBgB)/lịch sử ($lsBg1)"
+
+  # 6. Có lãnh đạo đang hoạt động: kiểm tra KiemTraKhoa & nguyên tử với VB ChoYKien
+  $idBg5 = (Api $ad POST '/api/docs' @{ soDen = 3005; ngayDen = $nay; soKyHieu = '3005/BG'; coQuan = 'CQ BG'; trichYeu = 'BG đang chờ ý kiến'; nguoiXL = 'Cán Bộ BG A' }).json.id
+  $idBg6 = (Api $ad POST '/api/docs' @{ soDen = 3006; ngayDen = $nay; soKyHieu = '3006/BG'; coQuan = 'CQ BG'; trichYeu = 'BG thường khi có LD'; nguoiXL = 'Cán Bộ BG A' }).json.id
+  [void](Api $ad POST '/api/users' @{ username = 'tst_bg_4'; fullname = 'LD Bàn Giao'; password = $pw; role = 'lanhdao' })
+  $bgLdId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_bg_4' }).id
+  $bgLd = Phien; [void](Api $bgLd POST '/api/login' @{ username = 'tst_bg_4'; password = $pw })
+  Check ((Api $vtLk POST "/api/docs/$idBg5/trinh" @{ trinhCho = 'tst_bg_4' }).code -eq 200) 'chuẩn bị idBg5 đang ChoYKien'
+
+  $rBgVtGet = Api $vtLk GET "/api/ban-giao?tu=$tuAEnc"
+  $idsBgVtDs = @($rBgVtGet.json.ds | ForEach-Object { $_.id })
+  $idsBgVtSkip = @($rBgVtGet.json.boQuaChoYKien | ForEach-Object { $_.id })
+  $rBgLdGet = Api $bgLd GET "/api/ban-giao?tu=$tuAEnc"
+  $idsBgLdDs = @($rBgLdGet.json.ds | ForEach-Object { $_.id })
+  Check (($idsBgVtDs -contains $idBg4) -and ($idsBgVtDs -contains $idBg6) -and -not ($idsBgVtDs -contains $idBg5) -and ($idsBgVtSkip -contains $idBg5) -and ($idsBgLdDs -contains $idBg5) -and @($rBgLdGet.json.boQuaChoYKien).Count -eq 0) 'GET: vanthu thấy idBg5 ở boQuaChoYKien; lanhdao thấy đủ trong ds'
+
+  # Nguyên tử: vanthu gửi docIds có idBg5 (ChoYKien) -> 403 và hoàn tác idBg4, idBg6
+  $rBgAtom = Api $vtLk POST '/api/ban-giao' @{ tu = 'Cán Bộ BG A'; sang = 'Cán Bộ BG B'; docIds = @($idBg4, $idBg6, $idBg5) }
+  $dBg4Atom = (Api $vtLk GET "/api/docs/$idBg4").json
+  $dBg6Atom = (Api $vtLk GET "/api/docs/$idBg6").json
+  $dBg5Atom = (Api $vtLk GET "/api/docs/$idBg5").json
+  Check ($rBgAtom.code -eq 403 -and $dBg4Atom.nguoiXL -eq 'Cán Bộ BG A, Cán Bộ Thử' -and $dBg6Atom.nguoiXL -eq 'Cán Bộ BG A' -and $dBg5Atom.nguoiXL -eq 'Cán Bộ BG A') 'nguyên tử: vanthu bàn giao docIds gồm VB ChoYKien -> 403, hoàn tác toàn bộ'
+
+  # vanthu bàn giao toàn bộ (không docIds): bỏ qua idBg5, chuyển idBg4 và idBg6, không chạm idBg2/idBg3
+  $rBgAllVt = Api $vtLk POST '/api/ban-giao' @{ tu = 'Cán Bộ BG A'; sang = 'Cán Bộ BG B'; ghiChu = 'Chuyển công tác' }
+  $dBg4All = (Api $vtLk GET "/api/docs/$idBg4").json
+  $dBg6All = (Api $vtLk GET "/api/docs/$idBg6").json
+  $dBg5All = (Api $vtLk GET "/api/docs/$idBg5").json
+  $dBg2All = (Api $vtLk GET "/api/docs/$idBg2").json
+  $dBg3All = (Api $vtLk GET "/api/docs/$idBg3").json
+  Check ($rBgAllVt.code -eq 200 -and $rBgAllVt.json.soVanBan -eq 2 -and $rBgAllVt.json.boQuaChoYKien -eq 1 -and $dBg4All.nguoiXL -eq 'Cán Bộ BG B, Cán Bộ Thử' -and $dBg6All.nguoiXL -eq 'Cán Bộ BG B' -and $dBg5All.nguoiXL -eq 'Cán Bộ BG A' -and $dBg2All.nguoiXL -eq 'Cán Bộ BG A' -and $dBg3All.nguoiXL -eq 'Cán Bộ BG A') 'vanthu bàn giao không docIds: chuyển idBg4/idBg6, bỏ qua idBg5 (boQuaChoYKien=1), giữ nguyên VB đã xong'
+
+  # lanhdao bàn giao idBg5 đang ChoYKien -> 200
+  $rBgAllLd = Api $bgLd POST '/api/ban-giao' @{ tu = 'Cán Bộ BG A'; sang = 'Cán Bộ BG B'; ghiChu = 'Lãnh đạo bàn giao' }
+  $dBg5Ld = (Api $bgLd GET "/api/docs/$idBg5").json
+  $lsBg5 = @((Api $bgLd GET "/api/docs/$idBg5/lich-su").json | Where-Object { $_.action -eq 'Bàn giao công việc' }).Count
+  Check ($rBgAllLd.code -eq 200 -and $rBgAllLd.json.soVanBan -eq 1 -and $rBgAllLd.json.boQuaChoYKien -eq 0 -and $dBg5Ld.nguoiXL -eq 'Cán Bộ BG B' -and $lsBg5 -ge 1) 'lanhdao bàn giao VB ChoYKien -> 200 và ghi nhật ký'
+
+  # Dọn tài khoản tạm
+  [void](Api $ad DELETE "/api/users/$bgLdId")
+  [void](Api $ad DELETE "/api/users/$bgAId")
+  [void](Api $ad DELETE "/api/users/$bgBId")
+  [void](Api $ad DELETE "/api/users/$bgCId")
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}
