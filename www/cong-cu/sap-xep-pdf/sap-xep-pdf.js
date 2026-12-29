@@ -15,7 +15,7 @@ async function veHinh(pdf) {
   for (let i = 0; i < pdf.numPages && t?.xem === pdf; i++) {
     let c; try { c = await veTrang(pdf, i, v => 220 / Math.max(v.width, v.height)); } catch (e) { console.warn(e); continue; }
     const u = URL.createObjectURL(await thanhBlob(c, 'image/jpeg', .8));
-    if (t?.xem !== pdf) break;
+    if (t?.xem !== pdf) { URL.revokeObjectURL(u); break; }
     hinh[i] = u;
     const k = ds.findIndex(x => x.goc === i); if (k >= 0) veLaiHinh(k);
   }

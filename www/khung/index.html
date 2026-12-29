@@ -239,6 +239,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
       const r = await fetch('/api/thong-bao');
       if (seq !== tbSeq || !user || user.username !== curUser) return;
       hetPhien = r.status === 401;
+      if (hetPhien) { dungMenu(); return; }
       if (!r.ok) return;
       tb = await r.json();
       if (seq !== tbSeq || !user || user.username !== curUser) return;
@@ -285,12 +286,6 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
 
   // Chạy một mục của menu Khác: đang ở Trang chính thì gọi thẳng chức năng trong khung (không tải lại gì cả),
   // trang khác thì đưa khung về Trang chính kèm ?mo=<mục> để Trang chính tự mở
-  // Sửa giao diện mặc định (mở từ menu Khác): Hủy / Esc -> về Trang chính; hộp "Giao diện" thường không bị ảnh hưởng
-  document.addEventListener('click', e => { if (e.target.closest('.theme-dlg [data-theme-cancel]')) diToi('/'); }, true);
-  document.addEventListener('cancel', e => {
-    const t = e.target;
-    if (t.matches && t.matches('.theme-dlg') && !t.querySelector('[data-theme-cancel]').hidden) diToi('/');
-  }, true);
   async function chayMuc(m) {
     if (user && user.doiMk && m !== 'logout') return;
     if (m === 'theme') return VbdTheme.suaMacDinh();
@@ -321,7 +316,9 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     w.addEventListener('beforeunload', moDi);
     // Ghi trang đang xem lên địa chỉ khung ngoài (F5 / mở lại vẫn đúng trang)
     // (bỏ ?mo= / ?sua=: lệnh mở chức năng chỉ chạy một lần, F5 không mở lại)
-    const u = new URL(w.location.href); u.searchParams.delete('mo'); u.searchParams.delete('sua');
+    const u = new URL(w.location.href);
+    const moContactTuMenu = u.searchParams.has('sua');
+    u.searchParams.delete('mo'); u.searchParams.delete('sua');
     const dangXem = u.pathname + u.search + u.hash;
     history.replaceState(null, '', '/khung/' + (dangXem === '/' ? '' : '?p=' + encodeURIComponent(dangXem)));
     // Bấm / nhấn Esc trong khung giữa cũng đóng các danh sách của khung ngoài (sự kiện trong khung không lan ra ngoài)
@@ -336,10 +333,15 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     st.textContent = phuKin(TRONG_KHUNG) + phuKin(NOI_HEP)   // tiêu đề / chân trang riêng đã ẩn bằng .trong-khung (theme.css)
       + MENU_KHAC_BO_X + '{display:none!important}';
     d.head.append(st);
-    // Trang của menu Khác: bấm Đóng / Hủy (hoặc Esc) -> về Trang chính (đang ở Trang chính thì chỉ đóng)
-    const veTrangChinh = () => setTimeout(() => { try { if (w.location.pathname !== '/') diToi('/'); } catch (err) {} }, 0);
-    d.addEventListener('click', e => { if (e.target.closest(MENU_KHAC_DLG + ' .dlg-f [data-close]')) veTrangChinh(); }, true);
-    d.querySelectorAll(MENU_KHAC_DLG).forEach(x => x.addEventListener('cancel', veTrangChinh));
+    // Trang của menu Khác: bấm Đóng / Hủy (hoặc Esc) -> về Trang chính (riêng #dlgContact mở trực tiếp trên /lien-he/ thì ở lại /lien-he/)
+    const veTrangChinh = dlg => setTimeout(() => {
+      try {
+        if (dlg && dlg.id === 'dlgContact' && !moContactTuMenu) return;
+        if (w.location.pathname !== '/') diToi('/');
+      } catch (err) {}
+    }, 0);
+    d.addEventListener('click', e => { const b = e.target.closest(MENU_KHAC_DLG + ' .dlg-f [data-close]'); if (b) veTrangChinh(b.closest('dialog')); }, true);
+    d.querySelectorAll(MENU_KHAC_DLG).forEach(x => x.addEventListener('cancel', () => veTrangChinh(x)));
     dongBoGiaoDien();
     const p = w.location.pathname;
     document.querySelectorAll('.site-nav a').forEach(a => {

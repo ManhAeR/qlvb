@@ -17,7 +17,8 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang tạo ảnh…', async () =>
 });
 vungTha(DUOI_ANH, async ([f]) => {
   let b; try { b = await docAnh(f); } catch (e) { return baoLoi(e.message); }
-  if (b.width * b.height > 60e6) return baoLoi('Ảnh quá lớn (trên 60 triệu điểm ảnh).');
+  if (b.width * b.height > 60e6) { b.close(); return baoLoi('Ảnh quá lớn (trên 60 triệu điểm ảnh).'); }
+  if (goc) goc.close();
   tep = f; goc = b; vung = []; ve();
   document.body.classList.add('cc-co-tep'); $('#khungAnh').hidden = false; $('#lam').disabled = false;
 });

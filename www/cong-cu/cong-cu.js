@@ -76,7 +76,7 @@ function danhSach(ul, lay, ve, khac) {
   ul.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     const i = +b.closest('li').dataset.i, v = b.dataset.v;
-    if (v === '0') { lay().splice(i, 1); ve(); } else if (v === '1' || v === '-1') { chuyen(i, i + +v); ul.children[i + +v].querySelector(`[data-v="${v}"]`).focus(); } else khac(v, i);
+    if (v === '0') { const [daBo] = lay().splice(i, 1); if (daBo && daBo.url) URL.revokeObjectURL(daBo.url); ve(); } else if (v === '1' || v === '-1') { chuyen(i, i + +v); ul.children[i + +v].querySelector(`[data-v="${v}"]`).focus(); } else khac(v, i);
   };
   ul.ondragstart = e => { keo = e.target.closest('li'); keo.classList.add('keo'); e.dataTransfer.setData('text/plain', ''); };
   ul.ondragover = e => { const li = e.target.closest('li'); if (!keo || !li) return; e.preventDefault(); ul.querySelectorAll('.dich').forEach(x => x.classList.remove('dich')); li.classList.add('dich'); };

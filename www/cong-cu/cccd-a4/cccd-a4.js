@@ -28,6 +28,11 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang tạo PDF…', async () => {
 vungTha(DUOI_ANH, async (tep, o) => {
   for (const [j, f] of tep.entries()) {
     const i = (o + j) % 2;
-    try { mat[i] = { b: await docAnh(f), xoay: 0, vung: [0, 0, 1, 1] }; ve(i); } catch (e) { baoLoi(e.message); }
+    try {
+      const moi = await docAnh(f);
+      if (mat[i]?.b) mat[i].b.close();
+      mat[i] = { b: moi, xoay: 0, vung: [0, 0, 1, 1] };
+      ve(i);
+    } catch (e) { baoLoi(e.message); }
   }
 }, i => mat[i]);
