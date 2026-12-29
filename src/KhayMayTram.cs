@@ -162,7 +162,8 @@ static class KhayMayTram
             {
                 if (k == null) return false;
                 string v = k.GetValue(REG_VAL) as string;
-                return !string.IsNullOrEmpty(v);
+                if (string.IsNullOrEmpty(v)) return false;
+                return v.IndexOf(ExePath, StringComparison.OrdinalIgnoreCase) >= 0;
             }
         }
         catch { return false; }
@@ -231,10 +232,20 @@ static class KhayMayTram
         return "";
     }
 
+    static void BatTls12()
+    {
+        try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { }
+    }
+
     static void DatTooltip(NotifyIcon ni, string text)
     {
         if (text == null) text = "";
-        if (text.Length > 63) text = text.Substring(0, 60) + "...";
+        if (text.Length > 63)
+        {
+            int cut = 60;
+            if (char.IsHighSurrogate(text[cut - 1])) cut--;
+            text = text.Substring(0, cut) + "...";
+        }
         ni.Text = text;
     }
 
@@ -247,7 +258,14 @@ static class KhayMayTram
             {
                 if (s == null) return "";
                 using (var sr = new StreamReader(s, Encoding.UTF8))
-                    return sr.ReadToEnd();
+                {
+                    var sb = new StringBuilder();
+                    var buf = new char[4096];
+                    int n;
+                    while (sb.Length < 16384 && (n = sr.Read(buf, 0, Math.Min(buf.Length, 16384 - sb.Length))) > 0)
+                        sb.Append(buf, 0, n);
+                    return sb.ToString();
+                }
             }
         }
         catch { return ""; }
@@ -262,6 +280,7 @@ static class KhayMayTram
     static Dictionary<string, object> GoiDangNhap(string url, string username, string password, out string errMsg)
     {
         errMsg = null;
+        BatTls12();
         try
         {
             var rq = (HttpWebRequest)WebRequest.Create(url.TrimEnd('/') + "/api/tram-nhac/dang-nhap");
@@ -323,6 +342,7 @@ static class KhayMayTram
     static int GoiTomTat(string url, string token, out Dictionary<string, object> data)
     {
         data = null;
+        BatTls12();
         try
         {
             var rq = (HttpWebRequest)WebRequest.Create(url.TrimEnd('/') + "/api/tram-nhac/tom-tat");
@@ -348,13 +368,14 @@ static class KhayMayTram
     static void GoiThuHoi(string url, string token)
     {
         if (string.IsNullOrEmpty(url) || string.IsNullOrEmpty(token)) return;
+        BatTls12();
         try
         {
             var rq = (HttpWebRequest)WebRequest.Create(url.TrimEnd('/') + "/api/tram-nhac");
             rq.Method = "DELETE";
             rq.Proxy = null;
-            rq.Timeout = 5000;
-            rq.ReadWriteTimeout = 5000;
+            rq.Timeout = 3000;
+            rq.ReadWriteTimeout = 3000;
             rq.Headers["X-VBD"] = "1";
             rq.Headers["X-VBD-Tram"] = token;
             using (var rs = rq.GetResponse()) { }
@@ -370,6 +391,8 @@ static class KhayMayTram
     static Dictionary<string, object> HoiDangNhap(string url)
     {
         Dictionary<string, object> ketQua = null;
+        using (var fFont = new Font("Segoe UI", 10f))
+        using (var fIcon = Tray.AppIcon(0))
         using (var f = new Form())
         {
             f.Text = "Đăng nhập nhắc việc – Quản lý văn bản";
@@ -379,9 +402,9 @@ static class KhayMayTram
             f.StartPosition = FormStartPosition.CenterScreen;
             f.ShowInTaskbar = true;
             f.TopMost = true;
-            f.Font = new Font("Segoe UI", 10f);
+            f.Font = fFont;
             f.BackColor = Color.White;
-            f.Icon = Tray.AppIcon(0);
+            f.Icon = fIcon;
             f.ClientSize = new Size(410, 232);
 
             var lbDesc = new Label();
@@ -562,29 +585,37 @@ static class KhayMayTram
         bool localAcquired = acquired;
         string token = tokenInit;
         string fullname = fullnameInit;
-        string daBaoMoi = "";
+        var daBaoSet = new HashSet<string>(StringComparer.Ordinal);
         string ngayBaoHan = "";
         bool daBaoHetHan = false;
         bool dangHoiDangNhap = false;
         bool choKhoiDongLai = false;
-        bool thoat = false;
+        int thoat = 0;
         int dangKiem = 0;
 
         var ui = new Control();
         IntPtr _handle = ui.Handle; // tạo handle trên luồng giao diện để BeginInvoke luôn sẵn sàng
 
+        var niIcon = Tray.AppIcon(SystemInformation.SmallIconSize.Width);
         var ni = new NotifyIcon();
-        ni.Icon = Tray.AppIcon(SystemInformation.SmallIconSize.Width);
+        ni.Icon = niIcon;
         DatTooltip(ni, "Nhắc việc Quản lý văn bản – " + fullname);
 
         var menu = new ContextMenuStrip();
         int icoSz = Tray.Dpi(16);
         menu.ImageScalingSize = new Size(icoSz, icoSz);
         menu.ShowItemToolTips = true;
-        Func<string, Image> ico = name => Tray.TrayIco(name, icoSz);
+        var gdiImages = new List<Image>();
+        Func<string, Image> ico = name =>
+        {
+            var img = Tray.TrayIco(name, icoSz);
+            if (img != null) gdiImages.Add(img);
+            return img;
+        };
 
         var mOpen = new ToolStripMenuItem("Mở phần mềm", ico("app-window"));
-        mOpen.Font = new Font(mOpen.Font, FontStyle.Bold);
+        var openFont = new Font(mOpen.Font, FontStyle.Bold);
+        mOpen.Font = openFont;
         mOpen.Click += (s, e) => { try { Launcher.Launch(url); } catch { } };
         menu.Items.Add(mOpen);
 
@@ -620,9 +651,11 @@ static class KhayMayTram
         var timer = new System.Windows.Forms.Timer();
         timer.Interval = CHO_DAU_MS;
 
+        Func<bool> daThoat = () => Thread.VolatileRead(ref thoat) != 0;
+
         Action<Action> trenUi = act =>
         {
-            if (thoat || ui.IsDisposed || !ui.IsHandleCreated) return;
+            if (daThoat() || ui.IsDisposed || !ui.IsHandleCreated) return;
             try { ui.BeginInvoke(act); } catch { }
         };
 
@@ -631,8 +664,7 @@ static class KhayMayTram
 
         Action<bool> thoatSach = (bool restart) =>
         {
-            if (thoat) return;
-            thoat = true;
+            if (Interlocked.Exchange(ref thoat, 1) != 0) return;
             try { timer.Stop(); } catch { }
             try { ni.Visible = false; ni.Dispose(); } catch { }
             if (restart)
@@ -665,7 +697,7 @@ static class KhayMayTram
 
         moDangNhapLai = () =>
         {
-            if (thoat || dangHoiDangNhap) return;
+            if (daThoat() || dangHoiDangNhap) return;
             dangHoiDangNhap = true;
             var dn = HoiDangNhap(url);
             dangHoiDangNhap = false;
@@ -678,7 +710,7 @@ static class KhayMayTram
             token = Str(dn, "token");
             fullname = Str(dn, "fullname");
             daBaoHetHan = false;
-            daBaoMoi = "";
+            daBaoSet.Clear();
             ngayBaoHan = "";
             GhiLuu(url, token, fullname);
             if (choKhoiDongLai) { thoatSach(true); return; }
@@ -688,7 +720,7 @@ static class KhayMayTram
 
         kiemTra = (bool thuCong) =>
         {
-            if (thoat || token.Length == 0)
+            if (daThoat() || token.Length == 0)
             {
                 if (thuCong && token.Length == 0) moDangNhapLai();
                 return;
@@ -702,12 +734,12 @@ static class KhayMayTram
                     CapNhat.DonExeCu();
                     Dictionary<string, object> data;
                     int code = GoiTomTat(url, curTok, out data);
-                    if (thoat) return;
+                    if (daThoat()) return;
                     if (code == 401)
                     {
                         trenUi(() =>
                         {
-                            if (thoat || curTok != token) return;
+                            if (daThoat() || curTok != token) return;
                             XoaLuu();
                             token = "";
                             DatTooltip(ni, "Nhắc việc Quản lý văn bản – cần đăng nhập lại");
@@ -727,7 +759,7 @@ static class KhayMayTram
                         {
                             trenUi(() =>
                             {
-                                if (thoat) return;
+                                if (daThoat()) return;
                                 ni.ShowBalloonTip(6000, "Quản lý văn bản – nhắc việc",
                                     "Không kết nối được tới máy chủ. Vui lòng thử lại sau.",
                                     ToolTipIcon.Warning);
@@ -749,7 +781,7 @@ static class KhayMayTram
                     {
                         trenUi(() =>
                         {
-                            if (thoat) return;
+                            if (daThoat()) return;
                             if (dangHoiDangNhap) { choKhoiDongLai = true; return; }
                             thoatSach(true);
                         });
@@ -766,16 +798,17 @@ static class KhayMayTram
 
                     trenUi(() =>
                     {
-                        if (thoat || curTok != token) return;
+                        if (daThoat() || curTok != token) return;
                         if (tenMoi.Length > 0 && tenMoi != fullname)
                         {
                             fullname = tenMoi;
                             DatTooltip(ni, "Nhắc việc Quản lý văn bản – " + fullname);
                         }
                         bool daHienMoi = false;
-                        if (soMoi > 0 && mucMoiNhat.Length > 0 && mucMoiNhat != daBaoMoi)
+                        if (soMoi > 0 && mucMoiNhat.Length > 0 && !daBaoSet.Contains(mucMoiNhat))
                         {
-                            daBaoMoi = mucMoiNhat;
+                            if (daBaoSet.Count >= 200) daBaoSet.Clear();
+                            daBaoSet.Add(mucMoiNhat);
                             daHienMoi = true;
                             string nd = "Bạn có " + soMoi + " thông báo mới"
                                 + (choYKien > 0 ? " (gồm " + choYKien + " văn bản trình chờ ý kiến)" : "")
@@ -817,11 +850,16 @@ static class KhayMayTram
         mLogout.Click += (s, e) =>
         {
             string oldTok = token;
-            if (oldTok.Length > 0) ThreadPool.QueueUserWorkItem(_ => GoiThuHoi(url, oldTok));
+            if (oldTok.Length > 0)
+            {
+                var thThuHoi = new Thread(() => GoiThuHoi(url, oldTok));
+                thThuHoi.IsBackground = false;
+                thThuHoi.Start();
+            }
             XoaLuu();
             token = "";
             daBaoHetHan = false;
-            daBaoMoi = "";
+            daBaoSet.Clear();
             ngayBaoHan = "";
             DatTooltip(ni, "Nhắc việc Quản lý văn bản – chưa đăng nhập");
             moDangNhapLai();
@@ -866,6 +904,9 @@ static class KhayMayTram
             try { ni.Visible = false; ni.Dispose(); } catch { }
             try { menu.Dispose(); } catch { }
             try { ui.Dispose(); } catch { }
+            try { if (niIcon != null) niIcon.Dispose(); } catch { }
+            try { if (openFont != null) openFont.Dispose(); } catch { }
+            foreach (var img in gdiImages) { try { img.Dispose(); } catch { } }
             mtx = localMtx;
             acquired = localAcquired;
         }
