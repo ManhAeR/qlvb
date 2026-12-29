@@ -1076,6 +1076,14 @@ const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOff
 const fmt = d => d ? d.split('-').reverse().join('/') : '';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const laMat = v => !!v && v !== 'Thường';
+function bacMat(v){
+  const s = String(v ?? '').trim();
+  if (!s || s === 'Thường') return 0;
+  if (s === 'Mật') return 1;
+  if (s === 'Tối mật') return 2;
+  if (s === 'Tuyệt mật') return 3;
+  return 1;
+}
 const laVanThu = () => me.role === 'admin' || me.role === 'vanthu';   // vào sổ, sửa phần đăng ký văn bản
 // Có tài khoản Lãnh đạo đang hoạt động thì văn bản phải trình; không có thì chạy như thường (giữ giống CoLanhDao, ChoYKien, KiemTraKhoa trong src\Server.cs)
 const coLanhDao = () => names.some(n => n.role === 'lanhdao');
@@ -2040,7 +2048,7 @@ function chuCanhBaoMat(doMat, tep, may, mayBan){
       + ' Tệp đính kèm cũng được chép vào các bản sao lưu.\n\n**Bạn có muốn tiếp tục đính kèm?**');
 }
 async function xacNhanMat(){
-  const doMat = frm.elements.doMat.value, cu = editing && !laMat(editing.doMat) ? (editing.files || []).map(f => f.name) : [], tep = [...cu, ...newFiles.map(f => f.name)];
+  const doMat = frm.elements.doMat.value, cu = editing && bacMat(doMat) > bacMat(editing.doMat) ? (editing.files || []).map(f => f.name) : [], tep = [...cu, ...newFiles.map(f => f.name)];
   if (!laMat(doMat) || !tep.length) return true;
   const may = await api('GET', '/api/kiem-tra-internet').catch(() => null);
   let mayBan = null; try { mayBan = sessionStorage.getItem('vbd_mang'); } catch {}
@@ -2075,7 +2083,7 @@ frm.addEventListener('submit', async e => {
   try {
     if (!await xacNhanTrung() || !await xacNhanMat()) return;
     const body = Object.fromEntries(new FormData(frm)), mat = laMat(frm.elements.doMat.value);
-    if (mat && sua && !laMat(sua.doMat) && (sua.files || []).length) body._xacNhanMat = true;
+    if (mat && sua && bacMat(frm.elements.doMat.value) > bacMat(sua.doMat) && (sua.files || []).length) body._xacNhanMat = true;
     if (sua) body._capNhat = sua.capNhat || '';   // chống ghi đè thay đổi của người khác
     saved = sua ? await api('PUT', '/api/docs/' + sua.id, body) : await api('POST', '/api/docs', body);
     while (tep.length) {   // tải xong tệp nào thì bỏ khỏi danh sách -> lỗi giữa chừng, bấm Lưu lại không tải trùng

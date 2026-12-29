@@ -43,7 +43,7 @@ function lay(ten) {
 }
 const HAM = ['LOAI_MAC_DINH', 'dsLoaiVb', 'boDau', 'today', 'fmt', 'esc', 'done', 'xe', 'khoaTen', 'soChu', 'MUC', 'hanInfo', 'DL_WARN', 'deadlineInfo', 'deadlineState',
   'year', 'nhoChuTim', 'chuTim', 'soSanh', 'filtered', 'xlList', 'chuaGiao', 'refreshLists', 'tenNguoi', 'DatePick',
-  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_NGAY', 'tenCot', 'ngayNhap', 'MAU_VB', 'NHAP_COT', 'kiemCotMau', 'phanTichNhap', 'USERNAME_RULE', 'NHAP_TK_MK', 'MAU_TK', 'MAU_TK_VD', 'MAU_TK_VD_CU', 'NHAP_TK_COT', 'phanTichNhapTk', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'cnTrangThai', 'nhapMot', 'daVaoSo', 'doiChieu', 'chayNhap', 'dangDo', 'logDmy', 'chuLichSu', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'dangNhapTep', 'hoiBoForm', 'choRoiTrang', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo', 'tkKy', 'NHAC', 'laMat', 'laVanThu', 'coLanhDao', 'choYK', 'truongKhoa', 'tachNhac', 'chuNhac', 'chuCanhBaoMat', 'datNhac', 'oNhac', 'thangNhac', 'gomHoSo', 'DUOI_CAM', 'nhanTep', 'loaiTrich', 'SO_DK', 'SO_TD', 'FILTERS', 'inSo',
+  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_NGAY', 'tenCot', 'ngayNhap', 'MAU_VB', 'NHAP_COT', 'kiemCotMau', 'phanTichNhap', 'USERNAME_RULE', 'NHAP_TK_MK', 'MAU_TK', 'MAU_TK_VD', 'MAU_TK_VD_CU', 'NHAP_TK_COT', 'phanTichNhapTk', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'cnTrangThai', 'nhapMot', 'daVaoSo', 'doiChieu', 'chayNhap', 'dangDo', 'logDmy', 'chuLichSu', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'dangNhapTep', 'hoiBoForm', 'choRoiTrang', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo', 'tkKy', 'NHAC', 'laMat', 'bacMat', 'laVanThu', 'coLanhDao', 'choYK', 'truongKhoa', 'tachNhac', 'chuNhac', 'chuCanhBaoMat', 'datNhac', 'oNhac', 'thangNhac', 'gomHoSo', 'DUOI_CAM', 'nhanTep', 'loaiTrich', 'SO_DK', 'SO_TD', 'FILTERS', 'inSo',
   'DL_XF', 'BOOK_TITLE', 'BOOK_COLS', 'bookWidths', 'xlWidth', 'crc32', 'zipStore', 'XML_DAU', 'XL_NS', 'goiXlsx', 'buildXlsx'];
 
 const thu = String.raw`
@@ -323,6 +323,11 @@ async function chay(){
   const cb = (t, may) => chuCanhBaoMat('Mật', ['a.pdf'], t, may), c1 = cb({ mayChu: 'co', tren: false }, 'khong'), c2 = cb({ mayChu: 'khong', tren: true }, 'co'), c3 = cb(null, null);
   kt('Cảnh báo tệp mật: nêu tệp, tình trạng Internet từng máy; không kiểm tra được thì không nói là an toàn', c1.includes('a.pdf') && /Máy chủ.*ĐANG KẾT NỐI INTERNET/.test(c1) && /Máy bạn đang dùng.*Không phát hiện/.test(c1)
     && !/Máy bạn đang dùng/.test(c2) && (c3.match(/Không xác định được/g) || []).length === 2 && [c1, c2, c3].every(c => /Bí mật nhà nước/i.test(c)), [c1, c2, c3]);
+  const bmVals = ['', 'Thường', 'Mật', 'Tối mật', 'Tuyệt mật', 'Khác'].map(bacMat);
+  const bmEsc = [['Thường', 'Mật'], ['Mật', 'Tối mật'], ['Tối mật', 'Tuyệt mật'], ['Tối mật', 'Mật'], ['Mật', 'Mật'], ['Thường', 'Thường']].map(([cu, moi]) => bacMat(moi) > bacMat(cu));
+  kt('bacMat & nâng bậc độ mật: khớp BacMat() máy chủ (0/0/1/2/3/1) và chỉ cảnh báo khi nâng bậc',
+    bang(bmVals, [0, 0, 1, 2, 3, 1]) && bang(bmEsc, [true, true, true, false, false, false]),
+    { bmVals, bmEsc });
   // --- Chọn tệp đính kèm, in sổ ---
   newFiles = []; toast = m => baoTep.push(m); const baoTep = [];
   nhanTep([{ name: 'rong.pdf', size: 0 }, { name: 'co-chu.txt', size: 5 }, { name: 'x.exe', size: 5 }]);
