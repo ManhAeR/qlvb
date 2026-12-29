@@ -781,7 +781,10 @@ static class App
             "CREATE INDEX IF NOT EXISTS ix_lk_doc ON lien_ket(docId)",
             "CREATE INDEX IF NOT EXISTS ix_lk_lq ON lien_ket(lienQuanId)",
             // Ghim văn bản theo dõi riêng từng tài khoản (dùng ExecPhu để không phá cache GET /api/docs)
-            "CREATE TABLE IF NOT EXISTS ghim(username TEXT NOT NULL COLLATE NOCASE, docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, luc TEXT NOT NULL, PRIMARY KEY(username, docId))"
+            "CREATE TABLE IF NOT EXISTS ghim(username TEXT NOT NULL COLLATE NOCASE, docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, luc TEXT NOT NULL, PRIMARY KEY(username, docId))",
+            // Bộ lọc lưu sẵn theo từng tài khoản (dùng AUTOINCREMENT + ExecPhu để không phá cache GET /api/docs)
+            "CREATE TABLE IF NOT EXISTS bo_loc(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL COLLATE NOCASE, ten TEXT NOT NULL, cauHinh TEXT NOT NULL, taoLuc TEXT NOT NULL)",
+            "CREATE INDEX IF NOT EXISTS ix_boloc_user ON bo_loc(username)"
         };
         foreach (var s in sql) db.Exec(s);
         // Cột path (đường dẫn tương đối của tệp trong data\files) – thêm cho CSDL tạo từ bản cũ
@@ -1443,6 +1446,12 @@ static class App
             if (m == "GET") return GetDanhMuc(u);
             if (m == "PUT") { Require(u, "admin", "vanthu"); return db.Tran(() => SaveDanhMuc(r, u)); }
         }
+        if (a == "bo-loc")
+        {
+            if (seg.Length == 1 && m == "GET") return J(DsBoLoc(u));
+            if (seg.Length == 1 && m == "POST") return db.Tran(() => TaoBoLoc(r, u));
+            if (seg.Length == 2 && id > 0 && m == "DELETE") return db.Tran(() => XoaBoLoc(u, id));
+        }
         if (a == "cap-nhat")
         {
             Require(u, "admin");
@@ -1886,6 +1895,7 @@ static class App
                 db.Exec("UPDATE OR IGNORE doc_xem SET username=? WHERE username=?", un, oldUn);   // vẫn tính "Đã xem"
                 db.Exec("UPDATE gia_han SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);   // lịch sử gia hạn vẫn hiện họ tên
                 db.ExecPhu("UPDATE OR IGNORE ghim SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);
+                db.ExecPhu("UPDATE bo_loc SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);
                 foreach (var c in COT_TAI_KHOAN) db.Exec("UPDATE " + c[0] + " SET " + c[1] + "=? WHERE " + c[1] + "=? COLLATE NOCASE", un, oldUn);
                 changes.Insert(0, "tên đăng nhập → " + un);
             }
@@ -1934,6 +1944,7 @@ static class App
             // "Đã xem" gắn theo tên đăng nhập: xóa đi để tài khoản tạo sau trùng tên đăng nhập không được tính là đã xem
             db.Exec("DELETE FROM doc_xem WHERE username=?", u["username"]);
             db.ExecPhu("DELETE FROM ghim WHERE username=? COLLATE NOCASE", u["username"]);
+            db.ExecPhu("DELETE FROM bo_loc WHERE username=? COLLATE NOCASE", u["username"]);
             // Ý kiến của người bị xóa: ghi họ tên kèm "(đã xóa tài khoản)" thay cho tên đăng nhập -> tài khoản tạo sau trùng
             // tên đăng nhập không hiện là người viết và không xóa được (quản trị viên vẫn xóa được)
             db.Exec("UPDATE y_kien SET username=? WHERE username=?", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
@@ -2408,6 +2419,51 @@ static class App
         else
             db.ExecPhu("DELETE FROM ghim WHERE username=? COLLATE NOCASE AND docId=?", u["username"], id);
         return J(new Dictionary<string, object> { { "ok", true }, { "ids", DsGhim(u) } });
+    }
+
+    static readonly string[] BO_LOC_KEYS = { "q", "nam", "loai", "toCongTac", "tt", "khan", "tu", "den", "cuaToi", "daGhim", "trinhToi" };
+
+    static List<Dictionary<string, object>> DsBoLoc(Dictionary<string, object> u)
+    {
+        var rows = db.Query("SELECT id, ten, cauHinh, taoLuc FROM bo_loc WHERE username=? COLLATE NOCASE ORDER BY id", u["username"]);
+        foreach (var row in rows)
+        {
+            Dictionary<string, object> ch = null;
+            try { ch = Json.DeserializeObject(S(row["cauHinh"])) as Dictionary<string, object>; } catch { }
+            row["cauHinh"] = ch ?? new Dictionary<string, object>();
+        }
+        return rows;
+    }
+
+    static Resp TaoBoLoc(Req r, Dictionary<string, object> u)
+    {
+        var b = r.Json();
+        string ten = Regex.Replace(Nfc(S(b, "ten")).Trim(), @"\s+", " ");
+        if (ten.Length == 0) throw new HttpError(400, "Chưa nhập tên bộ lọc");
+        if (ten.Length > 50) throw new HttpError(400, "Tên bộ lọc dài tối đa 50 ký tự");
+        if (!b.ContainsKey("cauHinh") || !(b["cauHinh"] is Dictionary<string, object>))
+            throw new HttpError(400, "Cấu hình bộ lọc không hợp lệ");
+        var rawCh = (Dictionary<string, object>)b["cauHinh"];
+        var clean = new Dictionary<string, object>();
+        foreach (var k in BO_LOC_KEYS)
+            if (rawCh.ContainsKey(k)) clean[k] = rawCh[k];
+        string chJson = Json.Serialize(clean);
+        if (chJson.Length > 2000) throw new HttpError(400, "Cấu hình bộ lọc quá dài");
+        var hienCo = db.Query("SELECT ten FROM bo_loc WHERE username=? COLLATE NOCASE", u["username"]);
+        if (hienCo.Count >= 8) throw new HttpError(400, "Mỗi tài khoản chỉ lưu tối đa 8 bộ lọc");
+        string tenKey = NameKey(ten);
+        foreach (var x in hienCo)
+            if (NameKey(S(x["ten"])) == tenKey)
+                throw new HttpError(409, "Bạn đã có bộ lọc mang tên \"" + ten + "\"");
+        db.ExecPhu("INSERT INTO bo_loc(username, ten, cauHinh, taoLuc) VALUES(?,?,?,?)", u["username"], ten, chJson, Now());
+        return J(DsBoLoc(u));
+    }
+
+    static Resp XoaBoLoc(Dictionary<string, object> u, long id)
+    {
+        int n = db.ExecPhu("DELETE FROM bo_loc WHERE id=? AND username=? COLLATE NOCASE", id, u["username"]);
+        if (n == 0) throw new HttpError(404, "Không tìm thấy bộ lọc (có thể đã bị xóa)");
+        return J(DsBoLoc(u));
     }
 
     static Resp GetDoc(long id, Dictionary<string, object> u = null)

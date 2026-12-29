@@ -1584,6 +1584,62 @@ try {
   $vtCq = @($dmVtLs.lichSu.coQuan); $vtNk = @($dmVtLs.lichSu.nguoiKy)
   $cbCq = @($dmCbLs.lichSu.coQuan); $cbNk = @($dmCbLs.lichSu.nguoiKy)
   Check (($vtCq -contains 'Cơ Quan Bí Mật QA') -and ($vtNk -contains 'Ông Ký Bí Mật') -and ($vtCq -contains 'Cơ Quan Của Cán Bộ') -and ($cbCq -notcontains 'Cơ Quan Bí Mật QA') -and ($cbNk -notcontains 'Ông Ký Bí Mật') -and ($cbCq -contains 'Cơ Quan Của Cán Bộ') -and ($cbNk -contains 'Ông Ký Của Cán Bộ') -and (@($dmCbLs.chuan.coQuan) -contains 'Sở Tài Chính')) 'cô lập lịch sử canbo: vanthu thấy Cơ Quan Bí Mật QA, canbo chỉ thấy Cơ Quan Của Cán Bộ + chuan'
+
+  Nhom 'Đợt 3.3: Bộ lọc lưu sẵn'
+  [void](Api $ad POST '/api/users' @{ username = 'tst_bl_1'; fullname = 'Bộ Lọc User A'; password = $pw; role = 'canbo' })
+  [void](Api $ad POST '/api/users' @{ username = 'tst_bl_2'; fullname = 'Bộ Lọc User B'; password = $pw; role = 'canbo' })
+  $blAId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_bl_1' }).id
+  $blBId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_bl_2' }).id
+  $blA = Phien; [void](Api $blA POST '/api/login' @{ username = 'tst_bl_1'; password = $pw })
+  $blB = Phien; [void](Api $blB POST '/api/login' @{ username = 'tst_bl_2'; password = $pw })
+
+  Check ((Api $blA GET '/api/bo-loc').code -eq 200 -and @((Api $blA GET '/api/bo-loc').json).Count -eq 0) 'GET /api/bo-loc ban đầu rỗng'
+
+  $etBl = (Api $ad GET '/api/docs').headers['ETag']
+  $rBl1 = Api $blA POST '/api/bo-loc' @{
+    ten = '  Hồ sơ   khẩn  '
+    cauHinh = @{ q = 'công văn'; nam = '2026'; khan = 'Khẩn'; cuaToi = $true; laKey = 'bị bỏ qua' }
+  }
+  $rBlGetA = Api $blA GET '/api/bo-loc'
+  $etBlSau = (Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $etBl }).code
+  $blItem1 = @($rBlGetA.json)[0]
+  Check ($rBl1.code -eq 200 -and @($rBl1.json).Count -eq 1 -and $rBlGetA.code -eq 200 -and @($rBlGetA.json).Count -eq 1 -and $blItem1.ten -eq 'Hồ sơ khẩn' -and $blItem1.cauHinh.q -eq 'công văn' -and $blItem1.cauHinh.khan -eq 'Khẩn' -and $blItem1.cauHinh.cuaToi -eq $true -and $null -eq $blItem1.cauHinh.laKey -and $etBlSau -eq 304) 'POST /api/bo-loc tạo thành công, trả cauHinh đã lọc whitelist, không phá ETag GET /api/docs'
+
+  Check ((Api $blA POST '/api/bo-loc' @{ ten = 'hồ   sơ KHẨN'; cauHinh = @{ q = 'x' } }).code -eq 409) 'trùng tên bộ lọc (không phân biệt hoa/thường/khoảng trắng) -> 409'
+  Check ((Api $blA POST '/api/bo-loc' @{ ten = '   '; cauHinh = @{ q = 'x' } }).code -eq 400) 'tên bộ lọc rỗng -> 400'
+  Check ((Api $blA POST '/api/bo-loc' @{ ten = ('A' * 51); cauHinh = @{ q = 'x' } }).code -eq 400) 'tên bộ lọc > 50 ký tự -> 400'
+  Check ((Api $blA POST '/api/bo-loc' @{ ten = 'Lỗi cấu hình'; cauHinh = 'chuỗi' }).code -eq 400) 'cauHinh không phải object -> 400'
+  Check ((Api $blA POST '/api/bo-loc' @{ ten = 'Cấu hình quá dài'; cauHinh = @{ q = ('x' * 2001) } }).code -eq 400) 'cauHinh JSON > 2000 ký tự -> 400'
+
+  $blId1 = $blItem1.id
+  $rBlGetB = Api $blB GET '/api/bo-loc'
+  Check ($rBlGetB.code -eq 200 -and @($rBlGetB.json).Count -eq 0) 'User B không thấy bộ lọc của User A'
+  Check ((Api $blB DELETE "/api/bo-loc/$blId1").code -eq 404) 'User B xóa bộ lọc của User A -> 404'
+
+  for ($k = 2; $k -le 8; $k++) {
+    [void](Api $blA POST '/api/bo-loc' @{ ten = "Lọc $k"; cauHinh = @{ q = "k$k" } })
+  }
+  Check (@((Api $blA GET '/api/bo-loc').json).Count -eq 8) 'User A lưu tối đa 8 bộ lọc'
+  Check ((Api $blA POST '/api/bo-loc' @{ ten = 'Lọc 9'; cauHinh = @{ q = 'k9' } }).code -eq 400) 'tạo bộ lọc thứ 9 -> 400'
+
+  $rBlDel = Api $blA DELETE "/api/bo-loc/$blId1"
+  Check ($rBlDel.code -eq 200 -and @($rBlDel.json).Count -eq 7 -and @((Api $blA GET '/api/bo-loc').json).Count -eq 7) 'User A tự xóa bộ lọc của mình -> 200, còn 7 mục'
+
+  # Đổi tên đăng nhập giữ nguyên bộ lọc đã lưu
+  Check ((Api $ad PUT "/api/users/$blAId" @{ username = 'tst_bl_3' }).code -eq 200) 'đổi username tst_bl_1 -> tst_bl_3'
+  $blA3 = Phien; [void](Api $blA3 POST '/api/login' @{ username = 'tst_bl_3'; password = $pw })
+  Check (@((Api $blA3 GET '/api/bo-loc').json).Count -eq 7) 'đổi username vẫn giữ nguyên 7 bộ lọc đã lưu'
+
+  # Xóa tài khoản và tạo lại đúng username đó -> bộ lọc rỗng (Review Focus #2)
+  Check ((Api $ad DELETE "/api/users/$blAId").code -eq 200) 'xóa tài khoản tst_bl_3'
+  [void](Api $ad POST '/api/users' @{ username = 'tst_bl_3'; fullname = 'Bộ Lọc User A Mới'; password = $pw; role = 'canbo' })
+  $blA3NewId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_bl_3' }).id
+  $blA3New = Phien; [void](Api $blA3New POST '/api/login' @{ username = 'tst_bl_3'; password = $pw })
+  $rBlNewGet = Api $blA3New GET '/api/bo-loc'
+  Check ($rBlNewGet.code -eq 200 -and @($rBlNewGet.json).Count -eq 0) 'tạo lại đúng username đã xóa không kế thừa bộ lọc cũ'
+
+  [void](Api $ad DELETE "/api/users/$blA3NewId")
+  [void](Api $ad DELETE "/api/users/$blBId")
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}
