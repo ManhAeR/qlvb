@@ -1300,6 +1300,7 @@ static class App
             }
             // Tìm theo chữ trong tệp PDF đính kèm
             if (seg.Length == 2 && seg[1] == "tim-tep" && m == "GET") return J(TimTrongTep(u, r.Q("q")));
+            if (seg.Length == 2 && seg[1] == "hang-loat" && m == "POST") { Require(u, "admin", "vanthu", "lanhdao"); return db.Tran(() => HangLoat(r, u)); }
             if (seg.Length == 3 && seg[2] == "phoi-hop" && id > 0 && m == "POST") return db.Tran(() => BaoPhoiHop(r, u, id));
             if (seg.Length == 3 && seg[2] == "trinh" && id > 0 && m == "POST") { Require(u, "admin", "vanthu"); return db.Tran(() => TrinhLanhDao(r, u, id)); }
             if (seg.Length == 3 && seg[2] == "xin-gia-han" && id > 0 && m == "POST") return db.Tran(() => XinGiaHan(r, u, id));
@@ -2766,6 +2767,179 @@ static class App
             }
         }
         return GetDoc(id, u);
+    }
+
+    static Resp HangLoat(Req r, Dictionary<string, object> u)
+    {
+        var b = r.Json();
+        object rawIds;
+        System.Collections.IEnumerable idEnum = null;
+        if (b.TryGetValue("ids", out rawIds))
+        {
+            idEnum = rawIds as object[];
+            if (idEnum == null) idEnum = rawIds as System.Collections.ArrayList;
+        }
+        if (idEnum == null) throw new HttpError(400, "Chưa chọn văn bản nào");
+        var ids = new List<long>();
+        var seenIds = new HashSet<long>();
+        foreach (var item in idEnum)
+        {
+            long docId;
+            if (item is int) docId = (int)item;
+            else if (item is long) docId = (long)item;
+            else if (item is string && long.TryParse(((string)item).Trim(), out docId)) { }
+            else throw new HttpError(400, "Danh sách văn bản không hợp lệ");
+            if (docId <= 0) throw new HttpError(400, "Danh sách văn bản không hợp lệ");
+            if (seenIds.Add(docId)) ids.Add(docId);
+        }
+        if (ids.Count == 0) throw new HttpError(400, "Chưa chọn văn bản nào");
+        if (ids.Count > 200) throw new HttpError(400, "Chỉ thao tác hàng loạt tối đa 200 văn bản mỗi lần");
+
+        string hanhDong = S(b, "hanhDong").Trim();
+        if (hanhDong != "giao" && hanhDong != "hoSo" && hanhDong != "luuHoSo" && hanhDong != "trinh")
+            throw new HttpError(400, "Hành động hàng loạt không hợp lệ");
+
+        string role = (string)u["role"];
+        bool coLD = CoLanhDao();
+        string trinhCho = "";
+        if (hanhDong == "trinh")
+        {
+            Require(u, "admin", "vanthu");
+            if (!coLD) throw new HttpError(400, "Chưa có tài khoản Lãnh đạo nào đang hoạt động");
+            trinhCho = KiemTraTrinhCho(S(b, "trinhCho").Trim());
+        }
+
+        string cheDoNguoiXL = S(b, "cheDoNguoiXL").Trim();
+        if (cheDoNguoiXL.Length == 0) cheDoNguoiXL = "thay";
+        if (cheDoNguoiXL != "thay" && cheDoNguoiXL != "them")
+            throw new HttpError(400, "Chế độ cập nhật người xử lý không hợp lệ");
+
+        string hanXL = S(b, "hanXL").Trim();
+        if (hanXL.Length > 0 && (!IsDate(hanXL) || string.CompareOrdinal(hanXL, "1900") < 0 || string.CompareOrdinal(hanXL, "2100") >= 0))
+            throw new HttpError(400, "Hạn xử lý không hợp lệ");
+
+        string lyDoGiaHan = S(b, "lyDoGiaHan").Trim();
+        if (lyDoGiaHan.Length > 500) throw new HttpError(400, "Lý do gia hạn dài quá 500 ký tự");
+
+        string hoSo = S(b, "hoSo").Trim();
+        if (hoSo.Length > 200) throw new HttpError(400, "Số, ký hiệu hồ sơ dài quá 200 ký tự");
+
+        string yKien = S(b, "yKien").Trim();
+        if (yKien.Length > 2000) throw new HttpError(400, "Ý kiến chỉ đạo dài quá 2000 ký tự");
+
+        string nguoiXL = S(b, "nguoiXL").Trim();
+        var nguoiXLInput = DsXuLy(nguoiXL).GroupBy(NameKey).Select(g => Regex.Replace(g.First(), @"\s+", " ")).ToList();
+
+        if (hanhDong == "giao" && nguoiXLInput.Count == 0 && hanXL.Length == 0 && yKien.Length == 0)
+            throw new HttpError(400, "Chưa nhập người xử lý, hạn xử lý hoặc ý kiến chỉ đạo");
+        if (hanhDong == "hoSo" && hoSo.Length == 0)
+            throw new HttpError(400, "Chưa nhập số, ký hiệu hồ sơ");
+
+        int soCapNhat = 0;
+        foreach (var id in ids)
+        {
+            var old = LayVB(id);
+            if (old["xoaLuc"] != null) throw new HttpError(404, "Không tìm thấy văn bản #" + id + " (đang ở Thùng rác)");
+            bool choYK = coLD && ChoYKien(old);
+            string docTag = "Văn bản số đến " + old["soDen"] + "/" + old["nam"];
+
+            if (hanhDong == "trinh")
+            {
+                if (DA_XONG.Contains(S(old["trangThai"])))
+                    throw new HttpError(400, docTag + " đã xử lý xong, không thể trình");
+                db.Exec("UPDATE docs SET trinhLuc=?, trinhCho=?, ykLuc=NULL, ykBoi=NULL, capNhat=?, capNhatBoi=? WHERE id=?",
+                    Now(), trinhCho, LucSua(), u["username"], id);
+                Log(u, "Trình lãnh đạo (hàng loạt)", id, MoTaVB(old) + (trinhCho.Length > 0 ? " (trình: " + FullName(trinhCho) + ")" : ""));
+            }
+            else if (hanhDong == "hoSo")
+            {
+                db.Exec("UPDATE docs SET hoSo=?, capNhat=?, capNhatBoi=? WHERE id=?",
+                    hoSo, LucSua(), u["username"], id);
+                Log(u, "Sửa hàng loạt", id, "Số đến " + old["soDen"] + "/" + old["nam"] + ": Lưu hồ sơ số: " + Short(S(old["hoSo"])) + " → " + Short(hoSo));
+            }
+            else if (hanhDong == "luuHoSo")
+            {
+                if (coLD && role != "lanhdao" && choYK)
+                    throw new HttpError(403, docTag + " đang chờ lãnh đạo cho ý kiến: không thể chuyển Lưu hồ sơ");
+                var v = new Dictionary<string, object>(old);
+                v["trangThai"] = "Lưu hồ sơ";
+                if (S(v["ngayXong"]).Length == 0) v["ngayXong"] = Today();
+                if (hoSo.Length > 0) v["hoSo"] = hoSo;
+                try { CheckAfterNgayVB(v, old); }
+                catch (HttpError ex) { throw new HttpError(ex.Status, docTag + ": " + ex.Message); }
+                db.Exec("UPDATE docs SET trangThai=?, ngayXong=?, hoSo=?, capNhat=?, capNhatBoi=? WHERE id=?",
+                    v["trangThai"], v["ngayXong"], v["hoSo"], LucSua(), u["username"], id);
+                var dongGH = DongXinGiaHan(id, v).ToList();
+                Log(u, "Sửa hàng loạt", id, "Số đến " + old["soDen"] + "/" + old["nam"] + ": Trạng thái → Lưu hồ sơ" +
+                    (hoSo.Length > 0 ? "; Lưu hồ sơ số → " + Short(hoSo) : "") +
+                    (dongGH.Count > 0 ? "; " + string.Join("; ", dongGH) : ""));
+            }
+            else
+            {
+                string oldNguoiXL = S(old["nguoiXL"]);
+                string newNguoiXL = oldNguoiXL;
+                if (nguoiXLInput.Count > 0)
+                {
+                    if (cheDoNguoiXL == "thay")
+                        newNguoiXL = string.Join(", ", nguoiXLInput);
+                    else if (nguoiXLInput.Any(n => !IsAssigned(oldNguoiXL, n)))
+                        newNguoiXL = string.Join(", ", DsXuLy(oldNguoiXL).Concat(nguoiXLInput).GroupBy(NameKey).Select(g => Regex.Replace(g.First(), @"\s+", " ")));
+                }
+                string newHanXL = hanXL.Length > 0 ? hanXL : S(old["hanXL"]);
+                string newYKien = yKien.Length > 0 ? yKien : S(old["yKien"]);
+
+                var patch = new Dictionary<string, object>();
+                if (nguoiXLInput.Count > 0) patch["nguoiXL"] = newNguoiXL;
+                if (hanXL.Length > 0) patch["hanXL"] = newHanXL;
+                if (yKien.Length > 0) patch["yKien"] = newYKien;
+                if (coLD && role != "lanhdao")
+                {
+                    try { KiemTraKhoa(patch, old, role, choYK); }
+                    catch (HttpError ex) { throw new HttpError(ex.Status, docTag + ": " + ex.Message); }
+                }
+
+                var v = new Dictionary<string, object>(old);
+                v["nguoiXL"] = newNguoiXL;
+                v["hanXL"] = newHanXL;
+                v["yKien"] = newYKien;
+                try { CheckAfterNgayVB(v, old); }
+                catch (HttpError ex) { throw new HttpError(ex.Status, docTag + ": " + ex.Message); }
+
+                bool chiDao = role == "lanhdao" && (choYK || S(old["yKien"]) != newYKien || oldNguoiXL != newNguoiXL);
+                if (chiDao && newYKien.Length == 0 && newNguoiXL.Length == 0)
+                    throw new HttpError(400, docTag + ": Chưa ghi ý kiến chỉ đạo và chưa chọn đơn vị/người xử lý");
+
+                var changes = new List<string>();
+                if (oldNguoiXL != newNguoiXL) changes.Add(LABEL["nguoiXL"] + ": " + Short(oldNguoiXL) + " → " + Short(newNguoiXL));
+                if (S(old["hanXL"]) != newHanXL) changes.Add(LABEL["hanXL"] + ": " + Short(S(old["hanXL"])) + " → " + Short(newHanXL));
+                if (S(old["yKien"]) != newYKien) changes.Add(LABEL["yKien"] + ": " + Short(S(old["yKien"])) + " → " + Short(newYKien));
+
+                if (S(old["hanXL"]).Length > 0 && newHanXL.Length > 0 && S(old["hanXL"]) != newHanXL)
+                {
+                    db.Exec("INSERT INTO gia_han(docId, at, username, hanCu, hanMoi, lyDo) VALUES(?,?,?,?,?,?)",
+                        id, Now(), u["username"], old["hanXL"], newHanXL, lyDoGiaHan);
+                    if (lyDoGiaHan.Length > 0) changes.Add("Lý do đổi hạn: " + Short(lyDoGiaHan));
+                }
+
+                var phMoi = DsXuLy(newNguoiXL).Skip(1).ToList();
+                foreach (var p in db.Query("SELECT fullname FROM phoi_hop WHERE docId=?", id))
+                    if (!phMoi.Any(n => CungTen(n, S(p["fullname"])))) db.Exec("DELETE FROM phoi_hop WHERE docId=? AND fullname=?", id, p["fullname"]);
+
+                db.Exec("UPDATE docs SET nguoiXL=?, hanXL=?, yKien=?, capNhat=?, capNhatBoi=? WHERE id=?",
+                    newNguoiXL, newHanXL, newYKien, LucSua(), u["username"], id);
+                foreach (var n in DsXuLy(newNguoiXL)) if (!IsAssigned(oldNguoiXL, n)) GhiGiao(id, n, Now());
+                if (chiDao) db.Exec("UPDATE docs SET ykLuc=?, ykBoi=? WHERE id=?", Now(), u["username"], id);
+                else if (!coLD && ChoYKien(old) && (oldNguoiXL != newNguoiXL || S(old["yKien"]) != newYKien))
+                    db.Exec("UPDATE docs SET trinhLuc=NULL, trinhCho='' WHERE id=?", id);
+
+                changes.AddRange(DongXinGiaHan(id, v));
+                Log(u, chiDao ? "Lãnh đạo cho ý kiến (hàng loạt)" : "Sửa hàng loạt", id,
+                    "Số đến " + old["soDen"] + "/" + old["nam"] + ": " + (changes.Count > 0 ? string.Join("; ", changes) : "giữ nguyên ý kiến đã ghi"));
+            }
+            soCapNhat++;
+        }
+
+        return J(new Dictionary<string, object> { { "ok", true }, { "soCapNhat", soCapNhat } });
     }
 
     // Xóa văn bản. xoaTep = true: xóa cả tệp đính kèm trong data\files (và thư mục ngày nếu trống);

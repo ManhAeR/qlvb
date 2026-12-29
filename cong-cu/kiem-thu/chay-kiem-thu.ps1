@@ -1264,6 +1264,105 @@ try {
     catch { $maL5 = [int]$_.Exception.Response.StatusCode }
     Check ($maL5 -eq 400) "L5: chặn tệp $ext -> 400"
   }
+
+  Nhom 'Đợt 2.1: Thao tác hàng loạt'
+  $hlIds201 = @(1..201)
+  $han3 = (Get-Date).AddDays(30).ToString('yyyy-MM-dd')
+  $idHl1 = (Api $ad POST '/api/docs' @{ soDen = 2001; ngayDen = $nay; soKyHieu = '2001/HL'; coQuan = 'CQ HL'; trichYeu = 'Hàng loạt 1' }).json.id
+  $idHl2 = (Api $ad POST '/api/docs' @{ soDen = 2002; ngayDen = $nay; soKyHieu = '2002/HL'; coQuan = 'CQ HL'; trichYeu = 'Hàng loạt 2' }).json.id
+  $idHl3 = (Api $ad POST '/api/docs' @{ soDen = 2003; ngayDen = $nay; soKyHieu = '2003/HL'; coQuan = 'CQ HL'; trichYeu = 'Hàng loạt 3' }).json.id
+
+  # 1. Phân quyền và kiểm tra đầu vào cơ bản
+  Check ((Api $cbLk POST '/api/docs/hang-loat' @{ ids = @($idHl1); hanhDong = 'giao'; nguoiXL = 'Cán Bộ Thử' }).code -eq 403) 'canbo gọi POST /api/docs/hang-loat -> 403'
+  Check ((Api $vtLk POST '/api/docs/hang-loat' @{ ids = @(); hanhDong = 'giao'; nguoiXL = 'Cán Bộ Thử' }).code -eq 400) 'ids rỗng -> 400'
+  Check ((Api $vtLk POST '/api/docs/hang-loat' @{ ids = $hlIds201; hanhDong = 'giao'; nguoiXL = 'Cán Bộ Thử' }).code -eq 400) 'ids > 200 -> 400'
+  Check ((Api $vtLk POST '/api/docs/hang-loat' @{ ids = @($idHl1); hanhDong = 'sai' }).code -eq 400) 'hanhDong không hợp lệ -> 400'
+  Check ((Api $vtLk POST '/api/docs/hang-loat' @{ ids = @($idHl1); hanhDong = 'giao' }).code -eq 400) 'giao thiếu cả nguoiXL, hanXL, yKien -> 400'
+  Check ((Api $vtLk POST '/api/docs/hang-loat' @{ ids = @($idHl1); hanhDong = 'hoSo'; hoSo = '' }).code -eq 400) 'hoSo rỗng -> 400'
+
+  # 2. vanthu giao hàng loạt (chế độ thay) khi chưa có lãnh đạo đang hoạt động
+  $rHlGiao = Api $vtLk POST '/api/docs/hang-loat' @{ ids = @($idHl1, $idHl2, $idHl3, $idHl1); hanhDong = 'giao'; cheDoNguoiXL = 'thay'; nguoiXL = 'Cán Bộ Thử'; hanXL = $han1; yKien = 'Giao hàng loạt' }
+  $dHl1 = (Api $vtLk GET "/api/docs/$idHl1").json
+  $dHl2 = (Api $vtLk GET "/api/docs/$idHl2").json
+  $dHl3 = (Api $vtLk GET "/api/docs/$idHl3").json
+  $soGvHl = DemCsdl "SELECT COUNT(*) FROM giao_viec WHERE docId IN ($idHl1,$idHl2,$idHl3) AND fullname='Cán Bộ Thử'"
+  $lsHl1 = @((Api $vtLk GET "/api/docs/$idHl1/lich-su").json | Where-Object { $_.action -eq 'Sửa hàng loạt' }).Count
+  $lsHl2 = @((Api $vtLk GET "/api/docs/$idHl2/lich-su").json | Where-Object { $_.action -eq 'Sửa hàng loạt' }).Count
+  $lsHl3 = @((Api $vtLk GET "/api/docs/$idHl3/lich-su").json | Where-Object { $_.action -eq 'Sửa hàng loạt' }).Count
+  Check ($rHlGiao.code -eq 200 -and $rHlGiao.json.ok -eq $true -and $rHlGiao.json.soCapNhat -eq 3 -and $dHl1.nguoiXL -eq 'Cán Bộ Thử' -and $dHl2.hanXL -eq $han1 -and $dHl3.yKien -eq 'Giao hàng loạt' -and $soGvHl -eq 3 -and $lsHl1 -ge 1 -and $lsHl2 -ge 1 -and $lsHl3 -ge 1) "vanthu giao hàng loạt 3 VB (loại trùng ids) -> 200, đủ giao_viec ($soGvHl) và lịch sử"
+
+  # 3. cheDoNguoiXL='them' nối thêm người phối hợp, giữ chủ trì, không lặp tên; bỏ trống hanXL giữ nguyên hanXL cũ
+  $rHlThem = Api $vtLk POST '/api/docs/hang-loat' @{ ids = @($idHl1, $idHl2); hanhDong = 'giao'; cheDoNguoiXL = 'them'; nguoiXL = 'cán bộ thử, Phối Hợp HL, phối hợp hl' }
+  $dHl1T = (Api $vtLk GET "/api/docs/$idHl1").json
+  $dHl2T = (Api $vtLk GET "/api/docs/$idHl2").json
+  Check ($rHlThem.code -eq 200 -and $dHl1T.nguoiXL -eq 'Cán Bộ Thử, Phối Hợp HL' -and $dHl1T.hanXL -eq $han1 -and $dHl2T.nguoiXL -eq 'Cán Bộ Thử, Phối Hợp HL' -and $dHl2T.hanXL -eq $han1) 'cheDoNguoiXL=them giữ chủ trì, không lặp tên, bỏ trống hanXL giữ nguyên hạn cũ'
+
+  # 4. Đổi hanXL đã có -> ghi gia_han và tự đóng xin_gia_han cũ
+  $rHlXin = Api $cbLk POST "/api/docs/$idHl1/xin-gia-han" @{ hanMoi = $han2; lyDo = 'Xin gia hạn trước HL' }
+  Check ($rHlXin.code -eq 200) 'chuẩn bị xin_gia_han cho idHl1'
+  $rHlHan = Api $vtLk POST '/api/docs/hang-loat' @{ ids = @($idHl1, $idHl2); hanhDong = 'giao'; hanXL = $han3; lyDoGiaHan = 'Đổi hạn hàng loạt' }
+  $ghHlCnt = DemCsdl "SELECT COUNT(*) FROM gia_han WHERE docId=$idHl1 AND hanCu='$han1' AND hanMoi='$han3' AND lyDo='Đổi hạn hàng loạt'"
+  $xghHlCon = DemCsdl "SELECT COUNT(*) FROM xin_gia_han WHERE docId=$idHl1 AND duyetLuc IS NULL"
+  Check ($rHlHan.code -eq 200 -and $ghHlCnt -eq 1 -and $xghHlCon -eq 0) "đổi hanXL hàng loạt ghi gia_han ($ghHlCnt) và tự đóng xin_gia_han chờ ($xghHlCon)"
+
+  # 5. hanhDong='hoSo' cập nhật số hồ sơ hàng loạt
+  $rHlHoSo = Api $vtLk POST '/api/docs/hang-loat' @{ ids = @($idHl1, $idHl2); hanhDong = 'hoSo'; hoSo = 'HS-HL-01' }
+  $dHl1Hs = (Api $vtLk GET "/api/docs/$idHl1").json
+  $dHl2Hs = (Api $vtLk GET "/api/docs/$idHl2").json
+  Check ($rHlHoSo.code -eq 200 -and $rHlHoSo.json.soCapNhat -eq 2 -and $dHl1Hs.hoSo -eq 'HS-HL-01' -and $dHl2Hs.hoSo -eq 'HS-HL-01') 'hanhDong=hoSo cập nhật lưu hồ sơ số hàng loạt -> 200'
+
+  # 6. hanhDong='luuHoSo' chuyển trực tiếp từ Chờ xử lý -> Lưu hồ sơ, tự điền ngayXong=Today() và đặt hoSo
+  $rHlLuu = Api $vtLk POST '/api/docs/hang-loat' @{ ids = @($idHl1, $idHl2); hanhDong = 'luuHoSo'; hoSo = 'HS-LUU-01' }
+  $dHl1L = (Api $vtLk GET "/api/docs/$idHl1").json
+  $dHl2L = (Api $vtLk GET "/api/docs/$idHl2").json
+  Check ($rHlLuu.code -eq 200 -and $dHl1L.trangThai -eq 'Lưu hồ sơ' -and $dHl1L.ngayXong -eq $nay -and $dHl1L.hoSo -eq 'HS-LUU-01' -and $dHl2L.trangThai -eq 'Lưu hồ sơ' -and $dHl2L.ngayXong -eq $nay) 'hanhDong=luuHoSo chuyển thẳng sang Lưu hồ sơ, tự điền ngayXong=hôm nay và gán hoSo'
+
+  # 7. Nguyên tử + trình lãnh đạo + lãnh đạo cho ý kiến hàng loạt
+  $idHlA = (Api $ad POST '/api/docs' @{ soDen = 2004; ngayDen = $nay; soKyHieu = '2004/HL'; coQuan = 'CQ HL'; trichYeu = 'HL Nguyên tử A'; ngayVB = $nay }).json.id
+  $idHlB = (Api $ad POST '/api/docs' @{ soDen = 2005; ngayDen = $nay; soKyHieu = '2005/HL'; coQuan = 'CQ HL'; trichYeu = 'HL Nguyên tử B'; ngayVB = $nay }).json.id
+  $ngayVbSauHl = (Get-Date).AddDays(15).ToString('yyyy-MM-dd')
+  $idHlC = (Api $ad POST '/api/docs' @{ soDen = 2006; ngayDen = $nay; soKyHieu = '2006/HL'; coQuan = 'CQ HL'; trichYeu = 'HL Nguyên tử C'; ngayVB = $ngayVbSauHl }).json.id
+  $hanTruocVbHl = (Get-Date).AddDays(5).ToString('yyyy-MM-dd')
+
+  # 7a. Nguyên tử khi VB #3 có hanXL < ngayVB -> 400 và VB #1, #2 giữ nguyên
+  $rHlAtomVb = Api $vtLk POST '/api/docs/hang-loat' @{ ids = @($idHlA, $idHlB, $idHlC); hanhDong = 'giao'; nguoiXL = 'Cán Bộ Thử'; hanXL = $hanTruocVbHl }
+  $dHlAAfter1 = (Api $vtLk GET "/api/docs/$idHlA").json
+  $dHlBAfter1 = (Api $vtLk GET "/api/docs/$idHlB").json
+  Check ($rHlAtomVb.code -eq 400 -and $dHlAAfter1.nguoiXL -eq '' -and $dHlAAfter1.hanXL -eq '' -and $dHlBAfter1.nguoiXL -eq '' -and $dHlBAfter1.hanXL -eq '') 'nguyên tử: VB #3 có hanXL < ngayVB -> 400, VB #1 và #2 hoàn tác nguyên vẹn'
+
+  # 7b. Tạo lãnh đạo tạm để kiểm tra trình hàng loạt, nguyên tử ChoYKien và lãnh đạo cho ý kiến hàng loạt
+  $rHlTaoLd = Api $ad POST '/api/users' @{ username = 'tst_hl_1'; fullname = 'LD Hàng Loạt'; password = $pw; role = 'lanhdao' }
+  Check ($rHlTaoLd.code -eq 200) 'tạo tài khoản lãnh đạo tạm tst_hl_1'
+  $hlLdId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_hl_1' }).id
+  $hlLd = Phien; [void](Api $hlLd POST '/api/login' @{ username = 'tst_hl_1'; password = $pw })
+  [void](Api $hlLd POST '/api/thong-bao/da-doc')
+  Start-Sleep -Milliseconds 1100
+
+  # Trình hàng loạt (chỉ định trinhCho)
+  $rHlTrinh = Api $vtLk POST '/api/docs/hang-loat' @{ ids = @($idHlC, $idHl3); hanhDong = 'trinh'; trinhCho = 'tst_hl_1' }
+  $dHlCTr = (Api $vtLk GET "/api/docs/$idHlC").json
+  $tbHlLd = (Api $hlLd GET '/api/thong-bao').json
+  Check ($rHlTrinh.code -eq 200 -and $rHlTrinh.json.soCapNhat -eq 2 -and $dHlCTr.trinhCho -eq 'tst_hl_1' -and $dHlCTr.trinhLuc -ne '' -and $tbHlLd.soMoi -ge 1) 'hanhDong=trinh với trinhCho -> 200, gắn trinhCho/trinhLuc và thông báo lãnh đạo đích'
+  Check ((Api $vtLk POST '/api/docs/hang-loat' @{ ids = @($idHl1); hanhDong = 'trinh'; trinhCho = 'tst_hl_1' }).code -eq 400) 'trinh văn bản đã Lưu hồ sơ -> 400'
+  Check ((Api $hlLd POST '/api/docs/hang-loat' @{ ids = @($idHlA); hanhDong = 'trinh' }).code -eq 403) 'lanhdao gọi hanhDong=trinh -> 403'
+
+  # Bỏ trình idHlA, idHlB (hoặc tạo VB mới khi chưa có lãnh đạo) -> để kiểm tra nguyên tử khi #1, #2 đã được giao xong (không ChoYKien) còn #3 (idHlC) đang ChoYKien
+  [void](Api $hlLd PUT "/api/docs/$idHlA" @{ yKien = 'Đã phân công A'; nguoiXL = 'Cán Bộ Thử' })
+  [void](Api $hlLd PUT "/api/docs/$idHlB" @{ yKien = 'Đã phân công B'; nguoiXL = 'Cán Bộ Thử' })
+  $rHlAtomYk = Api $vtLk POST '/api/docs/hang-loat' @{ ids = @($idHlA, $idHlB, $idHlC); hanhDong = 'giao'; nguoiXL = 'Người Mới Atom' }
+  $dHlAAfter2 = (Api $vtLk GET "/api/docs/$idHlA").json
+  $dHlBAfter2 = (Api $vtLk GET "/api/docs/$idHlB").json
+  Check ($rHlAtomYk.code -eq 403 -and $dHlAAfter2.nguoiXL -eq 'Cán Bộ Thử' -and $dHlBAfter2.nguoiXL -eq 'Cán Bộ Thử') 'nguyên tử: vanthu gửi 3 VB trong đó VB #3 đang ChoYKien -> 403, VB #1 và #2 giữ nguyên'
+
+  # lanhdao giao hàng loạt trên các VB đang ChoYKien -> đóng dấu ykLuc/ykBoi và ghi nhật ký "Lãnh đạo cho ý kiến (hàng loạt)"
+  $rHlLdGiao = Api $hlLd POST '/api/docs/hang-loat' @{ ids = @($idHlC, $idHl3); hanhDong = 'giao'; nguoiXL = 'Cán Bộ Thử'; yKien = 'Chỉ đạo hàng loạt' }
+  $dHlCLd = (Api $hlLd GET "/api/docs/$idHlC").json
+  $dHl3Ld = (Api $hlLd GET "/api/docs/$idHl3").json
+  $lsLdHl = @((Api $hlLd GET "/api/docs/$idHlC/lich-su").json | Where-Object { $_.action -eq 'Lãnh đạo cho ý kiến (hàng loạt)' }).Count
+  Check ($rHlLdGiao.code -eq 200 -and $dHlCLd.ykBoi -eq 'tst_hl_1' -and $dHlCLd.ykLuc -ne '' -and $dHl3Ld.ykBoi -eq 'tst_hl_1' -and $lsLdHl -ge 1) 'lanhdao giao hàng loạt VB đang ChoYKien -> 200, đóng dấu ykLuc/ykBoi và ghi nhật ký'
+
+  # Dọn tài khoản lãnh đạo tạm
+  [void](Api $ad DELETE "/api/users/$hlLdId")
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}
