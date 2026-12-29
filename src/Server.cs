@@ -525,6 +525,7 @@ static class App
     const long MAX_BODY = 150L * 1024 * 1024;   // giới hạn chung của một yêu cầu (lớn hơn MAX_FILE để tải được tệp đính kèm)
     const int MAX_FILE = 100 * 1024 * 1024;     // giới hạn mỗi tệp đính kèm
     const long MAX_CAP_NHAT = 60L * 1024 * 1024; // giới hạn gói cập nhật tải tay
+    const long MAX_PDF_GOI_Y = 20L * 1024 * 1024; // giới hạn tệp PDF phân tích gợi ý
     const long MAX_JSON = 2L * 1024 * 1024;     // giới hạn yêu cầu không phải tải tệp
     static readonly SemaphoreSlim uploadSem = new SemaphoreSlim(4, 4);
     const int SESSION_HOURS = 12;
@@ -968,14 +969,21 @@ static class App
         // Chỉ yêu cầu tải tệp đính kèm, gói cập nhật (đã đăng nhập, đúng quyền) được gửi dữ liệu lớn; yêu cầu khác tối đa 2 MB
         // -> máy lạ hoặc tài khoản không đủ quyền không thể bắt máy chủ cấp bộ nhớ lớn
         bool upload = r.Method == "POST" && Regex.IsMatch(r.Path, @"^/api/(docs/\d+/files|cap-nhat/tep)/?$");
-        if (len > (upload ? MAX_BODY : MAX_JSON)) throw new HttpError(413, "Dữ liệu gửi lên quá lớn");
-        if (upload && len > MAX_JSON)
+        bool goiYPdf = r.Method == "POST" && Regex.IsMatch(r.Path, @"^/api/docs/goi-y-pdf/?$");
+        long maxBody = goiYPdf ? MAX_PDF_GOI_Y : (upload ? MAX_BODY : MAX_JSON);
+        if (len > maxBody) throw new HttpError(413, goiYPdf ? "Tệp PDF phân tích gợi ý tối đa 20 MB" : "Dữ liệu gửi lên quá lớn");
+        if (goiYPdf || (upload && len > MAX_JSON))
         {
             if (r.H("X-VBD") != "1") throw new HttpError(403, "Yêu cầu không hợp lệ");
             var u = CurrentUser(r);
             if (u == null) throw new HttpError(401, "Chưa đăng nhập hoặc phiên làm việc đã hết hạn");
             if (PhaiDoiMk(u)) throw new HttpError(403, "Bạn phải đổi mật khẩu mặc định trước khi dùng phần mềm (☰ Khác → Đổi mật khẩu)");
-            if (Regex.IsMatch(r.Path, @"^/api/cap-nhat/tep/?$"))
+            if (goiYPdf)
+            {
+                string role = (string)u["role"];
+                if (role != "admin" && role != "vanthu") throw new HttpError(403, "Bạn không có quyền thực hiện thao tác này");
+            }
+            else if (Regex.IsMatch(r.Path, @"^/api/cap-nhat/tep/?$"))
             {
                 if ((string)u["role"] != "admin") throw new HttpError(403, "Bạn không có quyền thực hiện thao tác này");
                 if (len > MAX_CAP_NHAT) throw new HttpError(413, "Gói cập nhật quá lớn (tối đa " + (MAX_CAP_NHAT / 1024 / 1024) + " MB)");
@@ -991,8 +999,11 @@ static class App
                     if (len > MAX_FILE + 256 * 1024) throw new HttpError(413, "Tệp gửi lên quá lớn (tối đa " + (MAX_FILE / 1024 / 1024) + " MB)");
                 }
             }
-            if (!uploadSem.Wait(5000)) throw new HttpError(503, "Máy chủ đang bận nhận tệp lớn, vui lòng thử lại sau ít giây");
-            r._giuUpload = true;
+            if (!goiYPdf || len > MAX_JSON)
+            {
+                if (!uploadSem.Wait(5000)) throw new HttpError(503, "Máy chủ đang bận nhận tệp lớn, vui lòng thử lại sau ít giây");
+                r._giuUpload = true;
+            }
         }
         if (len > 0)
         {
@@ -1311,6 +1322,7 @@ static class App
             }
             // Tìm theo chữ trong tệp PDF đính kèm
             if (seg.Length == 2 && seg[1] == "tim-tep" && m == "GET") return J(TimTrongTep(u, r.Q("q")));
+            if (seg.Length == 2 && seg[1] == "goi-y-pdf" && m == "POST") { Require(u, "admin", "vanthu"); return GoiYPdf(r); }
             if (seg.Length == 2 && seg[1] == "hang-loat" && m == "POST") { Require(u, "admin", "vanthu", "lanhdao"); return db.Tran(() => HangLoat(r, u)); }
             if (seg.Length == 3 && seg[2] == "phoi-hop" && id > 0 && m == "POST") return db.Tran(() => BaoPhoiHop(r, u, id));
             if (seg.Length == 3 && seg[2] == "trinh" && id > 0 && m == "POST") { Require(u, "admin", "vanthu"); return db.Tran(() => TrinhLanhDao(r, u, id)); }
@@ -2154,6 +2166,18 @@ static class App
     }
 
     // ---- Chữ trong tệp PDF đính kèm ----
+    static Resp GoiYPdf(Req r)
+    {
+        byte[] data = r.Body ?? new byte[0];
+        if (data.Length == 0) throw new HttpError(400, "Chưa gửi tệp PDF");
+        if (data.Length > MAX_PDF_GOI_Y) throw new HttpError(413, "Tệp PDF phân tích gợi ý tối đa 20 MB");
+        if (data.Length < 4 || data[0] != '%' || data[1] != 'P' || data[2] != 'D' || data[3] != 'F')
+            throw new HttpError(400, "Tệp gửi lên không phải định dạng PDF");
+        string chu = "";
+        try { chu = PdfText.Extract(data); }
+        catch (Exception e) { Log("Lỗi phân tích gợi ý PDF: " + e.Message); chu = ""; }
+        return J(PdfPhanTich.PhanTich(chu));
+    }
     static readonly object khoaDocChu = new object();
     // Dấu "đang đọc" ghi vào noiDung trước khi đọc. Lúc khởi động còn dấu 1 (máy chủ tắt giữa chừng): đọc lại một lần; còn dấu 2: tệp có thể làm sập máy chủ, thôi
     const string DANG_DOC_1 = "\x01", DANG_DOC_2 = "\x02";

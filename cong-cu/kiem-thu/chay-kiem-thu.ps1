@@ -1489,6 +1489,64 @@ try {
   # Dọn tài khoản tạm
   [void](Api $ad DELETE "/api/users/$toAId")
   [void](Api $ad DELETE "/api/users/$toBId")
+
+  Nhom 'Đợt 3.1: Tự điền gợi ý từ PDF'
+  $asmPdf = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($Exe))
+  $tPdfPt = $asmPdf.GetType('PdfPhanTich')
+  $mPdfPt = $null
+  if ($null -ne $tPdfPt) { $mPdfPt = $tPdfPt.GetMethod('PhanTich', [Reflection.BindingFlags]'Public,Static') }
+  Check ($null -ne $mPdfPt) 'tồn tại hàm PdfPhanTich.PhanTich(string)'
+  if ($null -ne $mPdfPt) {
+    $mauCv = "ỦY BAN NHÂN DÂN TỈNH ABC`nCỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM`nĐộc lập - Tự do - Hạnh phúc`nSố: 123/UBND-TH`nngày 15 tháng 03 năm 2026`nKHẨN`nV/v triển khai kế hoạch chuyển đổi số`nKính gửi: Các sở, ban, ngành"
+    $kqCv = $mPdfPt.Invoke($null, [object[]]@($mauCv))
+    $gCv = $kqCv['goiY']
+    Check ($kqCv['coChu'] -eq $true -and $gCv['soKyHieu'] -eq '123/UBND-TH' -and $gCv['ngayVB'] -eq '2026-03-15' -and $gCv['loai'] -eq 'Công văn' -and $gCv['coQuan'] -eq 'ỦY BAN NHÂN DÂN TỈNH ABC' -and $gCv['trichYeu'] -like '*triển khai kế hoạch chuyển đổi số*' -and $gCv['doKhan'] -eq 'Khẩn') 'mẫu Công văn: bóc tách đủ soKyHieu, ngayVB, loai, coQuan, trichYeu, doKhan'
+
+    $mauQd = "SỞ NỘI VỤ`nSố: 45/QĐ-SNV`nngày 02 tháng 04 năm 2026`nQUYẾT ĐỊNH`nVề việc ban hành quy chế làm việc`nCăn cứ Luật Tổ chức chính quyền địa phương"
+    $kqQd = $mPdfPt.Invoke($null, [object[]]@($mauQd))
+    $gQd = $kqQd['goiY']
+    Check ($kqQd['coChu'] -eq $true -and $gQd['loai'] -eq 'Quyết định' -and $gQd['soKyHieu'] -eq '45/QĐ-SNV' -and $gQd['ngayVB'] -eq '2026-04-02' -and $gQd['coQuan'] -eq 'SỞ NỘI VỤ' -and $gQd['trichYeu'].StartsWith('Về việc ban hành quy chế làm việc')) 'mẫu Quyết định: bóc tách đủ loai, soKyHieu, ngayVB, coQuan, trichYeu'
+
+    $mauKhongNham = "ỦY BAN NHÂN DÂN XÃ XYZ`nSố: 9/TB-UBND`nngày 10 tháng 05 năm 2026`nTHÔNG BÁO`nV/v khẩn trương giữ gìn bí mật hồ sơ nhân sự"
+    $kqKn = $mPdfPt.Invoke($null, [object[]]@($mauKhongNham))
+    $gKn = $kqKn['goiY']
+    Check ($kqKn['coChu'] -eq $true -and $gKn['loai'] -eq 'Thông báo' -and $gKn['doKhan'] -eq '' -and $gKn['doMat'] -eq '') 'không nhận nhầm "khẩn trương" thành doKhan và "bí mật" thành doMat'
+  }
+
+  function GuiPdfGoiY($sess, [byte[]]$data) {
+    try {
+      $r = Invoke-WebRequest "$B/api/docs/goi-y-pdf" -Method POST -WebSession $sess -Headers @{ 'X-VBD' = '1' } -Body $data -ContentType 'application/pdf' -UseBasicParsing
+      $j = [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) | ConvertFrom-Json
+      return @{ code = [int]$r.StatusCode; json = $j }
+    } catch {
+      $resp = $_.Exception.Response
+      if ($null -eq $resp) { throw }
+      $t = $_.ErrorDetails.Message; $j = $null; try { $j = $t | ConvertFrom-Json } catch {}
+      return @{ code = [int]$resp.StatusCode; json = $j }
+    }
+  }
+  function TaoPdfAscii([string]$txt) {
+    $stream = "BT /F1 12 Tf 50 700 Td ($txt) Tj ET"
+    $pdfTxt = "%PDF-1.4`n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj`n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj`n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >> endobj`n4 0 obj << /Length $($stream.Length) >>`nstream`n$stream`nendstream endobj`ntrailer << /Root 1 0 R >>`n%%EOF"
+    return [Text.Encoding]::ASCII.GetBytes($pdfTxt)
+  }
+
+  $pdfOk = TaoPdfAscii 'So: 88/CV-TEST ngay 10 thang 05 nam 2026'
+  $rGoiYOk = GuiPdfGoiY $vtLk $pdfOk
+  Check ($rGoiYOk.code -eq 200 -and $rGoiYOk.json.coChu -eq $true -and $rGoiYOk.json.goiY.soKyHieu -eq '88/CV-TEST' -and $rGoiYOk.json.goiY.ngayVB -eq '2026-05-10') 'vanthu gửi PDF có chữ -> 200, bóc tách soKyHieu và ngayVB'
+
+  $pdfRong = [Text.Encoding]::ASCII.GetBytes("%PDF-1.4`n%%EOF")
+  $rGoiYRong = GuiPdfGoiY $vtLk $pdfRong
+  Check ($rGoiYRong.code -eq 200 -and $rGoiYRong.json.coChu -eq $false) 'vanthu gửi PDF rỗng không chữ -> 200, coChu=false'
+
+  $rGoiYBad = GuiPdfGoiY $vtLk ([Text.Encoding]::ASCII.GetBytes('hello world'))
+  Check ($rGoiYBad.code -eq 400) 'dữ liệu không phải PDF -> 400'
+
+  $rGoiYCb = GuiPdfGoiY $cbLk $pdfOk
+  Check ($rGoiYCb.code -eq 403) 'canbo gọi POST /api/docs/goi-y-pdf -> 403'
+
+  $ckVtLk = LayCk $vtLk
+  Check ((GuiTho "POST /api/docs/goi-y-pdf HTTP/1.1`r`nHost: localhost`r`nX-VBD: 1`r`nContent-Length: 22000000`r`nCookie: vbd=$ckVtLk`r`n`r`n") -eq 413) 'gửi Content-Length > 20 MB vào /api/docs/goi-y-pdf -> 413 trước khi cấp phát'
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}
