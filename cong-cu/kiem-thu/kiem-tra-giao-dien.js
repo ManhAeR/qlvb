@@ -195,6 +195,19 @@ async function chay(){
       d.documentElement.style.setProperty('--fs', '15px'); d.querySelector('#dlgForm').setAttribute('open', '');
       const c0 = cao(); o.value = 'Báo cáo '.repeat(80); const c1 = cao(), du = o.scrollHeight <= o.clientHeight; o.value = 'ngắn'; const c2 = cao();
       kt('Ô Trích yếu: gõ dài thì giãn đủ chữ, xóa bớt thì co về một dòng', c1 > c0 + 40 && du && c2 === c0 && c0 < 40, [c0, c1, c2, du]);
+      // Cột Thao tác (13): nút Ghim + Xem không tràn ở cỡ chữ 13px, 15px, 19px
+      d.querySelector('#dlgForm').removeAttribute('open');
+      d.querySelector('#vApp').hidden = false;
+      d.querySelector('#tbody').innerHTML = '<tr>' + '<td></td>'.repeat(12) + '<td class="acts"><button type="button" class="btn-ghim on"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button><button type="button">Xem</button></td></tr>';
+      const tran13 = [];
+      for (const co of [13, 15, 19]) {
+        d.documentElement.style.setProperty('--fs', co + 'px');
+        const td = d.querySelector('#tbody td:nth-child(13)');
+        const rTd = td.getBoundingClientRect();
+        const rLast = td.lastElementChild.getBoundingClientRect();
+        if (td.scrollWidth > td.clientWidth + 1 || rLast.right > rTd.right + 1) tran13.push(co + 'px:' + Math.ceil(td.scrollWidth) + '/' + Math.ceil(td.clientWidth));
+      }
+      kt('Cột Thao tác (13): nút Ghim + Xem vừa cột ở cỡ chữ 13px, 15px, 19px', !tran13.length, tran13);
     }
     fr.remove();
   }
@@ -422,6 +435,39 @@ async function chay(){
   const coKhungDot1 = !!docIdx.querySelector('#lichHanWrap') && !!docIdx.querySelector('#trinhChoWrap') && !!docIdx.querySelector('#fTrinhCho') && !!docIdx.querySelector('#fGhim') && !!docIdx.querySelector('#fTrinhToi');
   const vtLichJs = INDEX_HTML.indexOf('/assets/lich-han.js'), vtScriptCuoi = INDEX_HTML.lastIndexOf('<script>');
   kt('Trang chính Đợt 1: giữ nguyên 13 cột #docTable, đủ khung mới, lich-han.js nạp trước <script> chính', soCot === 13 && coNutCheDo && coKhungDot1 && vtLichJs > 0 && vtLichJs < vtScriptCuoi, { soCot, coNutCheDo, coKhungDot1, vtLichJs, vtScriptCuoi });
+  // Kiểm tra openView: cập nhật viewBackStack sau await (lỗi tải không làm hỏng stack / curViewId)
+  const maOpenView = INDEX_HTML.slice(INDEX_HTML.indexOf('async function openView('), INDEX_HTML.indexOf('// Đơn vị/người xử lý:', INDEX_HTML.indexOf('async function openView(')));
+  const testView = new Function('api', 'loadNames', 'toast', 'me', 'LABELS', 'WIDE', 'TWO', 'BAO_CAO', 'NHAC', 'deadlineInfo', 'choYK', 'laBaoCao', 'badgeTT', 'badgeHan', 'veGiaHan', 'veXuLy', 'done', 'chuaGiao', 'chuNhac', 'fmt', 'fmtStamp', 'fmtTime', 'size', 'esc', 'iconHtml', 'iconLbl', 'ganYKien', 'capNhatNutGhim', 'choDuyet', 'laVanThu', 'coLanhDao', 'dsLanhDao', 'boDau', 'chuTim', 'data', 'ganXemThem', 'document', '$',
+    'let viewBackStack = [], curViewId = 10;' + maOpenView + ';return { openView, st: () => ({ curViewId, stack: [...viewBackStack] }), setSt: (id, arr) => { curViewId = id; viewBackStack = [...arr]; } };');
+  const dView = document.createElement('div'); dView.innerHTML = '<dialog id="dlgView"><div id="viewBody"></div><button id="viewPhieu"></button><button id="viewTrinh"></button><button id="viewEdit"></button><button id="viewDel"></button><button id="viewGhim"></button></dialog>';
+  document.body.append(dView);
+  let failId = 20;
+  const tv = testView(async (m, u) => { if (u === '/api/docs/' + failId) throw Object.assign(new Error('404'), { status: 404 }); const id = +u.split('/').pop(); return { id, soDen: id, nam: 2026, lienKet: [], files: [] }; },
+    async () => [], () => {}, { role: 'vanthu', username: 'vt', fullname: 'Văn Thư' }, {}, [], [], [], {}, () => null, () => false, () => false, () => '', () => '', () => '', () => '', () => false, () => false, () => '', () => '', () => '', () => '', () => '', esc, () => '', () => '', () => {}, () => {}, () => null, () => true, () => false, () => [], boDau, () => '', [], () => {}, dView, s => dView.querySelector(s));
+  const okFailLink = await tv.openView(20, { fromLink: true });
+  const stSauLoiLink = tv.st();
+  tv.setSt(10, [5]);
+  const okFailReset = await tv.openView(20);
+  const stSauLoiReset = tv.st();
+  failId = 0;
+  const okLink = await tv.openView(20, { fromLink: true });
+  const stSauLink = tv.st();
+  failId = 10;
+  dView.querySelector('#btnViewBack')?.click();
+  await new Promise(r => setTimeout(r, 20));
+  const stSauBackLoi = tv.st();
+  failId = 0;
+  dView.querySelector('#btnViewBack')?.click();
+  await new Promise(r => setTimeout(r, 20));
+  const stSauBackOk = tv.st();
+  dView.remove();
+  kt('openView: lỗi tải không đẩy/xóa viewBackStack; nút Quay lại chỉ pop khi tải thành công',
+    okFailLink === false && stSauLoiLink.curViewId === 10 && bang(stSauLoiLink.stack, [])
+    && okFailReset === false && stSauLoiReset.curViewId === 10 && bang(stSauLoiReset.stack, [5])
+    && okLink === true && stSauLink.curViewId === 20 && bang(stSauLink.stack, [5, 10])
+    && stSauBackLoi.curViewId === 20 && bang(stSauBackLoi.stack, [5, 10])
+    && stSauBackOk.curViewId === 10 && bang(stSauBackOk.stack, [5]),
+    { okFailLink, stSauLoiLink, okFailReset, stSauLoiReset, okLink, stSauLink, stSauBackLoi, stSauBackOk });
 }
 chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
 `;
