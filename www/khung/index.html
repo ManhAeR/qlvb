@@ -174,7 +174,15 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
       + nhomMenu(MENU.filter(m => VbdTheme.duocThay(m, user.role))) + '</div></span>';
     ganChuong(); ganCongCu();
     const btn = document.getElementById('btnMenu'), list = document.getElementById('menuList');
-    btn.onclick = e => { e.stopPropagation(); dongMenu('menuList'); list.hidden = !list.hidden; vuaCuaSo(list); };
+    btn.onclick = e => {
+      e.stopPropagation(); dongMenu('menuList'); list.hidden = !list.hidden;
+      if (!list.hidden) {
+        vuaCuaSo(list);
+        list.style.right = '';
+        const r = list.getBoundingClientRect();
+        if (r.left < 8 && r.width > 0) list.style.right = (r.left - 8) * list.offsetWidth / r.width + 'px';
+      }
+    };
     list.onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (m) { list.hidden = true; chayMuc(m); } else e.stopPropagation(); };   // bấm tên nhóm / khoảng trống: menu vẫn mở
   }
   // Đóng các danh sách trên thanh tiêu đề (Khác, Công cụ hỗ trợ, chuông), trừ danh sách sắp mở
@@ -182,14 +190,19 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     ['menuList', 'congCuList', 'chuongList'].forEach(id => { const l = document.getElementById(id); if (l && id !== tru) l.hidden = true; });
     if (tru !== 'congCuList') document.getElementById('btnCongCu')?.setAttribute('aria-expanded', 'false');
   }
-  function vuaCuaSo(list) { const dau = document.querySelector('.site-header'); list.style.maxHeight = document.body.clientHeight - dau.offsetTop - dau.offsetHeight + 'px'; }   // body chứ không 100vh: đúng cả khi thu 90%
+  function vuaCuaSo(list) {
+    const dau = document.querySelector('.site-header');
+    list.style.maxHeight = document.body.clientHeight - dau.offsetTop - dau.offsetHeight + 'px';
+    list.style.maxWidth = 'calc(100vw - 16px)';
+    list.style.overflowX = 'auto';
+  }   // body chứ không 100vh: đúng cả khi thu 90%
   document.addEventListener('click', () => dongMenu());
 
   // Công cụ hỗ trợ: rê chuột vào nút là xổ xuống, đưa chuột ra ngoài thì đóng (chờ một chút để kịp đưa chuột vào danh sách); chạm / bàn phím: bấm để mở, đóng.
   // Mỗi công cụ là một trang riêng trong www/cong-cu, mở ở cửa sổ trình duyệt mới
   function ganCongCu() {
     // nằm trong cụm Trang chính · Giới thiệu · Liên hệ, ngay sau Giới thiệu
-    document.querySelector('.site-nav :is([href="/gioi-thieu/"],[data-lk="/gioi-thieu/"])').insertAdjacentHTML('afterend', `<span class="menu"><a href="#" id="btnCongCu" title="Công cụ hỗ trợ" aria-haspopup="true" aria-expanded="false">${iconHtml('toolbox')}Công cụ hỗ trợ</a><div class="menu-list" id="congCuList" hidden>${nhomMenu(VbdTheme.congCu)}</div></span>`);
+    document.querySelector('.site-nav :is([href="/gioi-thieu/"],[data-lk="/gioi-thieu/"])')?.insertAdjacentHTML('afterend', `<span class="menu"><a href="#" id="btnCongCu" title="Công cụ hỗ trợ" aria-haspopup="true" aria-expanded="false">${iconHtml('toolbox')}Công cụ hỗ trợ</a><div class="menu-list" id="congCuList" hidden>${nhomMenu(VbdTheme.congCu)}</div></span>`);
     const btn = document.getElementById('btnCongCu'), list = document.getElementById('congCuList'), o = btn.parentElement;
     let hen = 0;
     const mo = () => {

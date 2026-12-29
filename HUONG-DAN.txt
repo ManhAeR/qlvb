@@ -108,7 +108,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      Menu chia 2 cột: cột trái là tên nhóm (chỉ là nhãn, không bấm được), cột phải là các mục:
        Văn bản  : Nhập văn bản từ Excel (quản trị viên, văn thư), Xuất danh sách Excel, In sổ văn bản đến,
                   In sổ theo dõi giải quyết, In phiếu bàn giao (quản trị viên, văn thư, lãnh đạo),
-                  Danh mục hồ sơ, Bàn giao công việc (quản trị viên, văn thư, lãnh đạo), Thống kê.
+                  Danh mục hồ sơ, Danh mục gợi ý (quản trị viên, văn thư),
+                  Bàn giao công việc (quản trị viên, văn thư, lãnh đạo), Thống kê.
        Cá nhân  : Sửa thông tin cá nhân, Đổi mật khẩu.
        Quản trị (chỉ quản trị viên): Quản lý tài khoản, Sửa thông tin liên hệ, Sửa giao diện mặc định,
                   Sao lưu và Khôi phục, Thùng rác, Nhật ký hệ thống, Cập nhật phần mềm.
@@ -406,7 +407,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - CHỌN NHIỀU & THAO TÁC HÀNG LOẠT (quản trị viên, văn thư, lãnh đạo): bấm nút "Chọn nhiều" trên Trang chính
      để hiện ô tích ở cột STT (tích ô đầu cột để chọn cả trang hiện tại), rồi dùng thanh hành động phía trên bảng
      để Giao việc/đặt hạn (thay người xử lý hoặc thêm người phối hợp, có chọn nhanh theo tổ công tác), Gán hồ sơ,
-     Lưu hồ sơ, Trình lãnh đạo (khi đơn vị có Lãnh đạo) hoặc In phiếu bàn giao.
+     Lưu hồ sơ, Trình lãnh đạo (chỉ quản trị viên, văn thư; khi đơn vị có Lãnh đạo) hoặc In phiếu bàn giao.
    - BÀN GIAO CÔNG VIỆC (Khác → Bàn giao công việc; quản trị viên, văn thư, lãnh đạo): chuyển nhanh các văn bản
      chưa xử lý xong từ một cán bộ (kể cả tài khoản đã khóa) sang cán bộ khác, có xem trước vai trò Chủ trì/Phối
      hợp và ghi chú bàn giao. Văn bản đang chờ lãnh đạo cho ý kiến được tách riêng để lưu ý.
@@ -516,10 +517,10 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
                        mục data\backup (chọn được cả tệp .db ở thư mục khác, VD ổ USB).
                        Rồi bấm "Khôi phục dữ liệu" → cảnh báo ghi đè, mất dữ liệu hiện tại →
                        "Đồng ý" để khôi phục, "Không" để thôi.
-       Phần SỨC KHỎE DỮ LIỆU: ngay trong hộp Sao lưu và Khôi phục, hiển thị thanh tổng quan và bảng
-                       chi tiết về tính toàn vẹn CSDL, tỷ lệ tệp đính kèm đã sao lưu, cảnh báo tệp
-                       thiếu/hỏng và số văn bản "Đã xử lý" quá 30 ngày chưa lưu hồ sơ (lọc nhanh trên
-                       Trang chính qua ô Trạng thái).
+       Phần SỨC KHỎE DỮ LIỆU: ngay trong hộp Sao lưu và Khôi phục, hiển thị thanh dung lượng ổ đĩa (cảnh báo
+                       khi trống dưới 10%), dung lượng CSDL, số lượng/dung lượng tệp đính kèm theo năm, số bản
+                       sao lưu, Thùng rác, cảnh báo sao lưu và số văn bản "Đã xử lý" quá 30 ngày chưa lập hồ sơ
+                       (lọc nhanh trên Trang chính qua lựa chọn "Đã xử lý quá 30 ngày chưa lập hồ sơ").
      Khi khôi phục, phần mềm: kiểm tra tệp đúng là dữ liệu của phần mềm, không bị hỏng, có tài khoản quản trị;
      TỰ SAO LƯU dữ liệu hiện tại trước (lấy lại được nếu chọn nhầm); thay dữ liệu ngay, không cần
      tắt máy chủ; mọi người phải đăng nhập lại (theo tài khoản/mật khẩu trong bản sao lưu).
@@ -626,7 +627,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      xuất ra theo đúng bộ lọc đang chọn trên trang chính.
      Menu Khác nằm trên thanh tiêu đề chung nên dùng được ở mọi trang (Trang chính, Giới thiệu, Liên hệ, Hướng dẫn sử dụng). Trang
      Giới thiệu và Liên hệ cũng có nút "Vào sổ văn bản" ở góc dưới bên phải, theo đúng quyền của tài khoản. Các
-     mục cần Trang chính (tài khoản, thông tin cá nhân, mật khẩu, nhật ký, sao lưu, Thùng rác, Cập nhật phần mềm, Xuất/Nhập Excel, In sổ, Danh mục hồ sơ, Thống kê,
+     mục cần Trang chính (tài khoản, thông tin cá nhân, mật khẩu, nhật ký, sao lưu, Thùng rác, Cập nhật phần mềm, Xuất/Nhập Excel, In sổ, In phiếu bàn giao, Danh mục hồ sơ, Danh mục gợi ý, Bàn giao công việc, Thống kê,
      Vào sổ văn bản) tự chuyển về Trang
      chính và mở đúng chức năng. Chưa đăng nhập thì chỗ menu Khác là nút "Đăng nhập".
    - CÔNG CỤ HỖ TRỢ: nút "Công cụ hỗ trợ" trên thanh tiêu đề (cạnh Giới thiệu, có sau khi đăng nhập, mọi vai trò đều dùng được).

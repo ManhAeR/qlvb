@@ -148,6 +148,15 @@
       </div>`;
     }).join('');
 
+    // Lưu nút đang có tiêu điểm để khôi phục sau khi vẽ lại DOM (tránh rơi focus về body khi điều hướng bằng bàn phím)
+    let focusSel = '';
+    const ae = document.activeElement;
+    if (ae && container.contains(ae)) {
+      if (ae.dataset.lh) focusSel = `[data-lh="${ae.dataset.lh}"]`;
+      else if (ae.classList.contains('lh-them') && ae.dataset.ngay) focusSel = `.lh-them[data-ngay="${ae.dataset.ngay}"]`;
+      else if (ae.classList.contains('lh-ev') && ae.dataset.doc) focusSel = `.lh-ev[data-doc="${ae.dataset.doc}"]`;
+    }
+
     container.innerHTML = `<div class="lh-bar">
         <div class="lh-nav">
           <button type="button" class="lh-btn" data-lh="prev" aria-label="Kỳ trước" title="Kỳ trước">‹</button>
@@ -171,6 +180,11 @@
         <span><i class="dl-dot lh-dot-xong"></i>Đã xử lý/Lưu hồ sơ</span>
         <span><span class="lh-ev-bc">BC</span>Báo cáo định kỳ</span>
       </div>`;
+
+    if (focusSel) {
+      const fEl = container.querySelector(focusSel);
+      if (fEl) fEl.focus();
+    }
 
     container.onclick = e => {
       const evBtn = e.target.closest('.lh-ev');

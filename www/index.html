@@ -601,7 +601,7 @@
   </div>
 
   <div id="barHangLoat" class="hl-bar" hidden>
-    <span class="hl-dem">Đã chọn <b id="hlDem">0</b> văn bản</span>
+    <span class="hl-dem">Đã chọn <b id="hlDem">0</b> văn bản<span id="hlAnNote" class="muted" hidden></span></span>
     <div class="hl-acts">
       <button type="button" class="pri" data-hl="giao">Giao việc / đặt hạn</button>
       <button type="button" data-hl="hoSo">Gán hồ sơ</button>
@@ -1440,8 +1440,8 @@ function badgeHan(r, small = true){
 let toastTimer;
 function toast(msg, err){
   const t = $('#toast'); t.innerHTML = iconHtml(err ? 'alert-triangle' : 'check-circle') + iconHoa(msg); t.className = err ? 'err' : ''; t.hidden = false;
-  if (t.showPopover) { t.popover = 'manual'; t.hidePopover(); t.showPopover(); }   // nổi trên cả hộp thoại đang mở, không bị lớp mờ che
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, err ? 6000 : 3500);
+  if (t.showPopover) { t.popover = 'manual'; if (t.matches?.(':popover-open')) t.hidePopover(); t.showPopover(); }   // nổi trên cả hộp thoại đang mở, không bị lớp mờ che
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { if (t.matches?.(':popover-open')) t.hidePopover(); t.hidden = true; }, err ? 6000 : 3500);
 }
 async function api(method, url, body, raw){
   const opt = { method, headers: { 'X-VBD': '1' } };
@@ -1806,8 +1806,12 @@ async function doiGhim(docId){
   const hienTai = ghimIds.has(id);
   try {
     const res = await api('POST', `/api/docs/${id}/ghim`, { ghim: !hienTai });
-    if (!me || me.username !== curUser || mySeq !== ghimSeq) return;
-    ghimIds = new Set((res && Array.isArray(res.ids) ? res.ids : []).map(Number));
+    if (!me || me.username !== curUser) return;
+    if (mySeq === ghimSeq && ghimDangGui.size <= 1) {
+      ghimIds = new Set((res && Array.isArray(res.ids) ? res.ids : []).map(Number));
+    } else {
+      if (!hienTai) ghimIds.add(id); else ghimIds.delete(id);
+    }
     if ($('#dlgView').open && curViewId === id) capNhatNutGhim($('#viewGhim'), id, true);
     render();
   } catch(e) {
@@ -1816,7 +1820,7 @@ async function doiGhim(docId){
     ghimDangGui.delete(id);
   }
 }
-function capNhatBarHangLoat(){
+function capNhatBarHangLoat(rows){
   const duocChon = !!(me && me.role !== 'canbo' && cheDoXem === 'so');
   const bChon = $('#btnChonNhieu');
   if (bChon) {
@@ -1829,6 +1833,13 @@ function capNhatBarHangLoat(){
     const hienBar = duocChon && chonNhieu && chonIds.size > 0;
     bar.hidden = !hienBar;
     const dem = $('#hlDem'); if (dem) dem.textContent = String(chonIds.size);
+    const anEl = $('#hlAnNote');
+    if (anEl) {
+      const vis = new Set((Array.isArray(rows) ? rows : filtered()).map(r => r.id));
+      const soAn = [...chonIds].filter(id => !vis.has(id)).length;
+      anEl.textContent = soAn > 0 ? ` (gồm ${soAn} đang ẩn ngoài bộ lọc)` : '';
+      anEl.hidden = soAn === 0;
+    }
     const bTrinh = $('#hlBtnTrinh'); if (bTrinh) bTrinh.hidden = !(me && laVanThu() && coLanhDao());
   }
 }
@@ -2115,6 +2126,8 @@ async function docGoiYPdf(file, btn){
   if (!file || editing || !$('#dlgForm')?.open || !me || !laVanThu()) return;
   if (!laPdfGoiY(file)) { toast('Chỉ đọc gợi ý tự động từ tệp PDF không quá 20 MB.', true); return; }
   const seq = ++pdfGoiYSeq, curUser = me.username;
+  pdfDangDoc = true;
+  document.querySelectorAll('#frmFileList .pdf-goiy-btn').forEach(b => { b.disabled = true; b.textContent = 'Đang đọc PDF…'; });
   if (btn) { btn.disabled = true; btn.textContent = 'Đang đọc PDF…'; }
   try {
     let res;
@@ -2148,9 +2161,14 @@ async function docGoiYPdf(file, btn){
   } catch (err) {
     if (seq === pdfGoiYSeq && me && me.username === curUser) toast(err.message, true);
   } finally {
-    if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = 'Đọc gợi ý từ PDF'; }
+    if (seq === pdfGoiYSeq) {
+      pdfDangDoc = false;
+      document.querySelectorAll('#frmFileList .pdf-goiy-btn').forEach(b => { b.disabled = false; b.textContent = 'Đọc gợi ý từ PDF'; });
+    }
+    if (btn && btn.isConnected && !pdfDangDoc) { btn.disabled = false; btn.textContent = 'Đọc gợi ý từ PDF'; }
   }
 }
+let pdfDangDoc = false;
 function tuDongDocPdf(ds){
   if (editing || pdfDaTuDoc || !$('#dlgForm')?.open || !me || !laVanThu()) return;
   const f = (ds || []).find(laPdfGoiY);
@@ -2164,7 +2182,7 @@ function renderFileList(){
   const old = (editing?.files || []).map(f => `<span class="filechip"><img class="ico" src="/assets/icons/paperclip.svg" alt=""><a href="/api/files/${f.id}" target="_blank">${esc(f.name)}</a>
       ${laVanThu() || f.uploadedBy === me.username ? `<button type="button" data-rmold="${f.id}" title="Xóa tệp" aria-label="Xóa tệp">${ICO_BO}</button>` : ''}</span>`);
   const coNutGoiY = f => !editing && me && laVanThu() && laPdfGoiY(f);
-  const nw = newFiles.map((f,i) => `<span class="filechip">${iconHtml('file-plus')}${esc(f.name)} <span class="muted">(${size(f.size)})</span>${coNutGoiY(f) ? `<button type="button" class="pdf-goiy-btn" data-goiy="${i}" title="Đọc chữ trong PDF để tự điền các mục còn trống">Đọc gợi ý từ PDF</button>` : ''}<button type="button" data-rmnew="${i}" title="Bỏ tệp" aria-label="Bỏ tệp">${ICO_BO}</button></span>`);
+  const nw = newFiles.map((f,i) => `<span class="filechip">${iconHtml('file-plus')}${esc(f.name)} <span class="muted">(${size(f.size)})</span>${coNutGoiY(f) ? `<button type="button" class="pdf-goiy-btn" data-goiy="${i}"${pdfDangDoc ? ' disabled' : ''} title="Đọc chữ trong PDF để tự điền các mục còn trống">${pdfDangDoc ? 'Đang đọc PDF…' : 'Đọc gợi ý từ PDF'}</button>` : ''}<button type="button" data-rmnew="${i}" title="Bỏ tệp" aria-label="Bỏ tệp">${ICO_BO}</button></span>`);
   $('#frmFileList').innerHTML = [...old, ...nw].join('');
 }
 function nhanTep(ds){
@@ -2183,7 +2201,11 @@ $('#frmFileList').addEventListener('click', async e => {
   const t = e.target;
   const bg = t.closest('[data-goiy]');
   if (bg) { const f = newFiles[+bg.dataset.goiy]; if (f) docGoiYPdf(f, bg); return; }
-  if (t.dataset.rmnew != null) { newFiles.splice(+t.dataset.rmnew, 1); renderFileList(); }
+  if (t.dataset.rmnew != null) {
+    newFiles.splice(+t.dataset.rmnew, 1);
+    if (!newFiles.length && !frm.querySelector('.pdf-goiy')) pdfDaTuDoc = false;
+    renderFileList();
+  }
   if (t.dataset.rmold != null) {
     if (!await hoiXacNhan('Xóa tệp đính kèm này khỏi máy chủ?')) return;
     try {
@@ -2591,6 +2613,9 @@ async function openView(id, opts){
     }
   });
   $('#btnLkHuy')?.addEventListener('click', () => { $('#lkForm').hidden = true; });
+  $('#lkForm')?.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); $('#lkForm').hidden = true; $('#btnLkThem')?.focus(); }
+  });
   $('#lkTim')?.addEventListener('input', () => { lkChonId = 0; $('#btnLkLuu').disabled = true; $('#lkChonInfo').hidden = true; veGoiYLk(); });
   $('#lkGoiY')?.addEventListener('click', e => {
     const b = e.target.closest('[data-lk-pick]'); if (!b) return;
@@ -2646,8 +2671,9 @@ async function openView(id, opts){
       $('#trinhMsg').textContent = `Văn bản đến số ${r.soDen}/${r.nam} (${r.soKyHieu}). Người xử lý, ý kiến chỉ đạo, trạng thái sẽ chờ lãnh đạo cho ý kiến${r.ykLuc ? ' lại' : ''}.`;
       const sel = $('#trinhChon');
       sel.innerHTML = '<option value="">Tất cả lãnh đạo</option>' + ld.map(n => `<option value="${esc(n.username)}">${esc(n.fullname)}</option>`).join('');
-      sel.value = r.trinhCho || '';
-      if (sel.selectedIndex < 0) sel.value = '';
+      const wantTc = (r.trinhCho || '').toLowerCase();
+      const hitTc = [...sel.options].find(o => o.value.toLowerCase() === wantTc);
+      sel.value = hitTc ? hitTc.value : '';
       $('#fTrinh').onsubmit = async ev => {
         ev.preventDefault();
         const trinhCho = sel.value;
@@ -2739,12 +2765,20 @@ function ganXemThem(root){
     else if (!cat && nut) nut.remove();
   });
 }
-addEventListener('resize', () => { if ($('#dlgView').open) ganXemThem($('#viewBody')); });
+addEventListener('resize', () => {
+  if ($('#dlgView').open) ganXemThem($('#viewBody'));
+  const pf = $('#dlgProfile'), ud = $('#dlgUsers');
+  if (pf?.open && pf.classList.contains('over') && ud?.open) {
+    const r = ud.getBoundingClientRect();
+    pf.style.width = r.width + 'px';
+    pf.style.height = r.height + 'px';
+  }
+});
 
 /* ---------- Tệp đính kèm: Xem trực tiếp / Mở đường dẫn ---------- */
 const FV_IMG = /\.(jpe?g|png|gif|bmp|webp)$/i, FV_DOC = /\.(pdf|txt)$/i;
 function openFileView(id, name, bytes){
-  const url = '/api/files/' + id, fr = $('#fvFrame');
+  const url = '/api/files/' + encodeURIComponent(id), fr = $('#fvFrame');
   $('#fvTitle').innerHTML = `<img class="ico" src="/assets/icons/paperclip.svg" alt="">${esc(name)}<small>${bytes ? size(+bytes) : ''}</small>`;
   const canView = FV_IMG.test(name) || FV_DOC.test(name);
   $('#fvNo').hidden = canView; fr.hidden = !canView; $('#fvPrint').hidden = !canView;
@@ -3554,7 +3588,7 @@ function ganYKien(id){
 /* ---------- In (qua khung ẩn, khổ A4 ngang) ---------- */
 const IN_CSS = '@page{size:A4 landscape;margin:12mm 10mm}body{font-family:"Times New Roman",serif;font-size:12pt;color:#000;margin:0}'
   + 'h1{text-align:center;font-size:16pt;margin:0 0 4px}h4{font-size:13pt;margin:12px 0 6px}.sub{text-align:center;margin:0 0 10px}.org{font-weight:bold;text-transform:uppercase;margin-bottom:10px}'
-  + 'table{width:100%;border-collapse:collapse;margin-bottom:10px}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top}th{background:#eee}'
+  + 'table{width:100%;border-collapse:collapse;margin-bottom:10px}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}th{background:#eee}'
   + 'thead{display:table-header-group}tr{page-break-inside:avoid}.c{text-align:center}.ky{width:70px}'
   + '.tk-cards{display:flex;gap:8px;margin-bottom:8px}.tk-card{flex:1;border:1px solid #000;padding:6px;text-align:center}.tk-card b{display:block;font-size:16pt}'
   + '.tk-bar{display:flex;align-items:center;gap:4px}.tk-bar i{display:block;height:8px;background:#666}.tk-t td{text-align:center}.tk-t td:first-child{text-align:left}';
@@ -3614,7 +3648,7 @@ async function inPhieu(r){
 
 /* ---------- In phiếu bàn giao văn bản giấy (A4 ngang, 9 cột có ký nhận) ---------- */
 const PBG_CSS = '.pbg-k td{border:0;text-align:center;padding:2px 6px;vertical-align:top}'
-  + '.pbg-info{margin:8px 0 10px;line-height:1.5}.pbg-tb td{padding:5px 6px;vertical-align:top}'
+  + '.pbg-info{margin:8px 0 10px;line-height:1.5}.pbg-tb td{padding:5px 6px;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}'
   + '.pbg-tb th.ky-nhan,.pbg-tb td.ky-nhan{width:115px;min-width:95px}.pbg-tb td.ky-nhan{height:36px}'
   + '.pbg-sum{margin:6px 0 10px}.pbg-ky{margin-top:14px;page-break-inside:avoid}.pbg-ky td{border:0;text-align:center;width:50%;padding:4px 8px;vertical-align:top}'
   + '.pbg-space{height:64px}';
@@ -3726,6 +3760,15 @@ $('#inbgNguoi')?.addEventListener('change', () => {
   veInBanGiao();
 });
 $('#inbgPrint')?.addEventListener('click', async () => {
+  if (!inbgDungChon) {
+    for (const [selId, nhan] of [['#inbgTu', 'Từ ngày nhận'], ['#inbgDen', 'Đến ngày nhận']]) {
+      const dpTxt = $(selId)?.closest('.dp')?.querySelector('.dp-text');
+      if (dpTxt && !dpTxt.checkValidity()) {
+        await thongBao(dpTxt.validationMessage || `${nhan} không hợp lệ.`, 'loi', 'In phiếu bàn giao');
+        return dpTxt.focus();
+      }
+    }
+  }
   const ds = inbgDocs();
   if (!ds.length) return thongBao('Không có văn bản nào để in phiếu bàn giao.', 'loi', 'In phiếu bàn giao');
   const org = await tenCoQuan();
@@ -4446,7 +4489,8 @@ const hlPicker = (() => {
     chips.innerHTML = sel.map((n, i) => {
       const u = userOf(n);
       const vai = i === 0 && sel.length > 1 ? ' <em class="pvai">Chủ trì</em>' : sel.length > 1 ? ' <em class="pvai">Phối hợp</em>' : '';
-      return `<span class="pchip${u ? '' : ' other'}">${u ? roleIco(u.role) : ''}${esc(n)}${vai}<button type="button" data-rm="${i}" title="Bỏ">${ICO_BO}</button></span>`;
+      const doiCt = i > 0 ? `<button type="button" class="pct" data-ct="${i}" title="Đưa lên làm Chủ trì">Chủ trì</button>` : '';
+      return `<span class="pchip${u ? '' : ' other'}">${u ? roleIco(u.role) : ''}${esc(n)}${vai}${doiCt}<button type="button" data-rm="${i}" title="Bỏ">${ICO_BO}</button></span>`;
     }).join('');
     veToChips(toChips, sel, false);
   }
@@ -4467,7 +4511,12 @@ const hlPicker = (() => {
   }
   const close = () => { list.hidden = true; };
   box.addEventListener('mousedown', e => { if (e.target === box) { e.preventDefault(); inp.focus(); } });
-  chips.addEventListener('click', e => { const rm = e.target.closest('[data-rm]'); if (rm) { sel.splice(+rm.dataset.rm, 1); sync(); inp.focus(); renderList(); } });
+  chips.addEventListener('click', e => {
+    const ct = e.target.closest('[data-ct]');
+    if (ct) { const idx = +ct.dataset.ct; if (idx > 0 && idx < sel.length) { const [item] = sel.splice(idx, 1); sel.unshift(item); sync(); } return; }
+    const rm = e.target.closest('[data-rm]');
+    if (rm) { sel.splice(+rm.dataset.rm, 1); sync(); inp.focus(); renderList(); }
+  });
   toChips?.addEventListener('click', e => {
     const b = e.target.closest('[data-to]');
     if (!b) return;
@@ -4528,11 +4577,16 @@ async function openHangLoat(hanhDong){
   $('#hlSecGiao').hidden = hanhDong !== 'giao';
   $('#hlSecHoSo').hidden = hanhDong !== 'hoSo' && hanhDong !== 'luuHoSo';
   $('#hlSecTrinh').hidden = true;
-  $('#hlDesc').textContent = hanhDong === 'luuHoSo'
+  const chonDocs = data.filter(r => chonIds.has(r.id)).sort((a, b) => (a.nam - b.nam) || (a.soDen - b.soDen));
+  const visIds = new Set(filtered().map(r => r.id));
+  const soAn = chonDocs.filter(r => !visIds.has(r.id)).length;
+  const dsSo = chonDocs.slice(0, 5).map(r => `${r.soDen}/${r.nam}`).join(', ') + (chonDocs.length > 5 ? ', …' : '');
+  const phuSo = (dsSo ? ` (Số đến: ${dsSo})` : '') + (soAn > 0 ? ` — lưu ý: gồm ${soAn} văn bản đang ẩn ngoài bộ lọc hiện tại.` : '');
+  $('#hlDesc').textContent = (hanhDong === 'luuHoSo'
     ? `Chuyển ${n} văn bản sang trạng thái Lưu hồ sơ (tự điền ngày hoàn thành hôm nay nếu trống).`
     : hanhDong === 'giao' ? `Cập nhật thông tin giao việc cho ${n} văn bản đã chọn.`
     : hanhDong === 'hoSo' ? `Gán số, ký hiệu hồ sơ cho ${n} văn bản đã chọn.`
-    : `Trình ${n} văn bản đã chọn cho lãnh đạo cho ý kiến.`;
+    : `Trình ${n} văn bản đã chọn cho lãnh đạo cho ý kiến.`) + phuSo;
   if (hanhDong === 'giao') {
     await loadNames().catch(() => {});
     hlPicker.refreshTo();
@@ -4871,7 +4925,11 @@ const khoaBoLoc = cfg => {
 function capNhatBoLocUI(){
   const btn = $('#btnLuuBoLoc'), bar = $('#boLocBar');
   const ds = Array.isArray(boLocDs) ? boLocDs : [];
-  if (btn) btn.hidden = !me || !coDangLoc() || ds.length >= 8;
+  if (btn) {
+    btn.hidden = !me || !coDangLoc();
+    btn.disabled = ds.length >= 8;
+    btn.title = ds.length >= 8 ? 'Đã lưu tối đa 8 bộ lọc – xóa bớt để lưu thêm' : 'Lưu bộ lọc hiện tại';
+  }
   if (!bar) return;
   const hien = !!me && ds.length > 0;
   bar.hidden = !hien;
@@ -4892,7 +4950,7 @@ function apDungBoLoc(cfg){
       else {
         const v = String(cfg[k] ?? '');
         el.value = v;
-        if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.value = '';
+        if (el.tagName === 'SELECT' && (el.selectedIndex < 0 || el.options[el.selectedIndex]?.hidden)) el.value = '';
       }
     }
   }

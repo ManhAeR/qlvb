@@ -720,6 +720,21 @@ async function chay(){
   kt('Trang chính Đợt 4.2: #pfNgatTram trong #dlgProfile (mặc định hidden, ẩn khi bat-buoc/!u.id), gọi DELETE /api/tram-nhac và giữ 13 cột',
     soCot === 13 && !!nutNgatTram && nutNgatTram.hasAttribute('hidden') && coCssAnBatBuoc && coAnHienNgat && coGoiDeleteTram,
     { soCot, coNut: !!nutNgatTram, macDinhAn: !!nutNgatTram && nutNgatTram.hasAttribute('hidden'), coCssAnBatBuoc, coAnHienNgat, coGoiDeleteTram });
+
+  // --- Hồi quy QA sau 4 đợt (Gói 3) ---
+  const cssBoGocOk = /\.chedo-seg \*,\.lh-seg \*,\.bl-chip \*,\.to-chip,\.yk-chip,\.pdf-goiy-btn/.test(CSS_CHUNG)
+    && /\.chedo-seg button,\.lh-seg button,\.bl-apply,\.bl-del/.test(CSS_CHUNG)
+    && /\.lh-them \.ico\{width:14px/.test(CSS_CHUNG)
+    && /\.bl-del:hover\{[^}]*var\(--bad\)/.test(CSS_CHUNG);
+  const uxFixesOk = !!docIdx.querySelector('#hlAnNote')
+    && /matches\?\.\(':popover-open'\)\)\s*t\.hidePopover\(\)/.test(INDEX_HTML)
+    && /#inbgTu', 'Từ ngày nhận'/.test(INDEX_HTML)
+    && /overflow-wrap:anywhere/.test(INDEX_HTML)
+    && /btn\.disabled = ds\.length >= 8/.test(INDEX_HTML)
+    && /options\[el\.selectedIndex\]\?\.hidden/.test(INDEX_HTML)
+    && /data-ct="\$\{i\}"/.test(INDEX_HTML);
+  kt('Hồi quy QA Gói 3: CSS Bento/Dark chip & segment, #hlAnNote, toast :popover-open, kiểm tra ngày in phiếu BG, overflow-wrap bản in, nút Chủ trì hàng loạt',
+    soCot === 13 && cssBoGocOk && uxFixesOk, { soCot, cssBoGocOk, uxFixesOk });
 }
 chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
 `;
