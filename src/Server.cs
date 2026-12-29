@@ -2511,7 +2511,7 @@ static class App
                 (dup[0]["xoaLuc"] != null ? ". Văn bản đó đang ở Thùng rác: khôi phục, hoặc xóa vĩnh viễn để dùng lại số này." : ""));
 
             string trinhCho = old != null ? S(old["trinhCho"]) : "";
-            bool suaTrinhCho = coLD && (id == 0 || (role != "lanhdao" && ChoYKien(old)));
+            bool suaTrinhCho = coLD && (id == 0 || ((role == "admin" || role == "vanthu") && ChoYKien(old)));
             if (suaTrinhCho && b.ContainsKey("trinhCho")) trinhCho = KiemTraTrinhCho(S(b, "trinhCho").Trim());
 
             var args = new List<object> { nam };

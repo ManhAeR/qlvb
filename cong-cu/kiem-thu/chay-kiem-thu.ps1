@@ -1024,9 +1024,16 @@ try {
   [void](Api $ad DELETE "/api/users/$ld9Id")
   $r = Api $ld2 PUT "/api/docs/$idTd" @{ yKien = 'LD2 cho ý kiến thay' }
   Check ($r.code -eq 200 -and $r.json.ykBoi -eq 'tst_ld_2' -and $r.json.trinhCho -eq 'tst_ld_1') 'tst_ld_2 vẫn cho ý kiến thay được, giữ nguyên trinhCho=tst_ld_1'
+  [void](Api $ad POST '/api/users' @{ username = 'tst_cb_9'; fullname = 'Cán Bộ Trình'; password = $pw; role = 'canbo' })
+  $cb9Id = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_cb_9' }).id
+  $cbTr = Phien; [void](Api $cbTr POST '/api/login' @{ username = 'tst_cb_9'; password = $pw })
+  [void](Api $ld2 PUT "/api/docs/$idTd" @{ nguoiXL = 'Cán Bộ Trình' })
   $r = Api $ad POST "/api/docs/$idTd/trinh" @{ trinhCho = 'tst_ld_2' }
   Check ($r.code -eq 200 -and $r.json.trinhCho -eq 'tst_ld_2' -and $r.json.trinhChoTen -eq 'Lãnh Đạo Hai') 'POST /api/docs/{id}/trinh với trinhCho=tst_ld_2'
   Check ((Chuong $ld2 'trinh' $idTd) -eq 1 -and (Chuong $ld1 'trinh' $idTd) -eq 0) 'chuông sau trình lại: chuyển sang tst_ld_2, không báo tst_ld_1'
+  $r = Api $cbTr PUT "/api/docs/$idTd" @{ ghiChu = 'cb sua'; trinhCho = 'tst_ld_1' }
+  Check ($r.code -eq 200 -and $r.json.trinhCho -eq 'tst_ld_2' -and $r.json.ghiChu -eq 'cb sua') 'cán bộ sửa văn bản đang trình kèm trinhCho khác: trinhCho không đổi'
+  [void](Api $ad DELETE "/api/users/$cb9Id")
   [void](Api $ad PUT "/api/users/$ld2Id" @{ active = $false })
   $gTd = (Api $ad GET "/api/docs/$idTd").json
   Check ((-not $gTd.trinhCho) -and (Chuong $ld1 'trinh' $idTd) -eq 1) 'khóa tst_ld_2: văn bản tự mở trinhCho rỗng, xuất hiện trên chuông tst_ld_1'
