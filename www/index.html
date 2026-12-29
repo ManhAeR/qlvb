@@ -2132,7 +2132,10 @@ async function docGoiYPdf(file, btn){
       return;
     }
     const daDien = apDungGoiYPdf(frm, j.goiY || {});
-    if (daDien.includes('loai')) syncBaoCao();
+    if (daDien.includes('loai')) {
+      syncBaoCao();
+      if (typeof loaiCombo !== 'undefined') loaiCombo.close();
+    }
     if (daDien.length > 0) toast('Đã điền gợi ý từ PDF (' + daDien.length + ' mục) – vui lòng kiểm tra lại trước khi lưu.');
     else toast('Đã đọc tệp PDF nhưng không có mục trống nào cần điền thêm.');
   } catch (err) {
@@ -2342,7 +2345,7 @@ const loaiCombo = (() => {
   function chon(v){ inp.value = v; close(); inp.dispatchEvent(new Event('change', { bubbles: true })); }
   inp.addEventListener('focus', () => render(false));
   inp.addEventListener('mousedown', () => { if (list.hidden && document.activeElement === inp) render(false); });
-  inp.addEventListener('input', () => render(true));
+  inp.addEventListener('input', () => { if (document.activeElement === inp || !list.hidden) render(true); });
   function commit(){ close(); const v = chuan(inp.value); if (v !== inp.value) chon(v); }
   inp.addEventListener('blur', () => setTimeout(commit, 120));
   inp.addEventListener('keydown', e => {
@@ -4649,27 +4652,29 @@ function capNhatDanhMucUI(){
   renderYKienMauChips();
 }
 async function loadDanhMuc(){
-  if (!me) return;
+  if (!me) return false;
   const seq = ++dmSeq, curUser = me.username;
   try {
     const res = await api('GET', '/api/danh-muc');
-    if (seq !== dmSeq || !me || me.username !== curUser) return;
-    if (res && res.chuan) {
-      danhMuc = {
-        chuan: {
-          coQuan: Array.isArray(res.chuan.coQuan) ? res.chuan.coQuan : [],
-          nguoiKy: Array.isArray(res.chuan.nguoiKy) ? res.chuan.nguoiKy : [],
-          yKienMau: Array.isArray(res.chuan.yKienMau) ? res.chuan.yKienMau : []
-        },
-        lichSu: {
-          coQuan: Array.isArray(res.lichSu?.coQuan) ? res.lichSu.coQuan : [],
-          nguoiKy: Array.isArray(res.lichSu?.nguoiKy) ? res.lichSu.nguoiKy : []
-        }
-      };
-      dmLoaded = true;
-      capNhatDanhMucUI();
-    }
-  } catch {}
+    if (seq !== dmSeq || !me || me.username !== curUser) return false;
+    if (!(res && res.chuan)) return false;
+    danhMuc = {
+      chuan: {
+        coQuan: Array.isArray(res.chuan.coQuan) ? res.chuan.coQuan : [],
+        nguoiKy: Array.isArray(res.chuan.nguoiKy) ? res.chuan.nguoiKy : [],
+        yKienMau: Array.isArray(res.chuan.yKienMau) ? res.chuan.yKienMau : []
+      },
+      lichSu: {
+        coQuan: Array.isArray(res.lichSu?.coQuan) ? res.lichSu.coQuan : [],
+        nguoiKy: Array.isArray(res.lichSu?.nguoiKy) ? res.lichSu.nguoiKy : []
+      }
+    };
+    dmLoaded = true;
+    capNhatDanhMucUI();
+    return true;
+  } catch {
+    return false;
+  }
 }
 $('#ykMauChips')?.addEventListener('click', e => {
   const b = e.target.closest('[data-ykmau]'); if (!b) return;
@@ -4705,8 +4710,12 @@ function capNhatDemDM(){
 async function openDanhMuc(){
   if (!me || !laVanThu()) { toast('Chỉ quản trị viên hoặc văn thư được quản lý danh mục gợi ý.', true); return; }
   const seq = ++dmOpenSeq, curUser = me.username;
-  await loadDanhMuc();
+  const ok = await loadDanhMuc();
   if (seq !== dmOpenSeq || !me || me.username !== curUser || !laVanThu()) return;
+  if (!ok) {
+    toast('Không tải được danh mục gợi ý, vui lòng thử lại.', true);
+    return;
+  }
   $('#dmCoQuan').value = (danhMuc.chuan.coQuan || []).join('\n');
   $('#dmNguoiKy').value = (danhMuc.chuan.nguoiKy || []).join('\n');
   $('#dmYKien').value = (danhMuc.chuan.yKienMau || []).join('\n');
@@ -4727,11 +4736,11 @@ $('#fDanhMuc')?.addEventListener('submit', async e => {
     toast('Mỗi nhóm tối đa 300 mục. Vui lòng rút gọn trước khi lưu.', true);
     return;
   }
-  const curUser = me.username, btn = $('#dmSave');
+  const seq = ++dmSeq, curUser = me && me.username, btn = $('#dmSave');
   btn.disabled = true;
   try {
     const res = await api('PUT', '/api/danh-muc', { coQuan, nguoiKy, yKienMau });
-    if (!me || me.username !== curUser) return;
+    if (seq !== dmSeq || !me || me.username !== curUser) return;
     const ch = (res && res.chuan) || { coQuan, nguoiKy, yKienMau };
     danhMuc.chuan = {
       coQuan: Array.isArray(ch.coQuan) ? ch.coQuan : coQuan,
@@ -4747,7 +4756,7 @@ $('#fDanhMuc')?.addEventListener('submit', async e => {
     capNhatDanhMucUI();
     toast('Đã lưu danh mục gợi ý.');
   } catch (err) {
-    if (me && me.username === curUser) toast(err.message, true);
+    if (seq === dmSeq && me && me.username === curUser) toast(err.message, true);
   } finally {
     btn.disabled = false;
   }
