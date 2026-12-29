@@ -9,19 +9,25 @@
   const NHAN_BC = { bcThang: 'BC tháng', bcQuy: 'BC quý', bc6Thang: 'BC 6 tháng', bcNam: 'BC năm' };
   const THU_TU_MUC = { do: 0, vang: 1, xanh: 2, xong: 3 };
   const GIOI_HAN = 4;
-  const moTheoKhung = new WeakMap();
+  let moTheoKhung = new WeakMap();
   const trangThaiKhung = new WeakMap();
 
   const p2 = n => String(n).padStart(2, '0');
   const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
-  const fmt = s => ISO_RE.test(s || '') ? s.split('-').reverse().join('/') : '';
+  function isoHopLe(s) {
+    if (!ISO_RE.test(s || '')) return false;
+    const [y, m, d] = s.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  }
+  const fmt = s => isoHopLe(s) ? s.split('-').reverse().join('/') : '';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const daHoanThanh = r => r.trangThai === 'Đã xử lý' || r.trangThai === 'Lưu hồ sơ';
 
   function mucHan(han) {
     const [y, m, d] = han.split('-').map(Number);
     const h = (new Date(y, m - 1, d, 23, 59, 59) - Date.now()) / 36e5;
-    if (h < 0 || h <= 24) return 'do';
+    if (h <= 24) return 'do';
     if (h <= 72) return 'vang';
     return 'xanh';
   }
@@ -38,7 +44,7 @@
       map.get(ngay).push(ev);
     };
     for (const d of docs || []) {
-      if (ISO_RE.test(d.hanXL || '')) {
+      if (isoHopLe(d.hanXL)) {
         const daXong = daHoanThanh(d);
         them(d.hanXL, {
           loai: 'han',
@@ -52,7 +58,7 @@
         });
       }
       for (const bc of d.baoCao || []) {
-        if (!ISO_RE.test(bc.han || '')) continue;
+        if (!isoHopLe(bc.han)) continue;
         them(bc.han, {
           loai: 'baoCao',
           docId: d.id,
@@ -68,7 +74,7 @@
       }
     }
     for (const list of map.values()) {
-      list.sort((a, b) => (THU_TU_MUC[a.muc] - THU_TU_MUC[b.muc]) || ((+a.soDen || 0) - (+b.soDen || 0)));
+      list.sort((a, b) => (THU_TU_MUC[a.muc] - THU_TU_MUC[b.muc]) || ((+a.nam || 0) - (+b.nam || 0)) || ((+a.soDen || 0) - (+b.soDen || 0)));
     }
     return map;
   }
@@ -113,7 +119,7 @@
       const dauThang = new Date(y, m, 1);
       const cuoiThang = new Date(y, m + 1, 0);
       const batDau = dauTuan(dauThang);
-      const soNgay = Math.ceil(((cuoiThang - batDau) / 864e5 + 1) / 7) * 7;
+      const soNgay = Math.ceil((Math.round((cuoiThang - batDau) / 864e5) + 1) / 7) * 7;
       for (let i = 0; i < soNgay; i++) ngay.push(new Date(batDau.getFullYear(), batDau.getMonth(), batDau.getDate() + i));
     }
 
@@ -199,5 +205,9 @@
     };
   }
 
-  window.VbdLichHan = { tinhSuKienNgay, render };
+  function reset() {
+    moTheoKhung = new WeakMap();
+  }
+
+  window.VbdLichHan = { tinhSuKienNgay, render, reset };
 })();

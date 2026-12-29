@@ -70,8 +70,17 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   // Chỉ nhận đường dẫn trong phần mềm ("/..."), không nhận "//máy-khác" hay chính /khung/
   const dau = new URLSearchParams(location.search).get('p') || '/';
   // (xét địa chỉ SAU khi trình duyệt phân tích: "/<tab>/máy-khác" cũng thành "//máy-khác")
-  let dich = null; try { dich = new URL(dau, location.origin); } catch (e) {}
-  fr.src = dich && dich.origin === location.origin && !/^\/khung(\/|$)/i.test(dich.pathname) ? dich.href : '/';
+  let dich = null, hopLe = false;
+  try {
+    dich = new URL(dau, location.origin);
+    const rawPath = dich.pathname;
+    const dec = decodeURIComponent(rawPath);
+    hopLe = dich.origin === location.origin
+      && !/%2f|%5c|%25/i.test(rawPath)
+      && !/^\/khung(\/|$)/i.test(rawPath)
+      && !/^\/khung(\/|$)/i.test(dec);
+  } catch (e) { dich = null; hopLe = false; }
+  fr.src = dich && hopLe ? dich.href : '/';
   // Hộp thoại "khung chức năng" của Trang chính chạy ngay trong khung giữa (trải đầy, không nổi);
   // hộp hỏi / báo nhỏ (Đồng ý-Hủy, thông báo, đường dẫn) vẫn nổi như cũ
   // (Nhập Excel, Sửa thông tin cá nhân, Đổi mật khẩu, Sửa thông tin liên hệ, Sao lưu: cửa sổ nổi, rộng bằng "Sửa giao diện mặc định" – theme.css)
@@ -85,6 +94,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
 
   // Đi tới một trang: chỉ đổi nội dung khung giữa, thanh tiêu đề và chân trang không tải lại
   async function diToi(url) {
+    if (user && user.doiMk && url !== '/') return;
     try { if (cuaSoCon().location.pathname + cuaSoCon().location.search === url) return; } catch (e) {}
     if (!await roiForm()) return;
     moDi(); fr.src = url;
@@ -101,6 +111,10 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     const a = e.target.closest('a[href]');
     if (!a || a.target || a.origin !== location.origin || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
+    if (user && user.doiMk && a.closest('.site-header') && a.pathname !== '/') {
+      thongBao('Vui lòng cập nhật thông tin cá nhân và đổi mật khẩu mặc định trước khi chuyển trang.', 'loi', 'Bắt buộc đổi mật khẩu');
+      return;
+    }
     diToi(a.pathname + a.search);
   });
 
@@ -108,7 +122,9 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   // Chân trang dựng ở DOMContentLoaded nên bắt ở document
   document.addEventListener('click', e => {
     if (!e.target.closest('#btnLenDau')) return;
-    const d = fr.contentDocument, mo = d.querySelector('dialog[open]');
+    let d; try { d = fr.contentDocument; } catch (err) { return; }
+    if (!d) return;
+    const mo = d.querySelector('dialog[open]');
     (mo ? d.querySelectorAll('dialog[open] .dlg-b') : [d.scrollingElement]).forEach(o =>
       o.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }));
   });
@@ -121,16 +137,34 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     return nhom.filter(g => g.muc.length).map(g => `<div class="mn-g">${g.ten ? `<div class="mn-nhom">${g.ten}</div>` : ''}<div class="mn-ds">`
       + g.muc.map(([m, t, ic, c]) => `<button type="button" data-m="${m}">${iconHtml(ic, c)}${t}</button>`).join('') + '</div></div>').join('');
   }
-  let user = null;
+  let user = null, menuSeq = 0, tbSeq = 0;
+  function datLaiChuong() {
+    clearTimeout(tbHen); tbHen = null; tbSeq++; soMoi = 0; tbXemCu = false; tbLucDs = '';
+    const so = document.getElementById('chuongSo'), cl = document.getElementById('chuongList');
+    if (so) { so.hidden = true; so.textContent = ''; }
+    if (cl) { cl.hidden = true; cl.innerHTML = ''; }
+  }
   async function dungMenu() {
+    const seq = ++menuSeq, truoc = user && user.username;
+    let moiUser = null;
     try {
-      const me = await (await fetch('/api/me')).json(); user = me.user || null;
+      const r = await fetch('/api/me');
+      if (seq !== menuSeq) return;
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const me = await r.json();
+      if (seq !== menuSeq) return;
+      moiUser = me.user || null;
       if (me.phienBan) {
         const o = document.querySelector('[data-phien-ban]'); o.innerHTML = ' v<b></b>'; o.lastChild.textContent = me.phienBan;
         try { localStorage.setItem('vbd_phien_ban', me.phienBan); } catch (e) {}   // cho chân trang của trang Công cụ hỗ trợ
       }
-    } catch (e) { user = null; }
-    soMoi = 0;
+    } catch (e) {
+      if (seq !== menuSeq) return;
+      moiUser = null;
+    }
+    user = moiUser;
+    if (!user || user.username !== truoc) datLaiChuong();
+    else { soMoi = 0; }
     const cho = document.getElementById('khungMenu');
     document.getElementById('btnCongCu')?.parentElement.remove();
     if (!user) { cho.innerHTML = '<a class="btn light" href="/">Đăng nhập</a>'; return; }
@@ -178,16 +212,25 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   const tbEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const tbLuc = at => { const s = String(at || ''); return s.length >= 16 ? s.slice(11, 16) + ' ' + s.slice(8, 10) + '/' + s.slice(5, 7) : s; };
   let soMoi = 0, tbHen = null, tbXemCu = false, tbLucDs = '';   // tbXemCu: đang mở phần "Thông báo cũ"; tbLucDs: lúc máy chủ lập danh sách đang hiện
-  const tbMuc = (x, cu) => `<button type="button" class="tb-muc${cu ? ' tb-cu' : ''}" data-doc="${x.docId}">${iconHtml(...TB_LOAI[x.loai])}<span>`
+  const tbLoai = loai => Object.prototype.hasOwnProperty.call(TB_LOAI, loai) ? TB_LOAI[loai] : ['bell', '#64748b'];
+  const tbMuc = (x, cu) => `<button type="button" class="tb-muc${cu ? ' tb-cu' : ''}" data-doc="${tbEsc(x.docId)}">${iconHtml(...tbLoai(x.loai))}<span>`
     + `<b>${tbEsc(x.ai ? x.ai + ': ' : '')}${tbEsc(x.noiDung)}</b>`
-    + `<small>Số đến ${x.soDen}/${x.nam} · ${tbEsc(x.soKyHieu)} · ${tbEsc(x.trichYeu)}</small><small>${tbLuc(x.at)}</small></span></button>`;
+    + `<small>Số đến ${tbEsc(x.soDen)}/${tbEsc(x.nam)} · ${tbEsc(x.soKyHieu)} · ${tbEsc(x.trichYeu)}</small><small>${tbEsc(tbLuc(x.at))}</small></span></button>`;
   async function taiChuong() {
-    clearTimeout(tbHen);
+    clearTimeout(tbHen); tbHen = null;
     const so = document.getElementById('chuongSo'), list = document.getElementById('chuongList');
     if (!so || !user) return;
+    const seq = ++tbSeq, curUser = user.username;
     let tb, hetPhien = false;
-    try { const r = await fetch('/api/thong-bao'); hetPhien = r.status === 401; if (!r.ok) return; tb = await r.json(); } catch (e) { return; }
-    finally { if (!hetPhien) tbHen = setTimeout(taiChuong, 60000); }   // hết phiên: thôi hỏi, đăng nhập lại thì dungMenu chạy lại
+    try {
+      const r = await fetch('/api/thong-bao');
+      if (seq !== tbSeq || !user || user.username !== curUser) return;
+      hetPhien = r.status === 401;
+      if (!r.ok) return;
+      tb = await r.json();
+      if (seq !== tbSeq || !user || user.username !== curUser) return;
+    } catch (e) { return; }
+    finally { if (!hetPhien && seq === tbSeq && user && user.username === curUser) tbHen = setTimeout(taiChuong, 60000); }   // hết phiên: thôi hỏi, đăng nhập lại thì dungMenu chạy lại
     tbLucDs = tb.luc || ''; soMoi = tb.soMoi;
     so.hidden = !tb.soMoi; so.textContent = tb.soMoi > 99 ? '99+' : tb.soMoi;
     document.getElementById('btnChuong').title = tb.soMoi ? `Có ${tb.soMoi} thông báo mới` : 'Không có thông báo mới';
@@ -214,9 +257,14 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
       }
       const m = e.target.closest('[data-doc]'); if (!m) return;
       list.hidden = true;
-      const w = cuaSoCon();
-      if (w.location.pathname === '/' && typeof w.openView === 'function') w.openView(+m.dataset.doc);
-      else diToi('/?xem=' + m.dataset.doc);
+      if (user && user.doiMk) return;
+      let w, path = '';
+      try { w = cuaSoCon(); path = w.location.pathname; } catch (err) {}
+      if (path === '/' && w && typeof w.openView === 'function') {
+        if (!await roiForm()) return;
+        const ok = await w.openView(+m.dataset.doc);
+        if (ok) taiChuong();
+      } else diToi('/?xem=' + m.dataset.doc);
     };
     taiChuong();
   }
@@ -231,16 +279,19 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     if (t.matches && t.matches('.theme-dlg') && !t.querySelector('[data-theme-cancel]').hidden) diToi('/');
   }, true);
   async function chayMuc(m) {
+    if (user && user.doiMk && m !== 'logout') return;
     if (m === 'theme') return VbdTheme.suaMacDinh();
     if (m === 'contact') return diToi('/lien-he/?sua=1');
     if (m === 'huongdan') return diToi('/huong-dan/');
     if (m === 'logout') {
       if (!await roiForm()) return;
       try { await VbdTheme.luuNgay(); await fetch('/api/logout', { method: 'POST', headers: { 'X-VBD': '1' } }); } catch (e) {}
+      menuSeq++; user = null; datLaiChuong();
       moDi(); fr.src = '/'; return;
     }
-    const w = cuaSoCon();
-    if (w.location.pathname === '/' && typeof w.chayMenu === 'function') w.chayMenu(m);
+    let w, path = '';
+    try { w = cuaSoCon(); path = w.location.pathname; } catch (err) {}
+    if (path === '/' && w && typeof w.chayMenu === 'function') w.chayMenu(m);
     else diToi('/?mo=' + m);
   }
 
@@ -272,7 +323,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
       + MENU_KHAC_BO_X + '{display:none!important}';
     d.head.append(st);
     // Trang của menu Khác: bấm Đóng / Hủy (hoặc Esc) -> về Trang chính (đang ở Trang chính thì chỉ đóng)
-    const veTrangChinh = () => setTimeout(() => { if (w.location.pathname !== '/') diToi('/'); }, 0);
+    const veTrangChinh = () => setTimeout(() => { try { if (w.location.pathname !== '/') diToi('/'); } catch (err) {} }, 0);
     d.addEventListener('click', e => { if (e.target.closest(MENU_KHAC_DLG + ' .dlg-f [data-close]')) veTrangChinh(); }, true);
     d.querySelectorAll(MENU_KHAC_DLG).forEach(x => x.addEventListener('cancel', veTrangChinh));
     dongBoGiaoDien();
@@ -286,7 +337,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
       w.showView = (...a) => { goc(...a); dungMenu(); VbdTheme.taiLai(); if (a[0] === 'vLogin') moDangNhap(); };   // giao diện cá nhân của tài khoản vừa vào / thoát
       if (!w.document.getElementById('vLogin').hidden) moDangNhap();
       // mở chi tiết văn bản (máy chủ ghi "đã xem") xong thì làm mới chuông
-      if (typeof w.openView === 'function') { const mo = w.openView; w.openView = async (...a) => { await mo(...a); taiChuong(); }; }
+      if (typeof w.openView === 'function') { const mo = w.openView; w.openView = async (...a) => { const ok = await mo(...a); if (ok) taiChuong(); return ok; }; }
     }
     dungMenu();
   });
@@ -319,10 +370,16 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
       // mở lại nút ngay: w.enter() còn chờ các hộp hỏi sau đăng nhập (nhắc hạn, đổi mật khẩu…), người dùng có thể bấm
       // Đăng xuất ở menu Khác khi chưa trả lời, lúc đó nút Đăng nhập không được kẹt ở trạng thái khóa
       fLogin.reset(); nut.disabled = false; vuaDangNhap = true; dlgLogin.close();
-      const w = cuaSoCon();
+      let w, path = '';
+      try { w = cuaSoCon(); path = w.location.pathname; } catch (err) {}
       if (j.user && j.user.doiMk) dungMenu();   // lần đầu còn các bước bắt buộc trong khung giữa: thanh tiêu đề vẫn phải đổi từ 'Đăng nhập' sang menu có Đăng xuất
-      if (w.location.pathname === '/' && typeof w.enter === 'function') await w.enter(j.user);   // vào thẳng Trang chính, không tải lại
-      else { w.location.reload(); dungMenu(); VbdTheme.taiLai(); }
+      if (path === '/' && w && typeof w.enter === 'function') {
+        try { await w.enter(j.user); }
+        catch (err2) { thongBao('Không thể mở trang làm việc.\n' + (err2 && err2.message || err2), 'loi', 'Đăng nhập'); }
+      } else {
+        try { w.location.reload(); } catch (err2) { fr.src = '/'; }
+        dungMenu(); VbdTheme.taiLai();
+      }
     } catch (err) { msg.textContent = err.message; }
     finally { nut.disabled = false; }
   });

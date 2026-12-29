@@ -127,14 +127,18 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     '✓': 'check-circle', '✗': 'x-circle', '⏰': 'alarm-clock', '🎨': 'palette', '✏️': 'pencil', '✏': 'pencil', '📅': 'calendar-days',
     '🆕': 'file-plus', '💾': 'save', '🔑': 'key-round', '🗑': 'trash-2', '📎': 'paperclip', '👤': 'user', '👥': 'users' };
   const ICON_RE = new RegExp('(' + Object.keys(ICON_EMOJI).sort((a, b) => b.length - a.length).join('|') + ') ?', 'gu');
+  const DAM_TOK = '__VBD_DAM_' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) + '_';
+  const DAM_MO = DAM_TOK + 'B__', DAM_DONG = DAM_TOK + 'E__';
+  const DAM_RE = new RegExp(DAM_MO + '(.*?)' + DAM_DONG, 'g');
   window.iconHtml = (n, c) => c ? `<span class="ico" style="--i:url(/assets/icons/${n}.svg);--c:${c}" aria-hidden="true"></span>` : `<img class="ico" src="/assets/icons/${n}.svg" alt="">`;
   window.iconHoa = s => String(s ?? '')
+    .replace(/[\u0002\u0003]/g, '')
     .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
     .replace(ICON_RE, (m, e) => iconHtml(ICON_EMOJI[e]))
-    .replace(/\u0002(.*?)\u0003/g, '<b>$1</b>');   // chữ đã đánh dấu bằng dam() -> in đậm (đã thoát HTML ở trên nên an toàn)
+    .replace(DAM_RE, '<b>$1</b>');   // chữ đã đánh dấu bằng dam() -> in đậm (đã thoát HTML ở trên nên an toàn)
   // dam('Có **3** văn bản'): **chữ** -> in đậm trong hoiXacNhan / thongBao / toast. Chỉ bọc chuỗi do phần mềm viết,
   // để dữ liệu người dùng có "**" vẫn hiện nguyên văn
-  window.dam = s => String(s ?? '').replace(/\*\*(.+?)\*\*/g, '\u0002$1\u0003');
+  window.dam = s => String(s ?? '').replace(/[\u0002\u0003]/g, '').replace(/\*\*(.+?)\*\*/g, DAM_MO + '$1' + DAM_DONG);
 
   // ---- Icon cho các nút chỉ có chữ: tự gắn theo đúng chữ trên nút, kể cả nút tạo sau / đổi chữ sau ----
   // Có / Đồng ý (tích xanh), Không / Hủy (✕ đỏ), Đóng (✕ xanh)… Nút riêng có thể ghi data-ico="tên icon".
@@ -392,20 +396,31 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     catch (e) { /* mất kết nối: giữ giao diện hiện tại */ }
   }
   // Gửi giao diện cá nhân lên máy chủ (gom các lần bấm liên tiếp); s = null: về giao diện mặc định
-  let hen = 0, dangGui = 0, choGui = null, lanGui;
+  let hen = 0, dangGui = 0, choGui = null, lanGui = null, coCho = false;
   function guiLen(s) {
     if (dn === false) return;
     choGui = s === null ? null : Object.assign({}, cur);
+    coCho = true;
     clearTimeout(hen); hen = setTimeout(guiNgay, 600);
   }
   // Không còn gì chờ gửi thì trả về lần đang gửi dở: đăng xuất phải đợi nó xong
-  function guiNgay() { return hen ? (lanGui = gui()) : lanGui; }
+  function guiNgay() {
+    if (hen) { clearTimeout(hen); hen = 0; }
+    if (dangGui) return lanGui;
+    if (coCho) return (lanGui = gui());
+    return lanGui;
+  }
   async function gui() {
-    clearTimeout(hen); hen = 0; dangGui++;
+    dangGui++;
     try {
-      const r = await fetch('/api/theme/me', { method: 'PUT', credentials: 'same-origin', headers: { 'X-VBD': '1', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ s: choGui, md: md.t }) });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Lỗi ' + r.status);
+      while (coCho) {
+        const body = { s: choGui, md: md.t };
+        coCho = false;
+        const r = await fetch('/api/theme/me', { method: 'PUT', credentials: 'same-origin', headers: { 'X-VBD': '1', 'Content-Type': 'application/json' },
+          body: JSON.stringify(body) });
+        if (r.status === 401) { coCho = false; return; }
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Lỗi ' + r.status);
+      }
     } catch (e) { thongBao('Giao diện vừa chọn chưa lưu được vào tài khoản.\n' + e.message, 'loi', 'Giao diện'); }
     finally { dangGui--; }
   }

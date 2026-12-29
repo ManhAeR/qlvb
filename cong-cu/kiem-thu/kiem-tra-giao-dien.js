@@ -27,8 +27,10 @@ const cssChung = docWww('assets', 'theme.css'), maGian = (theme.match(/^  functi
 const trangO = Object.fromEntries([['Trang chính', 'index.html'], ['Đăng nhập', 'khung/index.html'], ['Liên hệ', 'lien-he/index.html'], ['Mời cà phê', 'moi-ca-phe/index.html']]
   .map(([ten, tep]) => [ten, '<style>' + cssChung + '</style>' + docWww(...tep.split('/')).replace(/<script[\s\S]*?<\/script>|<link[^>]*>/g, '')]));
 
-// Khung ngoài: hàm hỏi trang trong khung trước khi đổi trang / đăng xuất
-const maRoiForm = docWww('khung', 'index.html').match(/^ *async function roiForm\(.*$/m)[0];
+// Khung ngoài: hàm hỏi trang trong khung trước khi đổi trang / đăng xuất + bộ lọc URL chống lồng /khung/
+const khungHtml = docWww('khung', 'index.html');
+const maRoiForm = khungHtml.match(/^ *async function roiForm\(.*$/m)[0];
+const maLocKhung = khungHtml.match(/let dich = null, hopLe = false;[\s\S]*?fr\.src = dich && hopLe \? dich\.href : '\/';/)[0];
 
 // Lấy một khai báo cấp ngoài cùng (bắt đầu ở đầu dòng): "function ten(…){…}" hoặc "const ten = …;"
 function lay(ten) {
@@ -47,7 +49,9 @@ const HAM = ['LOAI_MAC_DINH', 'dsLoaiVb', 'boDau', 'today', 'fmt', 'esc', 'done'
 const thu = String.raw`
 let data = [], names = [], users = [], me = { username: 'vt', fullname: 'Văn Thư', role: 'vanthu' };
 let pwBatBuoc = null, pfBatBuoc = null, hoSo = [];
-let sortKey = 'soDen', sortDir = 1, timTep = new Map(), timTepQ = '', ghimIds = new Set();
+let sortKey = 'soDen', sortDir = 1, timTep = new Map(), timTepQ = '', timTepHen = null, timSeq = 0, ghimIds = new Set(), ghimSeq = 0;
+const ghimDangGui = new Set();
+let cheDoXem = 'so', lichCheDo = 'thang', lichMoc = new Date(), reloadSeq = 0;
 const $ = s => document.querySelector(s);
 const kq = []; const kt = (ten, dung, them) => kq.push([!!dung, ten + (dung ? '' : ' -> ' + JSON.stringify(them))]);
 const nem = async f => { try { await f(); return ''; } catch (e) { return e.message; } };
@@ -285,9 +289,12 @@ async function chay(){
   const vaiTruoc = me, NLD = [{ fullname: 'LĐ', username: 'ld', role: 'lanhdao' }];
   const dt = vb(1, { trinhLuc: '2026-05-01 08:00:00', ykLuc: null }), dy = { ...dt, ykLuc: '2026-05-01 09:00:00' }, cuVb = vb(2, { trinhLuc: null });
   const khoa = (role, ld, r) => { me = { ...vaiTruoc, role }; names = ld ? NLD : []; return ['trichYeu', 'nguoiXL', 'hanXL', 'yKien', 'trangThai'].filter(k => truongKhoa(r).includes(k)).join(); };
-  const kqKhoa = ['vanthu', 'admin'].flatMap(v => [khoa(v, 0, null), khoa(v, 0, dt), khoa(v, 1, null), khoa(v, 1, dt), khoa(v, 1, dy), khoa(v, 1, cuVb)]).concat(khoa('canbo', 0, dy), khoa('canbo', 1, dy), khoa('lanhdao', 1, dt));
+  const kqKhoa = ['vanthu', 'admin'].flatMap(v => [khoa(v, 0, null), khoa(v, 0, dt), khoa(v, 1, null), khoa(v, 1, dt), khoa(v, 1, dy), khoa(v, 1, cuVb)]).concat(khoa('canbo', 0, dy), khoa('canbo', 1, dy), khoa('canbo', 1, dt), khoa('lanhdao', 1, dt));
   const kVt = ['', '', 'nguoiXL,yKien,trangThai', 'nguoiXL,yKien,trangThai', 'yKien', ''];
-  kt('Form: khóa đúng ô theo vai trò; không có lãnh đạo thì như cũ', bang(kqKhoa, [...kVt, ...kVt, 'nguoiXL', 'nguoiXL,hanXL,yKien', 'trichYeu']), kqKhoa);
+  kt('Form: khóa đúng ô theo vai trò; không có lãnh đạo thì như cũ (H1+H7)', bang(kqKhoa, [...kVt, ...kVt, 'trichYeu,nguoiXL,yKien', 'trichYeu,nguoiXL,hanXL,yKien', 'trichYeu,nguoiXL,hanXL,yKien,trangThai', 'trichYeu']), kqKhoa);
+  me = { ...vaiTruoc, role: 'canbo' }; names = NLD;
+  const kCb = truongKhoa(dt);
+  kt('H1+H7: canbo khóa soDen/trichYeu/doMat, khóa trangThai khi choYK, mở ketQua/ghiChu', ['soDen', 'trichYeu', 'doMat', 'trangThai', 'hanXL', 'nguoiXL', 'yKien'].every(k => kCb.includes(k)) && ['ketQua', 'ghiChu'].every(k => !kCb.includes(k)), kCb);
   names = NLD; me = { ...vaiTruoc, role: 'lanhdao' }; data = [dt, dy, cuVb, { ...dt, id: 3, trangThai: 'Đã xử lý' }]; loc('#fTT', '');
   $('#fTT').innerHTML += '<option value="__choYK"></option><option value="__baoCao"></option>'; $('#fTT').value = '__choYK';
   kt('Lọc "Chờ cho ý kiến": đã trình, chưa có ý kiến, chưa xử lý xong', bang(filtered().map(r => r.id), [1]), filtered().map(r => r.id));
@@ -355,7 +362,7 @@ async function chay(){
   // --- Danh mục hồ sơ ---
   document.body.insertAdjacentHTML('beforeend', '<dialog id="dlgHS"><b id="hsDem"></b><table><tbody id="hsRows"></tbody></table><div id="hsVb"></div></dialog>');
   const taoHs = new Function('$', 'esc', 'fmt', 'soChu', 'khoaTen', 'iconHtml', 'laVanThu', 'loadNames', 'render', 'toast', 'api',
-    'let data = [], hoSo = [], hsXem = "hs-a", inTu; const inMucLuc = h => { inTu = h.vb.length; };' + MA_HS + ';return { reload, soDong: () => document.querySelectorAll("#hsVb tbody tr").length, soIn: () => { $("#hsMucLuc").click(); return inTu; } }');
+    'let data = [], hoSo = [], hsXem = "hs-a", inTu, me = { username: "u" }, reloadSeq = 0; const inMucLuc = h => { inTu = h.vb.length; };' + MA_HS + ';return { reload, soDong: () => document.querySelectorAll("#hsVb tbody tr").length, soIn: () => { $("#hsMucLuc").click(); return inTu; } }');
   let so2 = 'HS-A';
   const bangHs = taoHs($, esc, fmt, soChu, khoaTen, () => '', () => true, async () => {}, () => {}, () => {}, async () => [vb(1, { hoSo: 'HS-A' }), vb(2, { hoSo: so2 })]);
   $('#dlgHS').showModal(); await bangHs.reload();
@@ -438,11 +445,11 @@ async function chay(){
   // Kiểm tra openView: cập nhật viewBackStack sau await (lỗi tải không làm hỏng stack / curViewId)
   const maOpenView = INDEX_HTML.slice(INDEX_HTML.indexOf('async function openView('), INDEX_HTML.indexOf('// Đơn vị/người xử lý:', INDEX_HTML.indexOf('async function openView(')));
   const testView = new Function('api', 'loadNames', 'toast', 'me', 'LABELS', 'WIDE', 'TWO', 'BAO_CAO', 'NHAC', 'deadlineInfo', 'choYK', 'laBaoCao', 'badgeTT', 'badgeHan', 'veGiaHan', 'veXuLy', 'done', 'chuaGiao', 'chuNhac', 'fmt', 'fmtStamp', 'fmtTime', 'size', 'esc', 'iconHtml', 'iconLbl', 'ganYKien', 'capNhatNutGhim', 'choDuyet', 'laVanThu', 'coLanhDao', 'dsLanhDao', 'boDau', 'chuTim', 'data', 'ganXemThem', 'document', '$',
-    'let viewBackStack = [], curViewId = 10;' + maOpenView + ';return { openView, st: () => ({ curViewId, stack: [...viewBackStack] }), setSt: (id, arr) => { curViewId = id; viewBackStack = [...arr]; } };');
+    'let viewBackStack = [], curViewId = 10, viewSeq = 0;' + maOpenView + ';return { openView, st: () => ({ curViewId, stack: [...viewBackStack] }), setSt: (id, arr) => { curViewId = id; viewBackStack = [...arr]; } };');
   const dView = document.createElement('div'); dView.innerHTML = '<dialog id="dlgView"><div id="viewBody"></div><button id="viewPhieu"></button><button id="viewTrinh"></button><button id="viewEdit"></button><button id="viewDel"></button><button id="viewGhim"></button></dialog>';
   document.body.append(dView);
-  let failId = 20;
-  const tv = testView(async (m, u) => { if (u === '/api/docs/' + failId) throw Object.assign(new Error('404'), { status: 404 }); const id = +u.split('/').pop(); return { id, soDen: id, nam: 2026, lienKet: [], files: [] }; },
+  let failId = 20, failStatus = 404;
+  const tv = testView(async (m, u) => { if (u === '/api/docs/' + failId) throw Object.assign(new Error(String(failStatus)), { status: failStatus }); const id = +u.split('/').pop(); return { id, soDen: id, nam: 2026, lienKet: [], files: [] }; },
     async () => [], () => {}, { role: 'vanthu', username: 'vt', fullname: 'Văn Thư' }, {}, [], [], [], {}, () => null, () => false, () => false, () => '', () => '', () => '', () => '', () => false, () => false, () => '', () => '', () => '', () => '', () => '', esc, () => '', () => '', () => {}, () => {}, () => null, () => true, () => false, () => [], boDau, () => '', [], () => {}, dView, s => dView.querySelector(s));
   const okFailLink = await tv.openView(20, { fromLink: true });
   const stSauLoiLink = tv.st();
@@ -452,28 +459,70 @@ async function chay(){
   failId = 0;
   const okLink = await tv.openView(20, { fromLink: true });
   const stSauLink = tv.st();
-  failId = 10;
+  failId = 10; failStatus = 500;
   dView.querySelector('#btnViewBack')?.click();
   await new Promise(r => setTimeout(r, 20));
-  const stSauBackLoi = tv.st();
+  const stSauBack500 = tv.st();
+  failId = 10; failStatus = 404;
+  dView.querySelector('#btnViewBack')?.click();
+  await new Promise(r => setTimeout(r, 20));
+  const stSauBack404 = tv.st();
+  const conNutSau404 = !!dView.querySelector('#btnViewBack');
   failId = 0;
-  dView.querySelector('#btnViewBack')?.click();
-  await new Promise(r => setTimeout(r, 20));
-  const stSauBackOk = tv.st();
-  const conNutSau2 = !!dView.querySelector('#btnViewBack');
   dView.querySelector('#btnViewBack')?.click();
   await new Promise(r => setTimeout(r, 20));
   const stSauBackHet = tv.st();
   const conNutSauHet = !!dView.querySelector('#btnViewBack');
   dView.remove();
-  kt('openView: lỗi tải không đẩy/xóa viewBackStack; nút Quay lại chỉ pop khi tải thành công và ẩn khi hết stack',
+  kt('openView: lỗi tải không đẩy/xóa stack; nút Quay lại giữ khi 500, pop mục hỏng khi 404 và ẩn khi hết stack',
     okFailLink === false && stSauLoiLink.curViewId === 10 && bang(stSauLoiLink.stack, [])
     && okFailReset === false && stSauLoiReset.curViewId === 10 && bang(stSauLoiReset.stack, [5])
     && okLink === true && stSauLink.curViewId === 20 && bang(stSauLink.stack, [5, 10])
-    && stSauBackLoi.curViewId === 20 && bang(stSauBackLoi.stack, [5, 10])
-    && stSauBackOk.curViewId === 10 && bang(stSauBackOk.stack, [5]) && conNutSau2 === true
+    && stSauBack500.curViewId === 20 && bang(stSauBack500.stack, [5, 10])
+    && stSauBack404.curViewId === 20 && bang(stSauBack404.stack, [5]) && conNutSau404 === true
     && stSauBackHet.curViewId === 5 && bang(stSauBackHet.stack, []) && conNutSauHet === false,
-    { okFailLink, stSauLoiLink, okFailReset, stSauLoiReset, okLink, stSauLink, stSauBackLoi, stSauBackOk, conNutSau2, stSauBackHet, conNutSauHet });
+    { okFailLink, stSauLoiLink, okFailReset, stSauLoiReset, okLink, stSauLink, stSauBack500, stSauBack404, conNutSau404, stSauBackHet, conNutSauHet });
+
+  // --- Hồi quy QA Wave B: H2, H4, L5 ---
+  const locKhung = p => { const fr = { src: '' }; new Function('dau', 'location', 'fr', MA_LOC_KHUNG)(p, { origin: 'http://localhost:8080' }, fr); return fr.src; };
+  kt('H2: /khung/ chặn URL mã hóa /%6bhung/, /khung%2f, /%256bhung/, lỗi giải mã; cho qua đường dẫn thường',
+    bang(['/%6bhung/', '/khung%2f', '/%256bhung/', '/%E0%A4%A', '/huong-dan/?a=b'].map(locKhung),
+      ['/', '/', '/', '/', 'http://localhost:8080/huong-dan/?a=b']),
+    ['/%6bhung/', '/khung%2f', '/%256bhung/', '/%E0%A4%A', '/huong-dan/?a=b'].map(locKhung));
+
+  const errRowMax = await nem(() => xlsx({ 'xl/worksheets/sheet1.xml': '<worksheet ' + SO + '><sheetData><row r="99999999"><c r="A1"><v>1</v></c></row></sheetData></worksheet>' }));
+  const errBadRef = await nem(() => xlsx({ 'xl/worksheets/sheet1.xml': '<worksheet ' + SO + '><sheetData><row r="1"><c r="a1"><v>1</v></c></row></sheetData></worksheet>' }));
+  const errBadRef2 = await nem(() => xlsx({ 'xl/worksheets/sheet1.xml': '<worksheet ' + SO + '><sheetData><row r="1"><c r="AAAA1"><v>1</v></c></row></sheetData></worksheet>' }));
+  const badZip = new Uint8Array(64), bdv = new DataView(badZip.buffer);
+  bdv.setUint32(64 - 22, 0x06054b50, true);
+  bdv.setUint16(64 - 22 + 10, 1, true);
+  bdv.setUint32(64 - 22 + 16, 0, true);
+  bdv.setUint32(0, 0x02014b50, true);
+  bdv.setUint16(28, 999, true);
+  const errZipOob = await nem(() => giaiNenXlsx(badZip.buffer));
+  kt('H4: docTrangTinh chặn row=99999999 & ref sai; giaiNenXlsx chặn ZIP lệch biên',
+    /50\.000/.test(errRowMax) && /không hợp lệ/.test(errBadRef) && /không hợp lệ/.test(errBadRef2) && /không hợp lệ/.test(errZipOob),
+    { errRowMax, errBadRef, errBadRef2, errZipOob });
+
+  const dLoiHan = dong('88/CV', 'Sở X', 'Hạn trước ngày BH', '10/05/2026');
+  dLoiHan[dau.indexOf('Hạn xử lý')] = '09/05/2026';
+  data = [];
+  const pLoiHan = phanTichNhap([dau, dLoiHan])[0];
+  const mapL5 = LH ? LH.tinhSuKienNgay([
+    vb(10, { hanXL: '2026-02-31' }),
+    vb(5, { nam: 2026, hanXL: '2026-06-01' }),
+    vb(99, { nam: 2025, hanXL: '2026-06-01' }),
+    vb(2, { nam: 2026, hanXL: '2026-06-01' })
+  ]) : new Map();
+  const sortL5 = (mapL5.get('2026-06-01') || []).map(x => x.nam + '/' + x.soDen);
+  const xeSur = xe('a'.repeat(32766) + '\uD83D\uDE00');
+  kt('L5: ngayNhap neo $, phanTichNhap chặn hanXL<ngayVB, lich-han bỏ 2026-02-31 & xếp nam->soDen, xe() không cắt đôi surrogate',
+    ngayNhap('2026-12-05abc') === null
+    && pLoiHan.loi.some(x => /trước Ngày ban hành/.test(x))
+    && !mapL5.has('2026-02-31')
+    && bang(sortL5, ['2025/99', '2026/2', '2026/5'])
+    && xeSur.length === 32766,
+    { nn: ngayNhap('2026-12-05abc'), pLoi: pLoiHan.loi, has0231: mapL5.has('2026-02-31'), sortL5, xeLen: xeSur.length });
 }
 chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
 `;
@@ -486,6 +535,7 @@ const trang = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <script>const HD = ${chuoiJs(hdNoiDung)}, INDEX_HTML = ${chuoiJs(html)}, MENU_KHAC = ${menuKhac}, CONG_CU = ${congCu}, DUOC_THAY = ${duocThay};
 ${hdLoc}
 const ROI_FORM = new Function('cuaSoCon', ${chuoiJs(maRoiForm)} + ';return roiForm')(() => window);
+const MA_LOC_KHUNG = ${chuoiJs(maLocKhung)};
 const O_TIP = ${chuoiJs(oTip)}, LIEN_HE = new Function('esc', ${chuoiJs(maLienHe)} + ';return value')(s => s);
 const MA_MD = ${chuoiJs(maMacDinh)}, MA_LUU = ${chuoiJs(maLuu)}, MA_LOAI = ${chuoiJs(lay('loaiCombo'))}, MA_HS = ${chuoiJs(['reload', 'gomHoSo', 'veHoSo'].map(lay).join('\n'))},
   TRANG_O = ${chuoiJs(trangO)}, MA_GIAN = ${chuoiJs(maGian)}, MA_KIEM = ${chuoiJs(lay('kiemBanMoi'))}, MA_MO = ${chuoiJs(lay('moTheoDiaChi'))};${thu.replace('async function chay(){', () => [...new Set(HAM)].map(lay).join('\n') + '\n' + ma.match(/^window\.addEventListener\('beforeunload'.*$/m)[0] + '\nasync function chay(){')}</script></body></html>`;
