@@ -1001,6 +1001,49 @@ try {
   SuaCsdl "INSERT INTO files(docId,name,size,uploadedAt,path,noiDung) WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c WHERE x<400) SELECT $idp,'lon'||x||'.pdf',1,'2026-01-01 00:00:00','khong-co',replace(hex(zeroblob(150000)),'00','ab') FROM c"
   $p.Refresh(); $r0 = $p.PeakWorkingSet64; $dh = [Diagnostics.Stopwatch]::StartNew(); $r = Api $ad GET '/api/docs/tim-tep?q=khongcochunay'; $ms = $dh.ElapsedMilliseconds; $p.Refresh(); $mb = [int](($p.PeakWorkingSet64 - $r0) / 1MB)
   Check ($r.code -eq 200 -and $mb -lt 120) "tìm trong 400 tệp PDF dài: không nạp hết vào bộ nhớ (thêm $mb MB, $ms ms)"
+
+  Nhom 'Đợt 1.1: Trình đích danh Lãnh đạo'
+  Check ((Api $ad POST '/api/users' @{ username = 'tst_ld_1'; fullname = 'Lãnh Đạo Một'; password = $pw; role = 'lanhdao' }).code -eq 200) 'tạo tst_ld_1'
+  Check ((Api $ad POST '/api/users' @{ username = 'tst_ld_2'; fullname = 'Lãnh Đạo Hai'; password = $pw; role = 'lanhdao' }).code -eq 200) 'tạo tst_ld_2'
+  $dsU = @((Api $ad GET '/api/users').json)
+  $ld1Id = ($dsU | Where-Object { $_.username -eq 'tst_ld_1' }).id
+  $ld2Id = ($dsU | Where-Object { $_.username -eq 'tst_ld_2' }).id
+  $ld1 = Phien; [void](Api $ld1 POST '/api/login' @{ username = 'tst_ld_1'; password = $pw })
+  $ld2 = Phien; [void](Api $ld2 POST '/api/login' @{ username = 'tst_ld_2'; password = $pw })
+  $r = Api $ad POST '/api/docs' @{ soDen = 970; ngayDen = $nay; soKyHieu = '970/T'; coQuan = 'X'; trichYeu = 'Trình đích danh LD1'; trinhCho = 'tst_ld_1' }
+  $idTd = $r.json.id
+  $gTd = (Api $ad GET "/api/docs/$idTd").json
+  Check ($r.code -eq 200 -and $gTd.trinhCho -eq 'tst_ld_1' -and $gTd.trinhChoTen -eq 'Lãnh Đạo Một') 'vào sổ với trinhCho=tst_ld_1: GET /api/docs/{id} trả trinhCho và trinhChoTen đúng'
+  Check ((@((Api $ad GET '/api/docs').json | Where-Object { $_.id -eq $idTd })[0].trinhCho) -eq 'tst_ld_1') 'GET /api/docs trả trinhCho'
+  Check ((Chuong $ld1 'trinh' $idTd) -eq 1 -and (Chuong $ld2 'trinh' $idTd) -eq 0) 'chuông: chỉ tst_ld_1 có thông báo trinh, tst_ld_2 không có'
+  Check ((Api $ad POST '/api/docs' @{ soDen = 971; ngayDen = $nay; soKyHieu = '971/T'; coQuan = 'X'; trichYeu = 'Sai vai trò'; trinhCho = 'quantri' }).code -eq 400) 'trinhCho trỏ tài khoản không phải lanhdao -> 400'
+  Check ((Api $ad POST '/api/users' @{ username = 'tst_ld_9'; fullname = 'Lãnh Đạo Khóa'; password = $pw; role = 'lanhdao' }).code -eq 200) 'tạo tst_ld_9 để khóa thử'
+  $ld9Id = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_ld_9' }).id
+  [void](Api $ad PUT "/api/users/$ld9Id" @{ active = $false })
+  Check ((Api $ad POST '/api/docs' @{ soDen = 972; ngayDen = $nay; soKyHieu = '972/T'; coQuan = 'X'; trichYeu = 'LD bị khóa'; trinhCho = 'tst_ld_9' }).code -eq 400) 'trinhCho trỏ lãnh đạo bị khóa -> 400'
+  [void](Api $ad DELETE "/api/users/$ld9Id")
+  $r = Api $ld2 PUT "/api/docs/$idTd" @{ yKien = 'LD2 cho ý kiến thay' }
+  Check ($r.code -eq 200 -and $r.json.ykBoi -eq 'tst_ld_2' -and $r.json.trinhCho -eq 'tst_ld_1') 'tst_ld_2 vẫn cho ý kiến thay được, giữ nguyên trinhCho=tst_ld_1'
+  $r = Api $ad POST "/api/docs/$idTd/trinh" @{ trinhCho = 'tst_ld_2' }
+  Check ($r.code -eq 200 -and $r.json.trinhCho -eq 'tst_ld_2' -and $r.json.trinhChoTen -eq 'Lãnh Đạo Hai') 'POST /api/docs/{id}/trinh với trinhCho=tst_ld_2'
+  Check ((Chuong $ld2 'trinh' $idTd) -eq 1 -and (Chuong $ld1 'trinh' $idTd) -eq 0) 'chuông sau trình lại: chuyển sang tst_ld_2, không báo tst_ld_1'
+  [void](Api $ad PUT "/api/users/$ld2Id" @{ active = $false })
+  $gTd = (Api $ad GET "/api/docs/$idTd").json
+  Check ((-not $gTd.trinhCho) -and (Chuong $ld1 'trinh' $idTd) -eq 1) 'khóa tst_ld_2: văn bản tự mở trinhCho rỗng, xuất hiện trên chuông tst_ld_1'
+  $r = Api $ad PUT "/api/docs/$idTd" @{ trinhCho = 'tst_ld_1' }
+  Check ($r.code -eq 200 -and $r.json.trinhCho -eq 'tst_ld_1') 'PUT /api/docs/{id} chỉ đổi trinhCho khi đang chờ ý kiến'
+  [void](Api $ad PUT "/api/users/$ld1Id" @{ username = 'tst_ld_3' })
+  $gTd = (Api $ad GET "/api/docs/$idTd").json
+  Check ($gTd.trinhCho -eq 'tst_ld_3' -and $gTd.trinhChoTen -eq 'Lãnh Đạo Một') 'đổi username tst_ld_1 -> tst_ld_3: trinhCho tự đổi theo'
+  Stop-Process -Id $p.Id -Force; $p.WaitForExit()
+  $boCot = $false; try { SuaCsdl 'ALTER TABLE docs DROP COLUMN trinhCho'; $boCot = $true } catch {}
+  ChayLai
+  $r = Api $ad GET "/api/docs/$idTd"
+  $r2 = Api $ad POST '/api/docs' @{ soDen = 973; ngayDen = $nay; soKyHieu = '973/T'; coQuan = 'X'; trichYeu = 'Sau nâng cấp CSDL'; trinhCho = 'tst_ld_3' }
+  Check ($boCot -and $r.code -eq 200 -and $r2.code -eq 200 -and $r2.json.trinhCho -eq 'tst_ld_3') 'CSDL cũ thiếu cột trinhCho: InitSchema tự bổ sung, API chạy bình thường'
+  [void](Api $ad DELETE "/api/users/$ld1Id")
+  [void](Api $ad DELETE "/api/users/$ld2Id")
+  Check (-not (Api $ad GET "/api/docs/$($r2.json.id)").json.trinhCho) 'xóa lãnh đạo đang được trình: văn bản tự mở trinhCho rỗng'
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}
