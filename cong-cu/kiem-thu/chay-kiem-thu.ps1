@@ -1850,6 +1850,18 @@ try {
   Check ((Api $ad PUT '/api/danh-muc' @{ coQuan = @(@{ bad = 1 }); nguoiKy = @(); yKienMau = @() }).code -eq 400) 'L2: PUT /api/danh-muc chặn mục không phải chuỗi -> 400'
   Check ((Api $ad POST '/api/bo-loc' @{ ten = 'Lọc lỗi'; cauHinh = @{ q = @{ nested = 1 } } }).code -eq 400) 'L2: POST /api/bo-loc chặn giá trị cấu hình lồng object -> 400'
 
+  # Hồi quy QA Vòng 2 (Gói A): R2-M2, R2-L1, R2-L3
+  $qaDocE = (Api $ad POST '/api/docs' @{ soDen = 4905; ngayDen = $nay; soKyHieu = '4905/QA-E'; coQuan = 'CQ QA'; trichYeu = 'VB kiểm tra khóa trangThai rỗng' }).json.id
+  [void](Api $qaLd1 PUT "/api/docs/$qaDocE" @{ nguoiXL = 'Cán Bộ QA Một'; trangThai = 'Đang xử lý' })
+  [void](Api $ad POST "/api/docs/$qaDocE/trinh" @{ trinhCho = 'tst_qald_1' })
+  $rBypassTt = Api $qaCb1 PUT "/api/docs/$qaDocE" @{ trangThai = '' }
+  $dEAfter = (Api $ad GET "/api/docs/$qaDocE").json
+  Check ($rBypassTt.code -eq 403 -and $dEAfter.trangThai -eq 'Đang xử lý') 'R2-M2: gửi trangThai rỗng khi đang ChoYKien bị chặn 403, không đổi về Chờ xử lý'
+  $cleanName = $asmS.GetType('App').GetMethod('CleanName', [Reflection.BindingFlags]'NonPublic,Static')
+  $cnBidi = $cleanName.Invoke($null, @("baocao" + [char]0x202E + "fdp.docx"))
+  Check ($cnBidi -ceq 'baocaofdp.docx') 'R2-L1: CleanName lọc bỏ ký tự đảo chiều Unicode Bidi (U+202E)'
+  Check ((Api $ad POST '/api/backup/noi-them' @{ path = 'D:' }).code -eq 400) 'R2-L3: DatNoiThem từ chối đường dẫn tương đối theo ổ đĩa (D:)'
+
   [void](Api $ad DELETE "/api/users/$qaCb1Id")
   [void](Api $ad DELETE "/api/users/$qaCb2Id")
   [void](Api $ad DELETE "/api/users/$qaLd1Id")

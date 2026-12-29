@@ -454,6 +454,7 @@ static class KhayMayTram
             f.CancelButton = btnCancel;
 
             bool dangGui = false;
+            f.FormClosing += (s, e) => { if (dangGui) e.Cancel = true; };
             btnOk.Click += (s, e) =>
             {
                 if (dangGui) return;
@@ -467,6 +468,7 @@ static class KhayMayTram
                 }
                 dangGui = true;
                 btnOk.Enabled = false;
+                btnCancel.Enabled = false;
                 txtUser.Enabled = false;
                 txtPw.Enabled = false;
                 lbErr.Text = "Đang đăng nhập...";
@@ -477,7 +479,15 @@ static class KhayMayTram
                     var d = GoiDangNhap(url, un, pw, out err);
                     try
                     {
-                        if (f.IsDisposed || !f.IsHandleCreated) return;
+                        if (f.IsDisposed || !f.IsHandleCreated)
+                        {
+                            if (d != null)
+                            {
+                                string tok = Str(d, "token");
+                                if (tok.Length > 0) GoiThuHoi(url, tok);
+                            }
+                            return;
+                        }
                         f.BeginInvoke((Action)(() =>
                         {
                             dangGui = false;
@@ -489,6 +499,7 @@ static class KhayMayTram
                                 return;
                             }
                             btnOk.Enabled = true;
+                            btnCancel.Enabled = true;
                             txtUser.Enabled = true;
                             txtPw.Enabled = true;
                             lbErr.ForeColor = Color.FromArgb(185, 28, 28);
@@ -805,10 +816,13 @@ static class KhayMayTram
                             DatTooltip(ni, "Nhắc việc Quản lý văn bản – " + fullname);
                         }
                         bool daHienMoi = false;
-                        if (soMoi > 0 && mucMoiNhat.Length > 0 && !daBaoSet.Contains(mucMoiNhat))
+                        if (soMoi > 0 && (thuCong || (mucMoiNhat.Length > 0 && !daBaoSet.Contains(mucMoiNhat))))
                         {
-                            if (daBaoSet.Count >= 200) daBaoSet.Clear();
-                            daBaoSet.Add(mucMoiNhat);
+                            if (mucMoiNhat.Length > 0)
+                            {
+                                if (daBaoSet.Count >= 200) daBaoSet.Clear();
+                                daBaoSet.Add(mucMoiNhat);
+                            }
                             daHienMoi = true;
                             string nd = "Bạn có " + soMoi + " thông báo mới"
                                 + (choYKien > 0 ? " (gồm " + choYKien + " văn bản trình chờ ý kiến)" : "")

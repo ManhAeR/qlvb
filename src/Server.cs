@@ -1366,7 +1366,8 @@ static class App
                 {
                     foreach (var row in ls)
                     {
-                        if (S(row["action"]) == "Liên kết văn bản")
+                        string act = S(row["action"]);
+                        if (act == "Liên kết văn bản" || act == "Xóa liên kết văn bản")
                         {
                             string det = S(row["detail"]);
                             if (!Regex.IsMatch(det, @"→ #\d+$"))
@@ -2041,12 +2042,12 @@ static class App
             if (un != oldUn)
             {
                 // văn bản và tệp đính kèm ghi người tạo/sửa theo tên đăng nhập -> chuyển sang tên mới
-                db.Exec("UPDATE docs SET taoBoi=? WHERE taoBoi=?", un, oldUn);
-                db.Exec("UPDATE docs SET capNhatBoi=? WHERE capNhatBoi=?", un, oldUn);
-                db.Exec("UPDATE files SET uploadedBy=? WHERE uploadedBy=?", un, oldUn);
-                db.Exec("UPDATE docs SET xoaBoi=? WHERE xoaBoi=?", un, oldUn);
-                db.Exec("UPDATE y_kien SET username=? WHERE username=?", un, oldUn);   // vẫn tự xóa được ý kiến của mình
-                db.Exec("UPDATE OR IGNORE doc_xem SET username=? WHERE username=?", un, oldUn);   // vẫn tính "Đã xem"
+                db.Exec("UPDATE docs SET taoBoi=? WHERE taoBoi=? COLLATE NOCASE", un, oldUn);
+                db.Exec("UPDATE docs SET capNhatBoi=? WHERE capNhatBoi=? COLLATE NOCASE", un, oldUn);
+                db.Exec("UPDATE files SET uploadedBy=? WHERE uploadedBy=? COLLATE NOCASE", un, oldUn);
+                db.Exec("UPDATE docs SET xoaBoi=? WHERE xoaBoi=? COLLATE NOCASE", un, oldUn);
+                db.Exec("UPDATE y_kien SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);   // vẫn tự xóa được ý kiến của mình
+                db.Exec("UPDATE OR IGNORE doc_xem SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);   // vẫn tính "Đã xem"
                 db.Exec("UPDATE gia_han SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);   // lịch sử gia hạn vẫn hiện họ tên
                 db.ExecPhu("UPDATE OR IGNORE ghim SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);
                 db.ExecPhu("UPDATE bo_loc SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);
@@ -2101,20 +2102,20 @@ static class App
             db.ExecPhu("DELETE FROM tram_token WHERE userId=?", id);
             db.Exec("DELETE FROM users WHERE id=?", id);
             // "Đã xem" gắn theo tên đăng nhập: xóa đi để tài khoản tạo sau trùng tên đăng nhập không được tính là đã xem
-            db.Exec("DELETE FROM doc_xem WHERE username=?", u["username"]);
+            db.Exec("DELETE FROM doc_xem WHERE username=? COLLATE NOCASE", u["username"]);
             db.ExecPhu("DELETE FROM ghim WHERE username=? COLLATE NOCASE", u["username"]);
             db.ExecPhu("DELETE FROM bo_loc WHERE username=? COLLATE NOCASE", u["username"]);
             // Ý kiến của người bị xóa: ghi họ tên kèm "(đã xóa tài khoản)" thay cho tên đăng nhập -> tài khoản tạo sau trùng
             // tên đăng nhập không hiện là người viết và không xóa được (quản trị viên vẫn xóa được)
-            db.Exec("UPDATE y_kien SET username=? WHERE username=?", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
+            db.Exec("UPDATE y_kien SET username=? WHERE username=? COLLATE NOCASE", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
             db.Exec("UPDATE gia_han SET username=? WHERE username=? COLLATE NOCASE", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
-            db.Exec("UPDATE files SET uploadedBy=? WHERE uploadedBy=?", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
+            db.Exec("UPDATE files SET uploadedBy=? WHERE uploadedBy=? COLLATE NOCASE", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
             db.Exec("DELETE FROM xin_gia_han WHERE duyetLuc IS NULL AND username=? COLLATE NOCASE", u["username"]);   // không còn ai chờ trả lời
             db.Exec("UPDATE docs SET trinhCho='', trinhLuc=? WHERE trinhCho=? COLLATE NOCASE AND IFNULL(trinhLuc,'')<>'' AND IFNULL(ykLuc,'')='' AND IFNULL(trangThai,'') NOT IN ('Đã xử lý','Lưu hồ sơ')", Now(), u["username"]);
             foreach (var c in COT_TAI_KHOAN)
                 db.Exec("UPDATE " + c[0] + " SET " + c[1] + "=? WHERE " + c[1] + "=? COLLATE NOCASE", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
             foreach (var c in new[] { "taoBoi", "capNhatBoi", "xoaBoi" })
-                db.Exec("UPDATE docs SET " + c + "=? WHERE " + c + "=?", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
+                db.Exec("UPDATE docs SET " + c + "=? WHERE " + c + "=? COLLATE NOCASE", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
             // Quyền xem văn bản tính theo họ tên trong "Đơn vị/người xử lý": đổi họ tên của người bị xóa thành
             // "<họ tên> (đã xóa tài khoản)" -> tài khoản tạo sau trùng họ tên không tự thấy văn bản đã giao cho người cũ
             int n = RenameAssignee(S(u["fullname"]), S(u["fullname"]).Trim() + " (đã xóa tài khoản)", id, S(me["username"]));
@@ -2373,18 +2374,28 @@ static class App
         {
             try
             {
+                long phien = Interlocked.Read(ref phienKhoiPhuc);
                 foreach (var f in db.Query("SELECT id, noiDung FROM files WHERE (noiDung IS NULL OR noiDung=?) AND lower(name) LIKE '%.pdf'", DANG_DOC_1))
                 {
+                    if (Interlocked.Read(ref phienKhoiPhuc) != phien) return;
                     long id = (long)f["id"];
                     string chu = "";
-                    db.ExecPhu("UPDATE files SET noiDung=? WHERE id=?", f["noiDung"] == null ? DANG_DOC_1 : DANG_DOC_2, id);
+                    lock (db.Lock)
+                    {
+                        if (Interlocked.Read(ref phienKhoiPhuc) != phien) return;
+                        db.ExecPhu("UPDATE files SET noiDung=? WHERE id=?", f["noiDung"] == null ? DANG_DOC_1 : DANG_DOC_2, id);
+                    }
                     try
                     {
                         string p = FilePath(id);
                         if (File.Exists(p) && new FileInfo(p).Length <= 50L * 1024 * 1024) chu = PdfText.Extract(File.ReadAllBytes(p));
                     }
                     catch (Exception e) { Log("Không đọc được chữ trong tệp đính kèm #" + id + ": " + e.Message); }
-                    db.ExecPhu("UPDATE files SET noiDung=? WHERE id=?", chu, id);
+                    lock (db.Lock)
+                    {
+                        if (Interlocked.Read(ref phienKhoiPhuc) != phien) return;
+                        db.ExecPhu("UPDATE files SET noiDung=? WHERE id=?", chu, id);
+                    }
                 }
             }
             catch (Exception e) { Log("Lỗi đọc chữ tệp PDF: " + e.Message); }
@@ -2751,7 +2762,7 @@ static class App
         {
             if (!b.ContainsKey(f)) continue;
             string moi = S(b[f]).Trim(), cu = old == null ? "" : S(old[f]);
-            if (moi == cu || (f == "trangThai" && (moi.Length == 0 || (old == null && moi == "Chờ xử lý")))) continue;
+            if (moi == cu || (f == "trangThai" && old == null && (moi.Length == 0 || moi == "Chờ xử lý"))) continue;
             throw new HttpError(403, role == "canbo"
                 ? (f == "hanXL" ? "Hạn xử lý do lãnh đạo quyết định: hãy bấm \"Xin gia hạn\" trong Chi tiết văn bản"
                     : f == "trangThai" ? "Văn bản đang chờ lãnh đạo cho ý kiến: không thể đổi trạng thái trước khi lãnh đạo cho ý kiến"
@@ -3577,6 +3588,7 @@ static class App
         // Không dùng Path.GetFileName: trên .NET Framework nó báo lỗi khi tên có " < > | (tệp từ máy không phải Windows)
         n = (n ?? "").Replace('/', '\\');
         n = n.Substring(n.LastIndexOf('\\') + 1);
+        n = Regex.Replace(n, @"[\u200E\u200F\u202A-\u202E\u2066-\u2069]", "");   // chặn ký tự đảo chiều Unicode Bidi giả mạo đuôi tệp
         foreach (char c in Path.GetInvalidFileNameChars()) n = n.Replace(c, '_');
         n = Regex.Replace(n.Trim(), @"[\s.]+$", "");   // Windows tự bỏ dấu chấm / khoảng trắng cuối: "virus.exe." mở ra vẫn là virus.exe. Bỏ mọi loại khoảng trắng cùng lúc: gọi lại lần nữa không ra tên khác
         if (n.Length == 0) n = "tep-dinh-kem";
@@ -3606,6 +3618,7 @@ static class App
             File.WriteAllBytes(full, data);
             return db.Tran(() =>   // dòng tệp và nhật ký cùng có hoặc cùng không
             {
+                EnsureDocAccess(u, docId);
                 var dRows = db.Query("SELECT doMat FROM docs WHERE id=? AND xoaLuc IS NULL", docId);
                 if (dRows.Count == 0)
                     throw new HttpError(404, "Không tìm thấy văn bản (có thể vừa bị xóa)");
@@ -4183,9 +4196,11 @@ static class App
 
     static string DatNoiThem(string p)
     {
+        string raw = (p ?? "").Trim();
+        if (raw.Length == 2 && raw[1] == ':') throw new HttpError(400, "Hãy ghi đầy đủ đường dẫn thư mục (VD: D:\\ hoặc D:\\SaoLuu)");
         string full;
-        try { full = Path.GetFullPath(p.Trim()); } catch { throw new HttpError(400, "Đường dẫn thư mục không hợp lệ"); }
-        if (!Path.IsPathRooted(p.Trim()) || full.StartsWith("\\\\")) throw new HttpError(400, "Hãy chọn một thư mục trên ổ đĩa của máy chủ (VD: D:\\ hoặc ổ USB)");
+        try { full = Path.GetFullPath(raw); } catch { throw new HttpError(400, "Đường dẫn thư mục không hợp lệ"); }
+        if (!Path.IsPathRooted(raw) || full.StartsWith("\\\\")) throw new HttpError(400, "Hãy chọn một thư mục trên ổ đĩa của máy chủ (VD: D:\\ hoặc ổ USB)");
         if (!Directory.Exists(full)) throw new HttpError(400, "Không tìm thấy thư mục: " + full);
         string goc = Path.GetFullPath(root).TrimEnd('\\') + "\\";
         if ((full.TrimEnd('\\') + "\\").StartsWith(goc, StringComparison.OrdinalIgnoreCase))
@@ -4678,7 +4693,7 @@ static class App
             lock (db.Lock)                        // yêu cầu khác chờ tới khi dữ liệu khôi phục đã đủ cột / bảng
             {
                 db.RestoreFrom(src);
-                phienKhoiPhuc = DateTime.Now.Ticks;
+                Interlocked.Exchange(ref phienKhoiPhuc, DateTime.Now.Ticks);
                 src.Close(); src = null;
                 InitSchema();                     // bản sao lưu cũ: bổ sung cột/bảng còn thiếu
                 db.Exec("DELETE FROM sessions");  // mọi người đăng nhập lại theo dữ liệu vừa khôi phục
