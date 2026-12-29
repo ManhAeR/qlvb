@@ -1093,6 +1093,41 @@ try {
   $lkC = @((Api $cbLk GET "/api/docs/$idC").json.lienKet | Where-Object { $_.docId -eq $idA })
   Check ($rLkCb.code -eq 200 -and $lkC.Count -eq 1 -and $lkC[0].nhan -eq 'Bị thay thế bởi') 'canbo tạo liên kết Thay thế giữa 2 VB được giao; chiều đến nhãn Bị thay thế bởi'
   Check ((Api $cbLk DELETE "/api/lien-ket/$lkCbId").code -eq 200) 'người tạo (canbo) tự xóa liên kết của mình -> 200'
+
+  Nhom 'Đợt 1.3: Ghim văn bản theo dõi'
+  $idG1 = (Api $vtLk POST '/api/docs' @{ soDen = 990; ngayDen = $nay; soKyHieu = '990/GH'; coQuan = 'X'; trichYeu = 'VB ghim 1' }).json.id
+  $idG2 = (Api $vtLk POST '/api/docs' @{ soDen = 991; ngayDen = $nay; soKyHieu = '991/GH'; coQuan = 'X'; trichYeu = 'VB ghim 2 của CB'; nguoiXL = 'Cán Bộ Thử' }).json.id
+  $etGhim = (Api $ad GET '/api/docs').headers['ETag']
+  $rG1 = Api $vtLk POST "/api/docs/$idG1/ghim" @{ ghim = $true }
+  $dsVtG = Api $vtLk GET '/api/ghim'
+  Check ($rG1.code -eq 200 -and $rG1.json.ok -eq $true -and @($rG1.json.ids | Where-Object { $_ -eq $idG1 }).Count -eq 1 -and $dsVtG.code -eq 200 -and @($dsVtG.json | Where-Object { $_ -eq $idG1 }).Count -eq 1) 'văn thư ghim văn bản -> 200, ids và GET /api/ghim chứa docId'
+  $dsAdG = Api $ad GET '/api/ghim'
+  $etGhimSau = (Api $ad GET '/api/docs').headers['ETag']
+  Check ($dsAdG.code -eq 200 -and @($dsAdG.json | Where-Object { $_ -eq $idG1 }).Count -eq 0 -and $etGhimSau -eq $etGhim -and (Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $etGhim }).code -eq 304) 'admin không thấy ghim của văn thư; ETag GET /api/docs không đổi (ExecPhu)'
+  $rBoG = Api $vtLk POST "/api/docs/$idG1/ghim" @{ ghim = $false }
+  $dsVtG2 = Api $vtLk GET '/api/ghim'
+  Check ($rBoG.code -eq 200 -and @($rBoG.json.ids | Where-Object { $_ -eq $idG1 }).Count -eq 0 -and @($dsVtG2.json | Where-Object { $_ -eq $idG1 }).Count -eq 0) 'bỏ ghim -> GET /api/ghim không còn docId'
+  Check ((Api $vtLk POST "/api/docs/$idG1/ghim" @{ ghim = 'abc' }).code -eq 400) 'gửi ghim không phải bool -> 400'
+  Check ((Api $cbLk POST "/api/docs/$idG1/ghim" @{ ghim = $true }).code -eq 403) 'canbo ghim văn bản không được giao -> 403'
+  $rCbG = Api $cbLk POST "/api/docs/$idG2/ghim" @{ ghim = $true }
+  Check ($rCbG.code -eq 200 -and @((Api $cbLk GET '/api/ghim').json | Where-Object { $_ -eq $idG2 }).Count -eq 1) 'canbo ghim văn bản được giao -> 200'
+  [void](Api $vtLk PUT "/api/docs/$idG2" @{ nguoiXL = '' })
+  $dsCbSau = Api $cbLk GET '/api/ghim'
+  Check ($dsCbSau.code -eq 200 -and @($dsCbSau.json | Where-Object { $_ -eq $idG2 }).Count -eq 0) 'văn thư gỡ tên canbo khỏi văn bản -> GET /api/ghim của canbo không còn docId'
+  Check ((Api $ad POST '/api/users' @{ username = 'tst_ghim_1'; fullname = 'Thử Ghim Một'; password = $pw; role = 'vanthu' }).code -eq 200) 'tạo tst_ghim_1'
+  $gh1Id = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_ghim_1' }).id
+  $gh1 = Phien; [void](Api $gh1 POST '/api/login' @{ username = 'tst_ghim_1'; password = $pw })
+  Check ((Api $gh1 POST "/api/docs/$idG1/ghim" @{ ghim = $true }).code -eq 200) 'tst_ghim_1 ghim idG1'
+  [void](Api $ad PUT "/api/users/$gh1Id" @{ username = 'tst_ghim_2' })
+  $dsGh1 = Api $gh1 GET '/api/ghim'
+  Check ($dsGh1.code -eq 200 -and @($dsGh1.json | Where-Object { $_ -eq $idG1 }).Count -eq 1) 'đổi username tst_ghim_1 -> tst_ghim_2 giữ nguyên ghim'
+  [void](Api $ad DELETE "/api/users/$gh1Id")
+  Check ((Api $ad POST '/api/users' @{ username = 'tst_ghim_2'; fullname = 'Thử Ghim Mới'; password = $pw; role = 'vanthu' }).code -eq 200) 'tạo lại tài khoản mới cùng username tst_ghim_2'
+  $gh2Id = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_ghim_2' }).id
+  $gh2 = Phien; [void](Api $gh2 POST '/api/login' @{ username = 'tst_ghim_2'; password = $pw })
+  $dsGh2 = Api $gh2 GET '/api/ghim'
+  Check ($dsGh2.code -eq 200 -and @($dsGh2.json | Where-Object { $null -ne $_ }).Count -eq 0) 'tạo lại cùng username -> GET /api/ghim rỗng (không kế thừa ghim cũ)'
+  [void](Api $ad DELETE "/api/users/$gh2Id")
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}

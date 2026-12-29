@@ -773,7 +773,9 @@ static class App
             // Liên kết 2 chiều giữa hai văn bản (dùng AUTOINCREMENT + ExecPhu để không phá cache GET /api/docs)
             "CREATE TABLE IF NOT EXISTS lien_ket(id INTEGER PRIMARY KEY AUTOINCREMENT, docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, lienQuanId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, loai TEXT NOT NULL, taoLuc TEXT NOT NULL, taoBoi TEXT NOT NULL, UNIQUE(docId, lienQuanId))",
             "CREATE INDEX IF NOT EXISTS ix_lk_doc ON lien_ket(docId)",
-            "CREATE INDEX IF NOT EXISTS ix_lk_lq ON lien_ket(lienQuanId)"
+            "CREATE INDEX IF NOT EXISTS ix_lk_lq ON lien_ket(lienQuanId)",
+            // Ghim văn bản theo dõi riêng từng tài khoản (dùng ExecPhu để không phá cache GET /api/docs)
+            "CREATE TABLE IF NOT EXISTS ghim(username TEXT NOT NULL COLLATE NOCASE, docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, luc TEXT NOT NULL, PRIMARY KEY(username, docId))"
         };
         foreach (var s in sql) db.Exec(s);
         // Cột path (đường dẫn tương đối của tệp trong data\files) – thêm cho CSDL tạo từ bản cũ
@@ -1262,6 +1264,7 @@ static class App
             if (seg.Length == 3 && seg[2] == "duyet-gia-han" && id > 0 && m == "POST") { Require(u, "admin", "vanthu", "lanhdao"); return db.Tran(() => DuyetGiaHan(r, u, id)); }
             if (seg.Length == 3 && seg[2] == "bao-cao" && id > 0 && m == "POST") return db.Tran(() => BaoDaNop(r, u, id));
             if (seg.Length == 3 && seg[2] == "lien-ket" && id > 0 && m == "POST") return db.Tran(() => ThemLienKet(r, u, id));
+            if (seg.Length == 3 && seg[2] == "ghim" && id > 0 && m == "POST") return DatGhim(r, u, id);
             if (seg.Length == 2 && seg[1] == "next" && m == "GET")
             {
                 Require(u, "admin", "vanthu");
@@ -1325,6 +1328,7 @@ static class App
         }
         // Xóa liên kết văn bản: người tạo hoặc văn thư, lãnh đạo, quản trị viên
         if (a == "lien-ket" && id > 0 && m == "DELETE") return db.Tran(() => XoaLienKet(u, id));
+        if (a == "ghim" && seg.Length == 1 && m == "GET") return J(DsGhim(u));
         // Xóa ý kiến: người viết hoặc quản trị viên
         if (a == "y-kien" && id > 0 && m == "DELETE")
         {
@@ -1789,6 +1793,7 @@ static class App
                 db.Exec("UPDATE y_kien SET username=? WHERE username=?", un, oldUn);   // vẫn tự xóa được ý kiến của mình
                 db.Exec("UPDATE OR IGNORE doc_xem SET username=? WHERE username=?", un, oldUn);   // vẫn tính "Đã xem"
                 db.Exec("UPDATE gia_han SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);   // lịch sử gia hạn vẫn hiện họ tên
+                db.ExecPhu("UPDATE OR IGNORE ghim SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);
                 foreach (var c in COT_TAI_KHOAN) db.Exec("UPDATE " + c[0] + " SET " + c[1] + "=? WHERE " + c[1] + "=? COLLATE NOCASE", un, oldUn);
                 changes.Insert(0, "tên đăng nhập → " + un);
             }
@@ -1836,6 +1841,7 @@ static class App
             db.Exec("DELETE FROM users WHERE id=?", id);
             // "Đã xem" gắn theo tên đăng nhập: xóa đi để tài khoản tạo sau trùng tên đăng nhập không được tính là đã xem
             db.Exec("DELETE FROM doc_xem WHERE username=?", u["username"]);
+            db.ExecPhu("DELETE FROM ghim WHERE username=? COLLATE NOCASE", u["username"]);
             // Ý kiến của người bị xóa: ghi họ tên kèm "(đã xóa tài khoản)" thay cho tên đăng nhập -> tài khoản tạo sau trùng
             // tên đăng nhập không hiện là người viết và không xóa được (quản trị viên vẫn xóa được)
             db.Exec("UPDATE y_kien SET username=? WHERE username=?", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
@@ -2256,6 +2262,37 @@ static class App
         db.ExecPhu("DELETE FROM lien_ket WHERE id=?", lkId);
         Log(u, "Xóa liên kết văn bản", docId, S(lk["loai"]) + " → #" + lk["lienQuanId"]);
         return J(DsLienKet(u, docId));
+    }
+
+    static List<long> DsGhim(Dictionary<string, object> u)
+    {
+        bool isCanBo = (string)u["role"] == "canbo";
+        string tenCB = (string)u["fullname"];
+        var rows = db.Query("SELECT g.docId, d.nguoiXL FROM ghim g JOIN docs d ON d.id=g.docId WHERE g.username=? COLLATE NOCASE AND d.xoaLuc IS NULL ORDER BY g.luc DESC", u["username"]);
+        var kq = new List<long>();
+        foreach (var row in rows)
+        {
+            if (isCanBo && !IsAssigned(S(row["nguoiXL"]), tenCB)) continue;
+            kq.Add(Convert.ToInt64(row["docId"]));
+        }
+        return kq;
+    }
+
+    static Resp DatGhim(Req r, Dictionary<string, object> u, long id)
+    {
+        var b = r.Json();
+        object v;
+        bool ghim = true;
+        if (b.TryGetValue("ghim", out v))
+        {
+            if (!(v is bool)) throw new HttpError(400, "Lựa chọn ghim không hợp lệ");
+            ghim = (bool)v;
+        }
+        if (ghim)
+            db.ExecPhu("INSERT OR REPLACE INTO ghim(username, docId, luc) VALUES(?,?,?)", u["username"], id, Now());
+        else
+            db.ExecPhu("DELETE FROM ghim WHERE username=? COLLATE NOCASE AND docId=?", u["username"], id);
+        return J(new Dictionary<string, object> { { "ok", true }, { "ids", DsGhim(u) } });
     }
 
     static Resp GetDoc(long id, Dictionary<string, object> u = null)
