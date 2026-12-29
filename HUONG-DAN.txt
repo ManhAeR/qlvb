@@ -313,6 +313,15 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      và dùng nút "Quay lại văn bản trước" ở đầu trang chi tiết khi nhảy qua nhiều văn bản. Nút "+ Thêm
      liên kết" cho tìm nhanh theo số đến, số ký hiệu, trích yếu không dấu (tối đa 15 gợi ý). Người tạo
      liên kết hoặc văn thư, lãnh đạo, quản trị viên được xóa liên kết.
+   - TỰ ĐIỀN GỢI Ý TỪ PDF (khi vào sổ văn bản mới; quản trị viên, văn thư): đính kèm tệp PDF có lớp
+     chữ (≤ 20 MB) vào biểu mẫu mới còn trống, phần mềm tự đọc gợi ý số ký hiệu, ngày ban hành,
+     loại văn bản, cơ quan ban hành, trích yếu, độ khẩn, độ mật (tô nền xanh nhạt ở các ô vừa điền;
+     không bao giờ ghi đè nội dung bạn đã nhập). Có thể bấm nút "Đọc gợi ý từ PDF" cạnh tên tệp để
+     chạy lại. Bản scan ảnh hoặc PDF có mật khẩu sẽ được báo chưa đọc được chữ tự động.
+   - DANH MỤC GỢI Ý & Ý KIẾN MẪU (Khác → Danh mục gợi ý; quản trị viên, văn thư): khai báo danh
+     sách chuẩn (tối đa 300 mục/nhóm, mỗi dòng một mục) gồm Cơ quan ban hành chuẩn, Người ký thường
+     gặp (ưu tiên hiện trước lịch sử khi gõ vào biểu mẫu) và Ý kiến chỉ đạo mẫu (hiện thành các thẻ
+     bấm nhanh ngay dưới ô "Ý kiến chỉ đạo/phân công").
    - NHẬP TỪ EXCEL (Khác → Nhập văn bản từ Excel, hoặc nút "Nhập văn bản từ Excel" ở giữa thanh
      tiêu đề trang "Vào sổ văn bản"; quản trị viên, văn thư): bấm "Tải tệp mẫu", mỗi văn bản
      một dòng; bắt buộc Ngày nhận, Số ký hiệu, Cơ quan ban hành,
@@ -358,6 +367,9 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - CHẾ ĐỘ XEM LỊCH HẠN: dùng bộ nút "Sổ văn bản" | "Lịch hạn" trên Trang chính để xem hạn xử lý và hạn
      báo cáo định kỳ (nhãn BC) dạng lịch Tháng hoặc Tuần (bắt đầu Thứ Hai T2 → CN), tuân theo bộ lọc đang
      chọn. Mỗi ngày hiển thị tối đa 4 thẻ, bấm "+N văn bản nữa" để xem hết; bấm vào thẻ để mở chi tiết.
+   - LƯU BỘ LỌC CÁ NHÂN: khi đang lọc, bấm nút "Lưu bộ lọc" cạnh "Xóa lọc" để đặt tên và lưu tối đa
+     8 bộ lọc riêng cho tài khoản của bạn. Hàng "Bộ lọc đã lưu" ngay dưới thanh lọc cho phép bấm để
+     áp dụng lại tức thì, hoặc bấm "×" để xóa.
    - Bấm tiêu đề cột để sắp xếp (bấm lần nữa: đảo chiều): chữ xếp theo thứ tự tiếng Việt, số ký hiệu xếp theo giá trị
      số (2/CV trước 10/CV), Độ mật / Độ khẩn / Trạng thái xếp theo mức.
    - Ô TÌM KIẾM không phân biệt dấu và chữ hoa/thường: gõ "bao cao" vẫn ra "Báo cáo".

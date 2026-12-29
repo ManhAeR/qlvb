@@ -564,6 +564,7 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     ['intheodoi', 'In sổ theo dõi giải quyết', 'printer', '#0d9488', 0],
     ['inbangiao', 'In phiếu bàn giao', 'printer', '#0284c7', 3],
     ['hoso', 'Danh mục hồ sơ', 'archive', '#b45309', 0],
+    ['danhmuc', 'Danh mục gợi ý', 'list-filter', '#0d9488', 2],
     ['bangiao', 'Bàn giao công việc', 'users', '#0284c7', 3],
     ['thongke', 'Thống kê', 'bar-chart', '#7c3aed', 0],
     ['#', 'Cá nhân'],

@@ -587,8 +587,9 @@
     <label class="flt-chk" title="Chỉ hiện văn bản có tên bạn trong ô Đơn vị/người xử lý"><input type="checkbox" id="fMine">Việc của tôi</label>
     <label class="flt-chk" id="lblTrinhToi" hidden title="Chỉ hiện văn bản chờ ý kiến trình đích danh bạn"><input type="checkbox" id="fTrinhToi">Trình đích danh tôi</label>
     <label class="flt-chk" id="lblGhim" title="Chỉ hiện văn bản bạn đã ghim theo dõi"><input type="checkbox" id="fGhim">Đã ghim<span id="ghimDem" class="ghim-dem"></span></label>
-    <span class="flt-btns"><button id="btnClear">Xóa lọc</button><button id="btnReload" title="Tải lại dữ liệu mới nhất">Tải lại</button></span>
+    <span class="flt-btns"><button type="button" id="btnLuuBoLoc" hidden title="Lưu bộ lọc hiện tại để dùng nhanh lần sau">Lưu bộ lọc</button><button id="btnClear">Xóa lọc</button><button id="btnReload" title="Tải lại dữ liệu mới nhất">Tải lại</button></span>
   </div>
+  <div id="boLocBar" class="bl-bar" hidden></div>
 
   <div class="chedo-bar">
     <button type="button" id="btnChonNhieu" aria-pressed="false" hidden>Chọn nhiều</button>
@@ -671,7 +672,7 @@
           <label>Báo cáo 1 năm:<input placeholder="Ví dụ: Trước ngày 15/12 hằng năm" name="bcNam" maxlength="200"></label>
         </div>
         <label class="two"><span class="req">Cơ quan ban hành:</span><input placeholder="Ví dụ: Sở Nội vụ" name="coQuan" list="dsCoQuan" required></label>
-        <label>Người ký:<input placeholder="Ví dụ: Nguyễn Văn A" name="nguoiKy"></label>
+        <label>Người ký:<input placeholder="Ví dụ: Nguyễn Văn A" name="nguoiKy" list="dsNguoiKy"></label>
         <label class="full"><span class="req">Trích yếu:</span><textarea placeholder="Ví dụ: Báo cáo về việc thực hiện nhiệm vụ…" name="trichYeu" rows="1" required></textarea></label>
         <label>Độ mật:<select name="doMat"><option>Thường</option><option>Mật</option><option>Tối mật</option><option>Tuyệt mật</option></select><small id="matNote" hidden>Không đính kèm tệp có nội dung bí mật nhà nước nếu máy có kết nối Internet. Phần mềm sẽ hỏi lại trước khi lưu tệp.</small></label>
         <label>Độ khẩn:<select name="doKhan"><option>Thường</option><option>Khẩn</option><option>Thượng khẩn</option><option>Hỏa tốc</option></select></label>
@@ -691,6 +692,7 @@
         <label>Hạn xử lý:<input name="hanXL" type="date"></label>
         <label id="trinhChoWrap" hidden><span>Trình lãnh đạo</span><select name="trinhCho" id="fTrinhCho"></select></label>
         <label class="full">Ý kiến chỉ đạo/phân công:<textarea placeholder="Ví dụ: Giao tổ Tổng hợp chủ trì, thực hiện xong trước ngày 20/12/2026" name="yKien" rows="1"></textarea></label>
+        <div class="full yk-chips" id="ykMauChips" hidden></div>
         <label>Trạng thái:<select name="trangThai"><option>Chờ xử lý</option><option>Đang xử lý</option><option>Đã xử lý</option><option>Lưu hồ sơ</option></select></label>
         <label id="lblNgayXong">Ngày hoàn thành:<input name="ngayXong" type="date"></label>
         <label>Kết quả xử lý:<textarea placeholder="Ví dụ: Đã tham mưu Công văn số 11/CV-ABC ngày 18/12/2026" name="ketQua" rows="1"></textarea></label>
@@ -1130,7 +1132,43 @@
   <div class="dlg-f"><button type="button" id="nhapTkChay" class="pri" disabled>Tạo tài khoản</button><button type="button" data-close>Đóng</button></div>
 </dialog>
 
+<!-- Quản lý danh mục gợi ý chuẩn hóa (quản trị viên, văn thư) -->
+<dialog id="dlgDanhMuc">
+  <form id="fDanhMuc" novalidate>
+    <div class="dlg-h"><span><img class="ico" src="/assets/icons/list-filter.svg" alt="">Danh mục gợi ý</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
+    <div class="dlg-b stack">
+      <p class="muted" style="margin:0">Mỗi dòng một mục (tối đa 300 mục/nhóm). Các mục chuẩn luôn được ưu tiên gợi ý trước lịch sử đã nhập.</p>
+      <div class="dm-blk">
+        <div class="dm-hd"><label for="dmCoQuan">Cơ quan ban hành chuẩn</label><span class="dm-dem" id="dmCoQuanDem">0/300</span></div>
+        <textarea id="dmCoQuan" rows="1" placeholder="Mỗi dòng một cơ quan ban hành, ví dụ: Sở Nội vụ"></textarea>
+      </div>
+      <div class="dm-blk">
+        <div class="dm-hd"><label for="dmNguoiKy">Người ký thường gặp</label><span class="dm-dem" id="dmNguoiKyDem">0/300</span></div>
+        <textarea id="dmNguoiKy" rows="1" placeholder="Mỗi dòng một họ tên người ký, ví dụ: Nguyễn Văn A"></textarea>
+      </div>
+      <div class="dm-blk">
+        <div class="dm-hd"><label for="dmYKien">Ý kiến chỉ đạo mẫu</label><span class="dm-dem" id="dmYKienDem">0/300</span></div>
+        <textarea id="dmYKien" rows="1" placeholder="Mỗi dòng một câu ý kiến mẫu, ví dụ: Giao tổ Tổng hợp tham mưu"></textarea>
+      </div>
+    </div>
+    <div class="dlg-f"><button type="submit" class="pri" id="dmSave">Lưu danh mục</button><button type="button" data-close>Đóng</button></div>
+  </form>
+</dialog>
+
+<!-- Lưu bộ lọc cá nhân trên Trang chính -->
+<dialog id="dlgLuuBoLoc">
+  <form id="fLuuBoLoc" novalidate>
+    <div class="dlg-h"><span><img class="ico" src="/assets/icons/save.svg" alt="">Lưu bộ lọc</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
+    <div class="dlg-b stack">
+      <label>Tên bộ lọc (tối đa 50 ký tự):<input id="blTen" maxlength="50" placeholder="Ví dụ: Khẩn chưa xử lý" autocomplete="off" required></label>
+      <p class="muted" id="blDemHint" style="margin:0;font-size:.88em"></p>
+    </div>
+    <div class="dlg-f"><button type="button" data-close>Hủy</button><button type="submit" class="pri" id="blSave">Lưu bộ lọc</button></div>
+  </form>
+</dialog>
+
 <datalist id="dsCoQuan"></datalist>
+<datalist id="dsNguoiKy"></datalist>
 <div id="toast" hidden></div>
 
 <script>
@@ -1172,6 +1210,9 @@ let chonNhieu = false; const chonIds = new Set(); const chonNhieuIds = chonIds; 
 let bgSeq = 0, bgOpenSeq = 0;
 let tkSeq = 0, tkNamesAll = null;
 let inbgOpenSeq = 0, inbgDungChon = false;
+let pdfGoiYSeq = 0, pdfDaTuDoc = false;
+let danhMuc = { chuan: { coQuan: [], nguoiKy: [], yKienMau: [] }, lichSu: { coQuan: [], nguoiKy: [] } }, dmSeq = 0, dmOpenSeq = 0, dmLoaded = false;
+let boLocDs = [], blSeq = 0;
 let hlHanhDong = '', bgNames = [], bgDs = [];
 const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
 const dsLanhDao = () => names.filter(n => n.role === 'lanhdao');
@@ -1448,6 +1489,11 @@ async function enter(user){
     cheDoXem = 'so'; lichCheDo = 'thang'; lichMoc = new Date();
     chonNhieu = false; chonIds.clear(); bgSeq++; bgOpenSeq++; bgDs = [];
     tkSeq++; tkNamesAll = null; inbgOpenSeq++; inbgDungChon = false;
+    pdfGoiYSeq++; pdfDaTuDoc = false;
+    dmSeq++; dmOpenSeq++; dmLoaded = false; danhMuc = { chuan: { coQuan: [], nguoiKy: [], yKienMau: [] }, lichSu: { coQuan: [], nguoiKy: [] } };
+    blSeq++; boLocDs = [];
+    if (typeof capNhatDanhMucUI === 'function') capNhatDanhMucUI();
+    if (typeof capNhatBoLocUI === 'function') capNhatBoLocUI();
     if (window.VbdLichHan && typeof VbdLichHan.reset === 'function') VbdLichHan.reset();
     timSeq++; timTep.clear(); timTepQ = ''; clearTimeout(timTepHen);
   }   // bảng nhập Excel dở, ghim, lịch sử xem, lịch hạn, kết quả tìm tệp của người trước
@@ -1601,7 +1647,11 @@ async function loadNames(){
 async function reload(){
   const curUser = me && me.username, seq = ++reloadSeq;
   try {
-    const [docs, , gh] = await Promise.all([api('GET','/api/docs'), loadNames(), api('GET','/api/ghim').catch(() => null)]);
+    const [docs, , gh] = await Promise.all([
+      api('GET','/api/docs'), loadNames(), api('GET','/api/ghim').catch(() => null),
+      typeof loadDanhMuc === 'function' ? loadDanhMuc() : null,
+      typeof loadBoLoc === 'function' ? loadBoLoc() : null
+    ]);
     if (seq !== reloadSeq || (me && me.username) !== curUser) return false;
     data = docs;
     if (typeof chonIds !== 'undefined') {
@@ -1623,7 +1673,8 @@ function refreshLists(){
   fy.innerHTML = '<option value="">— Theo năm —</option>' + years.map(y => `<option>${y}</option>`).join('');
   fy.value = cur; if (fy.selectedIndex < 0) fy.value = '';   // năm / loại đang lọc không còn trong sổ: bỏ lọc
   const uniq = k => [...new Set(data.map(r => r[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
-  $('#dsCoQuan').innerHTML = uniq('coQuan').map(v => `<option value="${esc(v)}">`).join('');
+  if (typeof capNhatDanhMucDatalists === 'function') capNhatDanhMucDatalists();
+  else $('#dsCoQuan').innerHTML = uniq('coQuan').map(v => `<option value="${esc(v)}">`).join('');
   const fl = $('#fLoai'), cl = fl.value;
   fl.innerHTML = '<option value="">— Loại văn bản —</option>' + uniq('loai').map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
   fl.value = cl; if (fl.selectedIndex < 0) fl.value = '';
@@ -1870,6 +1921,7 @@ function render(){
   if (batChon) capNhatChkAll();
   capNhatCheDo(rows);
   if (cheDoXem === 'so') { markCuts(); coCotBang(); }   // độ rộng cột theo nội dung các dòng vừa hiện (gồm cả markCuts)
+  if (typeof capNhatBoLocUI === 'function') capNhatBoLocUI();
 }
 
 /* ---------- Form văn bản ---------- */
@@ -1905,6 +1957,9 @@ window.addEventListener('beforeunload', e => { if (formDoDang() || dangNhapTep) 
 async function openForm(id){
   if (!await hoiBoForm()) return;
   frm.querySelectorAll('option[data-tam]').forEach(o => o.remove());
+  frm.querySelectorAll('.pdf-goiy').forEach(x => x.classList.remove('pdf-goiy'));
+  if (typeof pdfGoiYSeq !== 'undefined') pdfGoiYSeq++;
+  if (typeof pdfDaTuDoc !== 'undefined') pdfDaTuDoc = false;
   frm.reset(); newFiles = []; editing = null;
   try {
     await Promise.all([loadNames(), loadHoSo()]);   // luôn lấy danh sách cán bộ mới nhất (kể cả tài khoản vừa tạo trên máy khác)
@@ -1969,6 +2024,7 @@ async function openForm(id){
   syncBaoCao();
   syncNgayXong(false);
   syncMinNgayVB();
+  if (typeof renderYKienMauChips === 'function') renderYKienMauChips();
   renderFileList();
   frmGoc = chupForm();
   $('#dlgForm').showModal();
@@ -1999,23 +2055,124 @@ function syncMinNgayVB(){
   }
 }
 frm.addEventListener('change', e => { if (['ngayVB', 'hanXL', 'ngayXong'].includes(e.target.name)) syncMinNgayVB(); });
+// Tự điền gợi ý từ tệp PDF vào các ô còn trống của form Vào sổ (không bao giờ ghi đè dữ liệu người dùng đã nhập)
+function apDungGoiYPdf(frmEl, goiY){
+  if (!frmEl || !frmEl.elements || !goiY || typeof goiY !== 'object') return [];
+  const daDien = [], cacMuc = ['soKyHieu', 'ngayVB', 'loai', 'coQuan', 'trichYeu', 'doKhan', 'doMat'];
+  const ganLopGoiY = (el, bat) => {
+    el.classList.toggle('pdf-goiy', bat);
+    const p = el.parentNode;
+    const dpTxt = p && p.classList && p.classList.contains('dp') ? p.querySelector('.dp-text') : null;
+    if (dpTxt) dpTxt.classList.toggle('pdf-goiy', bat);
+    const nx = el.nextElementSibling;
+    const iselBtn = nx && nx.classList && nx.classList.contains('isel') ? nx.querySelector('.isel-btn') : null;
+    if (iselBtn) iselBtn.classList.toggle('pdf-goiy', bat);
+  };
+  for (const k of cacMuc) {
+    const raw = goiY[k];
+    if (raw == null) continue;
+    const val = String(raw).trim();
+    if (!val) continue;
+    const el = frmEl.elements[k];
+    if (!el || el.disabled) continue;
+    const cur = String(el.value ?? '').trim();
+    if (k === 'doKhan' || k === 'doMat') {
+      if (cur !== '' && cur !== 'Thường') continue;
+      if (val === cur) continue;
+      if (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === val)) continue;
+      el.value = val;
+      if (el.dispatchEvent) el.dispatchEvent(new Event('change', { bubbles: true }));
+      ganLopGoiY(el, true);
+      daDien.push(k);
+    } else if (k === 'ngayVB') {
+      if (cur !== '' || !/^\d{4}-\d{2}-\d{2}$/.test(val)) continue;
+      el.value = val;
+      if (el.dispatchEvent) el.dispatchEvent(new Event('change', { bubbles: true }));
+      ganLopGoiY(el, true);
+      daDien.push(k);
+    } else {
+      if (cur !== '') continue;
+      el.value = val;
+      if (el.dispatchEvent) {
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      ganLopGoiY(el, true);
+      daDien.push(k);
+    }
+  }
+  return daDien;
+}
+const laPdfGoiY = f => !!f && /\.pdf$/i.test(f.name || '') && f.size > 0 && f.size <= 20 * 1024 * 1024;
+async function docGoiYPdf(file, btn){
+  if (!file || editing || !$('#dlgForm')?.open || !me || !laVanThu()) return;
+  if (!laPdfGoiY(file)) { toast('Chỉ đọc gợi ý tự động từ tệp PDF không quá 20 MB.', true); return; }
+  const seq = ++pdfGoiYSeq, curUser = me.username;
+  if (btn) { btn.disabled = true; btn.textContent = 'Đang đọc PDF…'; }
+  try {
+    let res;
+    try {
+      res = await fetch('/api/docs/goi-y-pdf', {
+        method: 'POST',
+        headers: { 'X-VBD': '1', 'Content-Type': 'application/pdf' },
+        body: file
+      });
+    } catch { throw new Error('Không kết nối được máy chủ khi đọc tệp PDF.'); }
+    let j = null; try { j = await res.json(); } catch {}
+    if (res.status === 401 && me) {
+      chuForm = formDoDang() ? me.username : ''; me = null; data = [];
+      document.querySelectorAll('dialog[open]').forEach(d => { if (!chuForm || d.id !== 'dlgForm') d.close(); });
+      xoaLoc(); showView('vLogin'); toast('Phiên làm việc đã hết hạn, vui lòng đăng nhập lại.', true);
+      return;
+    }
+    if (!res.ok) throw new Error(j?.error || ('Lỗi ' + res.status));
+    if (seq !== pdfGoiYSeq || editing || !$('#dlgForm')?.open || !me || me.username !== curUser) return;
+    if (!j || !j.coChu) {
+      toast('Tệp PDF là bản quét ảnh hoặc có mật khẩu, chưa đọc được chữ tự động.');
+      return;
+    }
+    const daDien = apDungGoiYPdf(frm, j.goiY || {});
+    if (daDien.includes('loai')) syncBaoCao();
+    if (daDien.length > 0) toast('Đã điền gợi ý từ PDF (' + daDien.length + ' mục) – vui lòng kiểm tra lại trước khi lưu.');
+    else toast('Đã đọc tệp PDF nhưng không có mục trống nào cần điền thêm.');
+  } catch (err) {
+    if (seq === pdfGoiYSeq && me && me.username === curUser) toast(err.message, true);
+  } finally {
+    if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = 'Đọc gợi ý từ PDF'; }
+  }
+}
+function tuDongDocPdf(ds){
+  if (editing || pdfDaTuDoc || !$('#dlgForm')?.open || !me || !laVanThu()) return;
+  const f = (ds || []).find(laPdfGoiY);
+  if (!f) return;
+  const frmTrong = ['soKyHieu', 'ngayVB', 'loai', 'coQuan', 'trichYeu'].every(k => !String(frm.elements[k]?.value || '').trim());
+  if (!frmTrong) return;
+  pdfDaTuDoc = true;
+  docGoiYPdf(f);
+}
 function renderFileList(){
   const old = (editing?.files || []).map(f => `<span class="filechip"><img class="ico" src="/assets/icons/paperclip.svg" alt=""><a href="/api/files/${f.id}" target="_blank">${esc(f.name)}</a>
       ${laVanThu() || f.uploadedBy === me.username ? `<button type="button" data-rmold="${f.id}" title="Xóa tệp" aria-label="Xóa tệp">${ICO_BO}</button>` : ''}</span>`);
-  const nw = newFiles.map((f,i) => `<span class="filechip">${iconHtml('file-plus')}${esc(f.name)} <span class="muted">(${size(f.size)})</span><button type="button" data-rmnew="${i}" title="Bỏ tệp" aria-label="Bỏ tệp">${ICO_BO}</button></span>`);
+  const coNutGoiY = f => !editing && me && laVanThu() && laPdfGoiY(f);
+  const nw = newFiles.map((f,i) => `<span class="filechip">${iconHtml('file-plus')}${esc(f.name)} <span class="muted">(${size(f.size)})</span>${coNutGoiY(f) ? `<button type="button" class="pdf-goiy-btn" data-goiy="${i}" title="Đọc chữ trong PDF để tự điền các mục còn trống">Đọc gợi ý từ PDF</button>` : ''}<button type="button" data-rmnew="${i}" title="Bỏ tệp" aria-label="Bỏ tệp">${ICO_BO}</button></span>`);
   $('#frmFileList').innerHTML = [...old, ...nw].join('');
 }
 function nhanTep(ds){
+  const daThem = [];
   for (const f of ds) {
     if (!f.size) { toast(`Tệp "${f.name}" rỗng (0 byte), bỏ qua.`, true); continue; }
     if (f.size > 100*1024*1024) { toast(`Tệp "${f.name}" quá lớn (>100 MB), bỏ qua.`, true); continue; }
     if (DUOI_CAM.test(f.name)) { toast(`Không nhận tệp "${f.name}": tệp chương trình có thể chứa mã độc. Hãy đính kèm PDF, Word, Excel, ảnh hoặc nén thành .zip.`, true); continue; }
-    newFiles.push(f);
+    newFiles.push(f); daThem.push(f);
   }
+  if (daThem.length && typeof tuDongDocPdf === 'function') tuDongDocPdf(daThem);
+  return daThem;
 }
 $('#frmFiles').addEventListener('change', e => { nhanTep(e.target.files); e.target.value = ''; renderFileList(); });
 $('#frmFileList').addEventListener('click', async e => {
   const t = e.target;
+  const bg = t.closest('[data-goiy]');
+  if (bg) { const f = newFiles[+bg.dataset.goiy]; if (f) docGoiYPdf(f, bg); return; }
   if (t.dataset.rmnew != null) { newFiles.splice(+t.dataset.rmnew, 1); renderFileList(); }
   if (t.dataset.rmold != null) {
     if (!await hoiXacNhan('Xóa tệp đính kèm này khỏi máy chủ?')) return;
@@ -2240,7 +2397,16 @@ function tenMuc(el){
   const r = l.querySelector('.req') || l.querySelector('.lbl-h');
   return (r ? r.textContent : [...l.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ')).trim().replace(/\s*\(.*$/, '').replace(/:$/, '');
 }
-frm.addEventListener('input', e => e.target.classList && e.target.classList.remove('field-err'));
+const boDauGoiY = t => {
+  if (!t || !t.classList) return;
+  t.classList.remove('pdf-goiy');
+  const p = t.parentNode;
+  if (p && p.classList && p.classList.contains('dp')) p.querySelector('.dp-text')?.classList.remove('pdf-goiy');
+  const nx = t.nextElementSibling;
+  if (nx && nx.classList && nx.classList.contains('isel')) nx.querySelector('.isel-btn')?.classList.remove('pdf-goiy');
+};
+frm.addEventListener('input', e => { e.target.classList && e.target.classList.remove('field-err'); boDauGoiY(e.target); });
+frm.addEventListener('change', e => boDauGoiY(e.target));
 // Số, ký hiệu: nhập xong (rời ô) tự chuyển thành chữ in hoa (giữ dấu: qđ -> QĐ)
 const inHoaSKH = () => { const x = frm.elements.soKyHieu; if (x) x.value = x.value.toLocaleUpperCase('vi'); };
 frm.addEventListener('change', e => { if (e.target.name === 'soKyHieu') inHoaSKH(); });
@@ -4126,9 +4292,19 @@ async function chayMenu(m){
     if (m === 'intheodoi') await inSo('Sổ theo dõi giải quyết văn bản đến', SO_TD);
     if (m === 'inbangiao') await openInBanGiao(false);
     if (m === 'hoso') await moHoSo();
+    if (m === 'danhmuc') await openDanhMuc();
     if (m === 'bangiao') await openBanGiao();
     if (m === 'thongke') moThongKe();
-    if (m === 'logout') { await VbdTheme.luuNgay(); await api('POST', '/api/logout'); me = null; data = []; chonNhieu = false; chonIds.clear(); bgSeq++; bgOpenSeq++; bgDs = []; tkSeq++; tkNamesAll = null; inbgOpenSeq++; inbgDungChon = false; xoaLoc(); showView('vLogin'); }   // người đăng nhập sau không thấy ô tìm kiếm / bộ lọc của người trước
+    if (m === 'logout') {
+      await VbdTheme.luuNgay(); await api('POST', '/api/logout');
+      me = null; data = []; chonNhieu = false; chonIds.clear(); bgSeq++; bgOpenSeq++; bgDs = []; tkSeq++; tkNamesAll = null; inbgOpenSeq++; inbgDungChon = false;
+      pdfGoiYSeq++; pdfDaTuDoc = false;
+      dmSeq++; dmOpenSeq++; dmLoaded = false; danhMuc = { chuan: { coQuan: [], nguoiKy: [], yKienMau: [] }, lichSu: { coQuan: [], nguoiKy: [] } };
+      blSeq++; boLocDs = [];
+      if (typeof capNhatDanhMucUI === 'function') capNhatDanhMucUI();
+      if (typeof capNhatBoLocUI === 'function') capNhatBoLocUI();
+      xoaLoc(); showView('vLogin');
+    }   // người đăng nhập sau không thấy ô tìm kiếm / bộ lọc của người trước
   } catch(err) { toast(err.message, true); }
 }
 // Trang Giới thiệu / Liên hệ chuyển về đây kèm ?mo=<mục> (menu Khác, nút Vào sổ văn bản): mở đúng chức năng sau khi đăng nhập.
@@ -4440,6 +4616,268 @@ $('#bgSubmit')?.addEventListener('click', async () => {
     capNhatBgNut();
   }
 });
+/* ---------- Đợt 3: Danh mục gợi ý chuẩn hóa, Ý kiến chỉ đạo mẫu & Bộ lọc lưu sẵn ---------- */
+$('#dlgForm')?.addEventListener('close', () => { pdfGoiYSeq++; });
+const gopDanhMuc = (chuan, lichSu) => {
+  const ra = [], da = new Set();
+  for (const s of [...(chuan || []), ...(lichSu || [])]) {
+    const v = String(s || '').trim();
+    const k = khoaTen(v);
+    if (v && k && !da.has(k)) { da.add(k); ra.push(v); }
+  }
+  return ra;
+};
+function capNhatDanhMucDatalists(){
+  const uniq = k => [...new Set(data.map(r => r[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
+  const cq = dmLoaded ? gopDanhMuc(danhMuc.chuan.coQuan, danhMuc.lichSu.coQuan) : uniq('coQuan');
+  const nk = dmLoaded ? gopDanhMuc(danhMuc.chuan.nguoiKy, danhMuc.lichSu.nguoiKy) : uniq('nguoiKy');
+  const dsCQ = $('#dsCoQuan'), dsNK = $('#dsNguoiKy');
+  if (dsCQ) dsCQ.innerHTML = cq.map(v => `<option value="${esc(v)}">`).join('');
+  if (dsNK) dsNK.innerHTML = nk.map(v => `<option value="${esc(v)}">`).join('');
+}
+function renderYKienMauChips(){
+  const box = $('#ykMauChips'), yk = frm?.elements?.yKien;
+  if (!box) return;
+  const ds = (danhMuc && danhMuc.chuan && Array.isArray(danhMuc.chuan.yKienMau)) ? danhMuc.chuan.yKienMau : [];
+  const hien = !!me && ds.length > 0 && !!yk && !yk.disabled;
+  box.hidden = !hien;
+  if (!hien) { box.innerHTML = ''; return; }
+  box.innerHTML = '<span class="yk-lbl">Ý kiến mẫu:</span>' + ds.map((s, i) => `<button type="button" class="yk-chip" data-ykmau="${i}" title="${esc(s)}">${esc(s)}</button>`).join('');
+}
+function capNhatDanhMucUI(){
+  capNhatDanhMucDatalists();
+  renderYKienMauChips();
+}
+async function loadDanhMuc(){
+  if (!me) return;
+  const seq = ++dmSeq, curUser = me.username;
+  try {
+    const res = await api('GET', '/api/danh-muc');
+    if (seq !== dmSeq || !me || me.username !== curUser) return;
+    if (res && res.chuan) {
+      danhMuc = {
+        chuan: {
+          coQuan: Array.isArray(res.chuan.coQuan) ? res.chuan.coQuan : [],
+          nguoiKy: Array.isArray(res.chuan.nguoiKy) ? res.chuan.nguoiKy : [],
+          yKienMau: Array.isArray(res.chuan.yKienMau) ? res.chuan.yKienMau : []
+        },
+        lichSu: {
+          coQuan: Array.isArray(res.lichSu?.coQuan) ? res.lichSu.coQuan : [],
+          nguoiKy: Array.isArray(res.lichSu?.nguoiKy) ? res.lichSu.nguoiKy : []
+        }
+      };
+      dmLoaded = true;
+      capNhatDanhMucUI();
+    }
+  } catch {}
+}
+$('#ykMauChips')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-ykmau]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const yk = frm?.elements?.yKien;
+  if (!yk || yk.disabled) return;
+  const txt = String(danhMuc.chuan.yKienMau[+b.dataset.ykmau] || '').trim();
+  if (!txt) return;
+  const cur = yk.value.trim();
+  if (!cur) yk.value = txt;
+  else if (!khoaTen(cur).includes(khoaTen(txt))) yk.value = cur.replace(/[;\s]+$/, '') + '; ' + txt;
+  yk.dispatchEvent(new Event('input', { bubbles: true }));
+  yk.focus();
+});
+const tachDongDM = s => {
+  const ra = [], da = new Set();
+  for (const d of String(s || '').split(/\r?\n/)) {
+    const v = d.trim();
+    const k = khoaTen(v);
+    if (v && k && !da.has(k)) { da.add(k); ra.push(v); }
+  }
+  return ra;
+};
+function capNhatDemDM(){
+  [['#dmCoQuan', '#dmCoQuanDem'], ['#dmNguoiKy', '#dmNguoiKyDem'], ['#dmYKien', '#dmYKienDem']].forEach(([inpSel, demSel]) => {
+    const inp = $(inpSel), dem = $(demSel);
+    if (!inp || !dem) return;
+    const n = tachDongDM(inp.value).length;
+    dem.textContent = `${n}/300`;
+    dem.classList.toggle('bad', n > 300);
+  });
+}
+async function openDanhMuc(){
+  if (!me || !laVanThu()) { toast('Chỉ quản trị viên hoặc văn thư được quản lý danh mục gợi ý.', true); return; }
+  const seq = ++dmOpenSeq, curUser = me.username;
+  await loadDanhMuc();
+  if (seq !== dmOpenSeq || !me || me.username !== curUser || !laVanThu()) return;
+  $('#dmCoQuan').value = (danhMuc.chuan.coQuan || []).join('\n');
+  $('#dmNguoiKy').value = (danhMuc.chuan.nguoiKy || []).join('\n');
+  $('#dmYKien').value = (danhMuc.chuan.yKienMau || []).join('\n');
+  capNhatDemDM();
+  if (!$('#dlgDanhMuc').open) $('#dlgDanhMuc').showModal();
+  ['#dmCoQuan', '#dmNguoiKy', '#dmYKien'].forEach(s => { const el = $(s); if (el && window.VbdTheme?.gianO) VbdTheme.gianO(el); });
+}
+$('#fDanhMuc')?.addEventListener('input', e => {
+  if (['dmCoQuan', 'dmNguoiKy', 'dmYKien'].includes(e.target.id)) capNhatDemDM();
+});
+$('#fDanhMuc')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!me || !laVanThu()) return;
+  const coQuan = tachDongDM($('#dmCoQuan').value);
+  const nguoiKy = tachDongDM($('#dmNguoiKy').value);
+  const yKienMau = tachDongDM($('#dmYKien').value);
+  if (coQuan.length > 300 || nguoiKy.length > 300 || yKienMau.length > 300) {
+    toast('Mỗi nhóm tối đa 300 mục. Vui lòng rút gọn trước khi lưu.', true);
+    return;
+  }
+  const curUser = me.username, btn = $('#dmSave');
+  btn.disabled = true;
+  try {
+    const res = await api('PUT', '/api/danh-muc', { coQuan, nguoiKy, yKienMau });
+    if (!me || me.username !== curUser) return;
+    const ch = (res && res.chuan) || { coQuan, nguoiKy, yKienMau };
+    danhMuc.chuan = {
+      coQuan: Array.isArray(ch.coQuan) ? ch.coQuan : coQuan,
+      nguoiKy: Array.isArray(ch.nguoiKy) ? ch.nguoiKy : nguoiKy,
+      yKienMau: Array.isArray(ch.yKienMau) ? ch.yKienMau : yKienMau
+    };
+    dmLoaded = true;
+    $('#dmCoQuan').value = danhMuc.chuan.coQuan.join('\n');
+    $('#dmNguoiKy').value = danhMuc.chuan.nguoiKy.join('\n');
+    $('#dmYKien').value = danhMuc.chuan.yKienMau.join('\n');
+    capNhatDemDM();
+    ['#dmCoQuan', '#dmNguoiKy', '#dmYKien'].forEach(s => { const el = $(s); if (el && window.VbdTheme?.gianO) VbdTheme.gianO(el); });
+    capNhatDanhMucUI();
+    toast('Đã lưu danh mục gợi ý.');
+  } catch (err) {
+    if (me && me.username === curUser) toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// Bộ lọc lưu sẵn trên Trang chính
+const BL_KEYS = ['q', 'nam', 'loai', 'toCongTac', 'tt', 'khan', 'tu', 'den', 'cuaToi', 'daGhim', 'trinhToi'];
+const BL_MAP = {
+  q: '#q', nam: '#fYear', loai: '#fLoai', toCongTac: '#fToCongTac', tt: '#fTT', khan: '#fKhan',
+  tu: '#fFrom', den: '#fTo', cuaToi: '#fMine', daGhim: '#fGhim', trinhToi: '#fTrinhToi'
+};
+function chupBoLoc(){
+  const cfg = {};
+  for (const k of BL_KEYS) {
+    const el = $(BL_MAP[k]); if (!el) continue;
+    if (el.type === 'checkbox') { if (el.checked) cfg[k] = true; }
+    else { const v = String(el.value || '').trim(); if (v) cfg[k] = v; }
+  }
+  return cfg;
+}
+const coDangLoc = () => Object.keys(chupBoLoc()).length > 0;
+const khoaBoLoc = cfg => {
+  const o = {};
+  if (cfg && typeof cfg === 'object') {
+    for (const k of BL_KEYS) {
+      const v = cfg[k];
+      if (v === true) o[k] = true;
+      else if (typeof v === 'string' && v.trim()) o[k] = v.trim();
+    }
+  }
+  return JSON.stringify(o);
+};
+function capNhatBoLocUI(){
+  const btn = $('#btnLuuBoLoc'), bar = $('#boLocBar');
+  const ds = Array.isArray(boLocDs) ? boLocDs : [];
+  if (btn) btn.hidden = !me || !coDangLoc() || ds.length >= 8;
+  if (!bar) return;
+  const hien = !!me && ds.length > 0;
+  bar.hidden = !hien;
+  if (!hien) { bar.innerHTML = ''; return; }
+  const hienTai = khoaBoLoc(chupBoLoc());
+  bar.innerHTML = '<span class="bl-lbl">Bộ lọc đã lưu:</span>' + ds.map(item => {
+    const active = hienTai !== '{}' && khoaBoLoc(item.cauHinh) === hienTai;
+    return `<span class="bl-chip${active ? ' on' : ''}" data-bl-id="${esc(item.id)}"><button type="button" class="bl-apply" data-bl-apply="${esc(item.id)}" aria-pressed="${active}" title="Áp dụng bộ lọc &quot;${esc(item.ten)}&quot;">${esc(item.ten)}</button><button type="button" class="bl-del" data-bl-del="${esc(item.id)}" title="Xóa bộ lọc &quot;${esc(item.ten)}&quot;" aria-label="Xóa bộ lọc ${esc(item.ten)}">×</button></span>`;
+  }).join('');
+}
+function apDungBoLoc(cfg){
+  xoaLoc();
+  if (cfg && typeof cfg === 'object') {
+    for (const k of BL_KEYS) {
+      if (!(k in cfg)) continue;
+      const el = $(BL_MAP[k]); if (!el) continue;
+      if (el.type === 'checkbox') el.checked = !!cfg[k];
+      else {
+        const v = String(cfg[k] ?? '');
+        el.value = v;
+        if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.value = '';
+      }
+    }
+  }
+  if ($('#q')?.value.trim().length >= 2) timTrongTep();
+  page = 1;
+  render();
+}
+async function loadBoLoc(){
+  if (!me) return;
+  const seq = ++blSeq, curUser = me.username;
+  try {
+    const res = await api('GET', '/api/bo-loc');
+    if (seq !== blSeq || !me || me.username !== curUser) return;
+    if (Array.isArray(res)) { boLocDs = res; capNhatBoLocUI(); }
+  } catch {}
+}
+$('#btnLuuBoLoc')?.addEventListener('click', () => {
+  if (!me || !coDangLoc()) return;
+  if (boLocDs.length >= 8) { toast('Mỗi tài khoản lưu tối đa 8 bộ lọc. Hãy xóa bớt trước khi lưu thêm.', true); return; }
+  $('#blTen').value = '';
+  $('#blDemHint').textContent = `Đang lưu ${boLocDs.length}/8 bộ lọc cá nhân.`;
+  if (!$('#dlgLuuBoLoc').open) $('#dlgLuuBoLoc').showModal();
+  $('#blTen').focus();
+});
+$('#fLuuBoLoc')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!me) return;
+  const ten = $('#blTen').value.trim();
+  if (!ten) { toast('Vui lòng nhập tên bộ lọc.', true); $('#blTen').focus(); return; }
+  const cauHinh = chupBoLoc();
+  if (!Object.keys(cauHinh).length) { $('#dlgLuuBoLoc').close(); return; }
+  const seq = ++blSeq, curUser = me.username, btn = $('#blSave');
+  btn.disabled = true;
+  try {
+    const res = await api('POST', '/api/bo-loc', { ten: ten.slice(0, 50), cauHinh });
+    if (seq !== blSeq || !me || me.username !== curUser) return;
+    if (Array.isArray(res)) boLocDs = res;
+    $('#dlgLuuBoLoc').close();
+    capNhatBoLocUI();
+    toast(`Đã lưu bộ lọc "${ten.slice(0, 50)}".`);
+  } catch (err) {
+    if (me && me.username === curUser) toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('#boLocBar')?.addEventListener('click', async e => {
+  const bAp = e.target.closest('[data-bl-apply]');
+  if (bAp) {
+    const item = boLocDs.find(x => String(x.id) === bAp.dataset.blApply);
+    if (item) apDungBoLoc(item.cauHinh);
+    return;
+  }
+  const bDel = e.target.closest('[data-bl-del]');
+  if (bDel) {
+    const item = boLocDs.find(x => String(x.id) === bDel.dataset.blDel);
+    if (!item) return;
+    if (!await hoiXacNhan(`Xóa bộ lọc đã lưu "${item.ten}"?`, 'Xóa', 'Hủy')) return;
+    const seq = ++blSeq, curUser = me && me.username;
+    if (!curUser) return;
+    try {
+      const res = await api('DELETE', '/api/bo-loc/' + encodeURIComponent(item.id));
+      if (seq !== blSeq || !me || me.username !== curUser) return;
+      if (Array.isArray(res)) boLocDs = res;
+      else boLocDs = boLocDs.filter(x => String(x.id) !== String(item.id));
+      capNhatBoLocUI();
+      toast('Đã xóa bộ lọc đã lưu.');
+    } catch (err) {
+      if (me && me.username === curUser) toast(err.message, true);
+    }
+  }
+});
+
 const FILTERS = ['#q','#fYear','#fLoai','#fToCongTac','#fTT','#fKhan','#fFrom','#fTo','#fMine','#fGhim','#fTrinhToi'];
 FILTERS.forEach(s => { const el = $(s); if (el) el.addEventListener('input', () => { page = 1; render(); }); });
 $('#btnCheDoSo')?.addEventListener('click', () => { if (cheDoXem !== 'so') { cheDoXem = 'so'; render(); } });

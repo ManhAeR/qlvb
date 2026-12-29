@@ -45,7 +45,7 @@ function lay(ten) {
 const HAM = ['LOAI_MAC_DINH', 'dsLoaiVb', 'boDau', 'today', 'fmt', 'esc', 'done', 'xe', 'khoaTen', 'soChu', 'MUC', 'hanInfo', 'DL_WARN', 'deadlineInfo', 'deadlineState',
   'year', 'nhoChuTim', 'chuTim', 'soSanh', 'filtered', 'xlList', 'chuaGiao', 'refreshLists', 'tenNguoi', 'DatePick',
   'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_NGAY', 'tenCot', 'ngayNhap', 'MAU_VB', 'NHAP_COT', 'kiemCotMau', 'phanTichNhap', 'USERNAME_RULE', 'NHAP_TK_MK', 'MAU_TK', 'MAU_TK_VD', 'MAU_TK_VD_CU', 'NHAP_TK_COT', 'phanTichNhapTk', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'cnTrangThai', 'nhapMot', 'daVaoSo', 'doiChieu', 'chayNhap', 'dangDo', 'logDmy', 'chuLichSu', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'dangNhapTep', 'hoiBoForm', 'choRoiTrang', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo', 'tkPct', 'thongKeTheoTo', 'taoHtmlPhieuBanGiao', 'tkKy', 'NHAC', 'laMat', 'bacMat', 'laVanThu', 'coLanhDao', 'choYK', 'truongKhoa', 'tachNhac', 'chuNhac', 'chuCanhBaoMat', 'datNhac', 'oNhac', 'thangNhac', 'gomHoSo', 'DUOI_CAM', 'nhanTep', 'loaiTrich', 'SO_DK', 'SO_TD', 'FILTERS', 'inSo',
-  'DL_XF', 'BOOK_TITLE', 'BOOK_COLS', 'bookWidths', 'xlWidth', 'crc32', 'zipStore', 'XML_DAU', 'XL_NS', 'goiXlsx', 'buildXlsx'];
+  'DL_XF', 'BOOK_TITLE', 'BOOK_COLS', 'bookWidths', 'xlWidth', 'crc32', 'zipStore', 'XML_DAU', 'XL_NS', 'goiXlsx', 'buildXlsx', 'apDungGoiYPdf'];
 
 const thu = String.raw`
 let data = [], names = [], users = [], me = { username: 'vt', fullname: 'Văn Thư', role: 'vanthu' };
@@ -621,6 +621,72 @@ async function chay(){
   const coTkSeq = /let\s+tkSeq\s*=/.test(INDEX_HTML) && /\+\+tkSeq/.test(INDEX_HTML) && /seq\s*!==\s*tkSeq/.test(INDEX_HTML);
   kt('Trang chính Đợt 2B: giữ 13 cột #docTable, đủ khung #fToCongTac/#xlToChips/#hlXlToChips/#hlBtnInBG/#dlgInBG và tkSeq',
     soCot === 13 && coKhungDot2B && coTkSeq, { soCot, coKhungDot2B, coTkSeq });
+
+  // --- Đợt 3: Tự điền PDF, Danh mục gợi ý & Bộ lọc lưu sẵn ---
+  const mucDM = MENU_KHAC.find(m => m[0] === 'danhmuc');
+  const quyenDM = ['admin', 'vanthu', 'lanhdao', 'canbo'].map(v => !!mucDM && DUOC_THAY(mucDM, v));
+  kt('Menu Khác Đợt 3: "Danh mục gợi ý" mức 2 hiện với admin/vanthu, ẩn với lanhdao/canbo',
+    !!mucDM && mucDM[1] === 'Danh mục gợi ý' && mucDM[4] === 2 && bang(quyenDM, [true, true, false, false]),
+    { mucDM, quyenDM });
+  const dmTrongKhung = (KHUNG_DLG.match(/#dlgDanhMuc/g) || []).length >= 2;
+  kt('Khung ngoài Đợt 3: #dlgDanhMuc nằm trong NOI_HEP và MENU_KHAC_DLG', dmTrongKhung, KHUNG_DLG);
+
+  const taoFrmPdf = () => {
+    const f = document.createElement('form');
+    f.innerHTML = '<input name="soKyHieu"><input name="ngayVB" type="date"><input name="loai"><input name="coQuan"><textarea name="trichYeu"></textarea>'
+      + '<select name="doKhan"><option>Thường</option><option>Khẩn</option><option>Thượng khẩn</option><option>Hỏa tốc</option></select>'
+      + '<select name="doMat"><option>Thường</option><option>Mật</option><option>Tối mật</option><option>Tuyệt mật</option></select>';
+    return f;
+  };
+  let pdfOk = false, pdfDebug = null;
+  if (typeof apDungGoiYPdf === 'function') {
+    const fA = taoFrmPdf();
+    const suKienA = [];
+    ['ngayVB', 'doKhan', 'doMat'].forEach(k => fA.elements[k].addEventListener('change', () => suKienA.push(k)));
+    const kqA = apDungGoiYPdf(fA, { soKyHieu: '123/QĐ-UBND', ngayVB: '2026-05-15', loai: 'Quyết định', coQuan: 'UBND tỉnh', trichYeu: 'Về việc phê duyệt', doKhan: 'Khẩn', doMat: 'Mật' });
+    const aDung = kqA.length === 7
+      && fA.elements.soKyHieu.value === '123/QĐ-UBND'
+      && fA.elements.ngayVB.value === '2026-05-15'
+      && fA.elements.loai.value === 'Quyết định'
+      && fA.elements.coQuan.value === 'UBND tỉnh'
+      && fA.elements.trichYeu.value === 'Về việc phê duyệt'
+      && fA.elements.doKhan.value === 'Khẩn'
+      && fA.elements.doMat.value === 'Mật'
+      && ['ngayVB', 'doKhan', 'doMat'].every(k => suKienA.includes(k))
+      && ['soKyHieu', 'ngayVB', 'loai', 'coQuan', 'trichYeu', 'doKhan', 'doMat'].every(k => fA.elements[k].classList.contains('pdf-goiy'));
+
+    const fB = taoFrmPdf();
+    fB.elements.soKyHieu.value = '99/CV-USER';
+    fB.elements.trichYeu.value = 'Nội dung tự gõ';
+    fB.elements.doKhan.value = 'Hỏa tốc';
+    const kqB = apDungGoiYPdf(fB, { soKyHieu: '123/QĐ-UBND', ngayVB: '2026-05-15', loai: 'Công văn', coQuan: 'Sở Nội vụ', trichYeu: 'Gợi ý ghi đè', doKhan: 'Khẩn', doMat: 'Mật' });
+    const bDung = bang(kqB.sort(), ['coQuan', 'doMat', 'loai', 'ngayVB'])
+      && fB.elements.soKyHieu.value === '99/CV-USER' && !fB.elements.soKyHieu.classList.contains('pdf-goiy')
+      && fB.elements.trichYeu.value === 'Nội dung tự gõ' && !fB.elements.trichYeu.classList.contains('pdf-goiy')
+      && fB.elements.doKhan.value === 'Hỏa tốc' && !fB.elements.doKhan.classList.contains('pdf-goiy')
+      && fB.elements.ngayVB.value === '2026-05-15' && fB.elements.loai.value === 'Công văn'
+      && fB.elements.coQuan.value === 'Sở Nội vụ' && fB.elements.doMat.value === 'Mật';
+
+    const fC = taoFrmPdf();
+    const kqC = apDungGoiYPdf(fC, { doKhan: 'KhongCo', doMat: 'Thường' });
+    const kqNull = apDungGoiYPdf(null, null);
+    const cDung = kqC.length === 0 && fC.elements.doKhan.value === 'Thường' && kqNull.length === 0;
+    pdfOk = aDung && bDung && cDung;
+    pdfDebug = { aDung, bDung, cDung, kqA, kqB, kqC, suKienA };
+  }
+  kt('apDungGoiYPdf: điền đủ 7 mục trống, bắn sự kiện change, gắn .pdf-goiy, KHÔNG ghi đè dữ liệu người dùng đã gõ', pdfOk, pdfDebug);
+
+  const coKhungDot3 = !!docIdx.querySelector('#dlgDanhMuc') && !!docIdx.querySelector('#dmCoQuan')
+    && !!docIdx.querySelector('#dmNguoiKy') && !!docIdx.querySelector('#dmYKien')
+    && !!docIdx.querySelector('#dsNguoiKy') && !!docIdx.querySelector('input[name="nguoiKy"][list="dsNguoiKy"]')
+    && !!docIdx.querySelector('#ykMauChips') && !!docIdx.querySelector('#btnLuuBoLoc')
+    && !!docIdx.querySelector('#boLocBar') && !!docIdx.querySelector('#dlgLuuBoLoc')
+    && !!docIdx.querySelector('#blTen');
+  const coGuardsDot3 = /\bpdfGoiYSeq\s*=\s*0/.test(INDEX_HTML) && /\+\+pdfGoiYSeq/.test(INDEX_HTML)
+    && /\bdmSeq\s*=\s*0/.test(INDEX_HTML) && /\+\+dmSeq/.test(INDEX_HTML)
+    && /\bblSeq\s*=\s*0/.test(INDEX_HTML) && /\+\+blSeq/.test(INDEX_HTML);
+  kt('Trang chính Đợt 3: giữ 13 cột #docTable, đủ khung Danh mục gợi ý/Ý kiến mẫu/Bộ lọc lưu sẵn và pdfGoiYSeq/dmSeq/blSeq',
+    soCot === 13 && coKhungDot3 && coGuardsDot3, { soCot, coKhungDot3, coGuardsDot3 });
 }
 chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
 `;

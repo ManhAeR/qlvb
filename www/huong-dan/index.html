@@ -115,7 +115,7 @@ details.faq li{margin:3px 0}
         <li>Ghi “Ý kiến chỉ đạo/phân công”, chọn “Đơn vị/người xử lý” và “Hạn xử lý”. Phải có ít nhất ý kiến chỉ đạo hoặc người xử lý.</li>
         <li>Bấm “Lưu”. Cán bộ được giao và văn thư nhận thông báo ở chuông.</li>
       </ol>
-      <p>Có nhiều lãnh đạo thì ai cho ý kiến cũng được. Khi đơn vị có từ 2 tài khoản Lãnh đạo trở lên, có thể tích “Trình đích danh tôi” trên Trang chính để lọc văn bản trình riêng cho mình; văn bản đang trình cho lãnh đạo khác sẽ có khung lưu ý màu vàng nhưng bạn vẫn cho ý kiến thay được nếu cần. Chọn nhiều người xử lý thì người đứng đầu là chủ trì, những người sau phối hợp.</p>
+      <p>Có nhiều lãnh đạo thì ai cho ý kiến cũng được. Khi đơn vị có từ 2 tài khoản Lãnh đạo trở lên, có thể tích “Trình đích danh tôi” trên Trang chính để lọc văn bản trình riêng cho mình; văn bản đang trình cho lãnh đạo khác sẽ có khung lưu ý màu vàng nhưng bạn vẫn cho ý kiến thay được nếu cần. Chọn nhiều người xử lý thì người đứng đầu là chủ trì, những người sau phối hợp. Nếu đơn vị đã thiết lập các câu ý kiến mẫu, bạn có thể bấm nhanh các thẻ “Ý kiến mẫu” ngay dưới ô ý kiến chỉ đạo để chèn vào.</p>
     </details>
     <details class="faq">
       <summary>Duyệt đề nghị gia hạn</summary>
@@ -135,7 +135,7 @@ details.faq li{margin:3px 0}
       <ol>
         <li>Bấm “Vào sổ văn bản” ở góc dưới bên phải.</li>
         <li>Phần mềm tự điền số đến tiếp theo của năm. Nhập các mục có dấu *: Ngày nhận, Số, ký hiệu, Cơ quan ban hành, Trích yếu.</li>
-        <li>Bấm “Chọn tệp đính kèm…” để thêm bản scan, tối đa 100 MB mỗi tệp, chọn được nhiều tệp cùng lúc.</li>
+        <li>Bấm “Chọn tệp đính kèm…” để thêm bản scan, tối đa 100 MB mỗi tệp, chọn được nhiều tệp cùng lúc. Với tệp PDF có lớp chữ (≤ 20 MB) trên biểu mẫu mới còn trống, phần mềm tự đọc gợi ý số ký hiệu, ngày ban hành, loại văn bản, cơ quan ban hành, trích yếu, độ khẩn, độ mật (không ghi đè ô bạn đã nhập) — hoặc bấm nút “Đọc gợi ý từ PDF” cạnh tên tệp.</li>
         <li>Chọn “Đơn vị/người xử lý” và “Hạn xử lý” rồi bấm “Lưu”.</li>
       </ol>
       <p>Văn bản trùng số, ký hiệu và cơ quan ban hành với văn bản đã có thì phần mềm hỏi lại trước khi lưu.</p>
@@ -174,6 +174,10 @@ details.faq li{margin:3px 0}
     <details class="faq">
       <summary>Lập danh mục hồ sơ</summary>
       <p>Vào <b>Khác → Danh mục hồ sơ</b> để thêm, sửa, xóa hồ sơ: số, tiêu đề, thời hạn bảo quản, người lập. Khi sửa văn bản, chọn hồ sơ ở ô “Lưu hồ sơ số”.</p>
+    </details>
+    <details class="faq">
+      <summary>Danh mục gợi ý chuẩn hóa</summary>
+      <p>Vào <b>Khác → Danh mục gợi ý</b> để khai báo các danh sách chuẩn (mỗi dòng một mục, tối đa 300 mục mỗi nhóm): <b>Cơ quan ban hành chuẩn</b>, <b>Người ký thường gặp</b> và <b>Ý kiến chỉ đạo mẫu</b>. Các mục chuẩn luôn hiện trước lịch sử khi gõ vào ô Cơ quan ban hành / Người ký; các câu ý kiến mẫu hiện thành thẻ bấm nhanh ngay dưới ô “Ý kiến chỉ đạo/phân công”.</p>
     </details>
     <p class="muted" data-vai="vanthu">Văn thư không xóa được văn bản. Vào sổ nhầm thì sửa lại, hoặc nhờ quản trị viên xóa.</p>
   </section>
@@ -218,6 +222,7 @@ details.faq li{margin:3px 0}
         <li>Lọc theo năm, loại văn bản, trạng thái, độ khẩn, khoảng ngày nhận.<span data-vai="admin lanhdao vanthu"> Khi có tài khoản được gán Tổ công tác, có thêm ô lọc theo tổ công tác. Tích “Việc của tôi” để chỉ xem văn bản giao cho mình.</span><span data-vai="lanhdao"> Khi có từ 2 lãnh đạo trở lên, có thêm ô “Trình đích danh tôi”.</span> Tích “Đã ghim” để chỉ xem các văn bản bạn đã bấm ngôi sao ghim theo dõi.</li>
         <li>Chuyển giữa hai chế độ xem <b>Sổ văn bản</b> và <b>Lịch hạn</b> (xem hạn xử lý và hạn báo cáo định kỳ theo Tháng hoặc Tuần bắt đầu Thứ Hai; mỗi ngày tối đa 4 thẻ, bấm “+N văn bản nữa” để xem hết).</li>
         <li>Bấm một ô thống kê ở đầu trang để lọc nhanh, bấm tiêu đề cột để sắp xếp. Bấm “Xóa lọc” để xem lại tất cả.</li>
+        <li><b>Lưu bộ lọc thường dùng:</b> khi đang áp dụng ít nhất một điều kiện lọc, bấm nút “Lưu bộ lọc” cạnh “Xóa lọc” để đặt tên và lưu riêng cho tài khoản của bạn (tối đa 8 bộ lọc). Hàng “Bộ lọc đã lưu” phía dưới thanh lọc cho phép bấm để áp dụng lại ngay, hoặc bấm “×” để xóa.</li>
       </ul>
     </details>
     <details class="faq">
