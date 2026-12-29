@@ -1438,6 +1438,11 @@ static class App
         if (a == "contact" && m == "PUT") { Require(u, "admin"); return SaveContact(r, u); }
         if (a == "theme" && seg.Length == 2 && seg[1] == "me" && m == "PUT") return SaveMyTheme(r, u);   // mọi tài khoản
         if (a == "theme" && seg.Length == 1 && m == "PUT") { Require(u, "admin"); return SaveTheme(r, u); }
+        if (a == "danh-muc" && seg.Length == 1)
+        {
+            if (m == "GET") return GetDanhMuc(u);
+            if (m == "PUT") { Require(u, "admin", "vanthu"); return db.Tran(() => SaveDanhMuc(r, u)); }
+        }
         if (a == "cap-nhat")
         {
             Require(u, "admin");
@@ -3471,6 +3476,127 @@ static class App
         db.Exec("INSERT INTO settings(key,value) VALUES('contact',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", Json.Serialize(clean));
         Log(u, "Sửa thông tin liên hệ", null, "");
         return J(clean);
+    }
+
+    // ---------- Danh mục gợi ý chuẩn hóa (cơ quan, người ký, ý kiến mẫu) ----------
+    static readonly string[] Y_KIEN_MAU_MD = {
+        "Giao đồng chí nghiên cứu, tham mưu giải quyết trước hạn",
+        "Giao chủ trì phối hợp thực hiện, báo cáo lãnh đạo",
+        "Để biết, triển khai thực hiện theo quy định",
+        "Để biết, lưu hồ sơ"
+    };
+    static readonly string[] DANH_MUC_KEYS = { "coQuan", "nguoiKy", "yKienMau" };
+
+    static Dictionary<string, List<string>> DanhMucMacDinh()
+    {
+        return new Dictionary<string, List<string>> {
+            { "coQuan", new List<string>() },
+            { "nguoiKy", new List<string>() },
+            { "yKienMau", Y_KIEN_MAU_MD.ToList() }
+        };
+    }
+
+    static List<string> LocDanhMuc(object raw, bool kiemTra)
+    {
+        var arr = raw as object[];
+        System.Collections.IEnumerable seq = arr != null ? (System.Collections.IEnumerable)arr : (raw as System.Collections.ArrayList);
+        if (seq == null)
+        {
+            if (kiemTra) throw new HttpError(400, "Danh mục không hợp lệ");
+            return null;
+        }
+        var kq = new List<string>();
+        var daCo = new HashSet<string>();
+        foreach (var x in seq)
+        {
+            string s = Regex.Replace(Nfc(S(x)).Trim(), @"\s+", " ");
+            if (s.Length == 0) continue;
+            if (kiemTra && s.Length > 200) throw new HttpError(400, "Mỗi mục danh mục dài tối đa 200 ký tự");
+            string k = NameKey(s);
+            if (daCo.Add(k)) kq.Add(s);
+        }
+        if (kiemTra && kq.Count > 300) throw new HttpError(400, "Mỗi nhóm danh mục tối đa 300 mục");
+        return kq;
+    }
+
+    static Dictionary<string, List<string>> DocDanhMucChuan()
+    {
+        var kq = DanhMucMacDinh();
+        object v = db.Scalar("SELECT value FROM settings WHERE key='danh_muc'");
+        string json = v as string;
+        if (string.IsNullOrEmpty(json)) return kq;
+        Dictionary<string, object> d = null;
+        try { d = Json.DeserializeObject(json) as Dictionary<string, object>; } catch { return kq; }
+        if (d == null) return kq;
+        foreach (var k in DANH_MUC_KEYS)
+        {
+            object raw;
+            if (!d.TryGetValue(k, out raw)) continue;
+            var ds = LocDanhMuc(raw, false);
+            if (ds != null) kq[k] = ds;
+        }
+        return kq;
+    }
+
+    class DemMuc { public string Ten; public int Dem; }
+
+    static List<string> GopLichSu(Dictionary<string, DemMuc> map, StringComparer cmp)
+    {
+        return map.Values.OrderByDescending(x => x.Dem).ThenBy(x => x.Ten, cmp).Take(200).Select(x => x.Ten).ToList();
+    }
+
+    static Resp GetDanhMuc(Dictionary<string, object> u)
+    {
+        var chuan = DocDanhMucChuan();
+        bool canbo = (string)u["role"] == "canbo";
+        string ten = (string)u["fullname"];
+        ILookup<long, Dictionary<string, object>> giao;
+        var docs = DocSo(out giao);
+        var cqMap = new Dictionary<string, DemMuc>();
+        var nkMap = new Dictionary<string, DemMuc>();
+        foreach (var d in docs)
+        {
+            if (canbo && !IsAssigned(S(d["nguoiXL"]), ten)) continue;
+            string cq = Regex.Replace(Nfc(S(d["coQuan"])).Trim(), @"\s+", " ");
+            if (cq.Length > 0)
+            {
+                string k = NameKey(cq);
+                DemMuc m;
+                if (cqMap.TryGetValue(k, out m)) m.Dem++;
+                else cqMap[k] = new DemMuc { Ten = cq, Dem = 1 };
+            }
+            string nk = Regex.Replace(Nfc(S(d["nguoiKy"])).Trim(), @"\s+", " ");
+            if (nk.Length > 0)
+            {
+                string k = NameKey(nk);
+                DemMuc m;
+                if (nkMap.TryGetValue(k, out m)) m.Dem++;
+                else nkMap[k] = new DemMuc { Ten = nk, Dem = 1 };
+            }
+        }
+        StringComparer cmp;
+        try { cmp = StringComparer.Create(CultureInfo.GetCultureInfo("vi-VN"), true); }
+        catch { cmp = StringComparer.OrdinalIgnoreCase; }
+        var lichSu = new Dictionary<string, List<string>> {
+            { "coQuan", GopLichSu(cqMap, cmp) },
+            { "nguoiKy", GopLichSu(nkMap, cmp) }
+        };
+        return J(new Dictionary<string, object> { { "chuan", chuan }, { "lichSu", lichSu } });
+    }
+
+    static Resp SaveDanhMuc(Req r, Dictionary<string, object> u)
+    {
+        var b = r.Json();
+        var chuan = DocDanhMucChuan();
+        foreach (var k in DANH_MUC_KEYS)
+        {
+            object raw;
+            if (!b.TryGetValue(k, out raw)) continue;
+            chuan[k] = LocDanhMuc(raw, true);
+        }
+        db.ExecPhu("INSERT INTO settings(key,value) VALUES('danh_muc',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", Json.Serialize(chuan));
+        Log(u, "Cập nhật danh mục gợi ý", null, "Cơ quan: " + chuan["coQuan"].Count + ", Người ký: " + chuan["nguoiKy"].Count + ", Ý kiến mẫu: " + chuan["yKienMau"].Count);
+        return J(new Dictionary<string, object> { { "ok", true }, { "chuan", chuan } });
     }
 
     // ---------- Giao diện mặc định (Quản trị viên đặt cho toàn bộ phần mềm) ----------

@@ -1547,6 +1547,43 @@ try {
 
   $ckVtLk = LayCk $vtLk
   Check ((GuiTho "POST /api/docs/goi-y-pdf HTTP/1.1`r`nHost: localhost`r`nX-VBD: 1`r`nContent-Length: 22000000`r`nCookie: vbd=$ckVtLk`r`n`r`n") -eq 413) 'gửi Content-Length > 20 MB vào /api/docs/goi-y-pdf -> 413 trước khi cấp phát'
+
+  Nhom 'Đợt 3.2: Danh mục gợi ý chuẩn hóa'
+  $rDmInit = Api $cbLk GET '/api/danh-muc'
+  Check ($rDmInit.code -eq 200 -and $null -ne $rDmInit.json.chuan -and @($rDmInit.json.chuan.yKienMau).Count -ge 3 -and @($rDmInit.json.chuan.coQuan).Count -eq 0 -and @($rDmInit.json.chuan.nguoiKy).Count -eq 0) 'GET /api/danh-muc ban đầu trả 200 kèm yKienMau mặc định (>= 3 mục)'
+
+  $etDm = (Api $ad GET '/api/docs').headers['ETag']
+  $rDmSave = Api $vtLk PUT '/api/danh-muc' @{
+    coQuan   = @('  Sở   Nội Vụ ', 'sở nội vụ', 'UBND Tỉnh A', '')
+    nguoiKy  = @('Nguyễn Văn A', '  nguyễn   văn a ', 'Trần Thị B')
+    yKienMau = @('Giao phòng TH xử lý', 'giao phòng TH  xử lý', 'Lưu hồ sơ theo dõi')
+  }
+  $rDmGetSau = Api $vtLk GET '/api/danh-muc'
+  $etDmSau = (Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $etDm }).code
+  Check ($rDmSave.code -eq 200 -and $rDmSave.json.ok -eq $true -and @($rDmSave.json.chuan.coQuan).Count -eq 2 -and $rDmSave.json.chuan.coQuan[0] -eq 'Sở Nội Vụ' -and @($rDmSave.json.chuan.nguoiKy).Count -eq 2 -and @($rDmSave.json.chuan.yKienMau).Count -eq 2 -and @($rDmGetSau.json.chuan.coQuan).Count -eq 2 -and $etDmSau -eq 304) 'vanthu PUT /api/danh-muc lưu & khử trùng hoa/thường/khoảng trắng, không phá ETag GET /api/docs'
+
+  $rDmKeep = Api $vtLk PUT '/api/danh-muc' @{ coQuan = @('Sở Nội Vụ', 'Sở Tài Chính') }
+  Check ($rDmKeep.code -eq 200 -and @($rDmKeep.json.chuan.coQuan).Count -eq 2 -and @($rDmKeep.json.chuan.nguoiKy).Count -eq 2 -and @($rDmKeep.json.chuan.yKienMau).Count -eq 2) 'PUT /api/danh-muc bỏ qua khóa nào thì giữ nguyên khóa đó'
+
+  [void](Api $ad POST '/api/users' @{ username = 'tst_dmld_1'; fullname = 'LD Danh Mục'; password = $pw; role = 'lanhdao' })
+  $dmLdId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_dmld_1' }).id
+  $dmLd = Phien; [void](Api $dmLd POST '/api/login' @{ username = 'tst_dmld_1'; password = $pw })
+  Check ($null -ne $dmLdId -and (Api $cbLk PUT '/api/danh-muc' @{ coQuan = @('X') }).code -eq 403 -and (Api $dmLd PUT '/api/danh-muc' @{ coQuan = @('X') }).code -eq 403) 'canbo và lanhdao gọi PUT /api/danh-muc -> 403'
+  [void](Api $ad DELETE "/api/users/$dmLdId")
+
+  Check ((Api $vtLk PUT '/api/danh-muc' @{ coQuan = 'không phải mảng' }).code -eq 400) 'PUT /api/danh-muc với kiểu không phải mảng -> 400'
+  Check ((Api $vtLk PUT '/api/danh-muc' @{ coQuan = @('A' * 201) }).code -eq 400) 'mục danh mục > 200 ký tự -> 400'
+  $ds301 = 1..301 | ForEach-Object { "Cơ quan $_" }
+  Check ((Api $vtLk PUT '/api/danh-muc' @{ coQuan = $ds301 }).code -eq 400) 'nhóm danh mục > 300 mục -> 400'
+
+  # Cô lập dữ liệu canbo trên lichSu (Review Focus #4)
+  [void](Api $vtLk POST '/api/docs' @{ soDen = 3201; ngayDen = $nay; soKyHieu = '3201/DM'; coQuan = 'Cơ Quan Bí Mật QA'; nguoiKy = 'Ông Ký Bí Mật'; trichYeu = 'VB mật không giao canbo'; nguoiXL = 'Văn Thư Thử' })
+  [void](Api $vtLk POST '/api/docs' @{ soDen = 3202; ngayDen = $nay; soKyHieu = '3202/DM'; coQuan = 'Cơ Quan Của Cán Bộ'; nguoiKy = 'Ông Ký Của Cán Bộ'; trichYeu = 'VB giao cho canbo'; nguoiXL = 'Cán Bộ Thử' })
+  $dmVtLs = (Api $vtLk GET '/api/danh-muc').json
+  $dmCbLs = (Api $cbLk GET '/api/danh-muc').json
+  $vtCq = @($dmVtLs.lichSu.coQuan); $vtNk = @($dmVtLs.lichSu.nguoiKy)
+  $cbCq = @($dmCbLs.lichSu.coQuan); $cbNk = @($dmCbLs.lichSu.nguoiKy)
+  Check (($vtCq -contains 'Cơ Quan Bí Mật QA') -and ($vtNk -contains 'Ông Ký Bí Mật') -and ($vtCq -contains 'Cơ Quan Của Cán Bộ') -and ($cbCq -notcontains 'Cơ Quan Bí Mật QA') -and ($cbNk -notcontains 'Ông Ký Bí Mật') -and ($cbCq -contains 'Cơ Quan Của Cán Bộ') -and ($cbNk -contains 'Ông Ký Của Cán Bộ') -and (@($dmCbLs.chuan.coQuan) -contains 'Sở Tài Chính')) 'cô lập lịch sử canbo: vanthu thấy Cơ Quan Bí Mật QA, canbo chỉ thấy Cơ Quan Của Cán Bộ + chuan'
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}
