@@ -1761,6 +1761,15 @@ try {
   $sai5 = @(1..5 | ForEach-Object { (Api (Phien) POST '/api/tram-nhac/dang-nhap' @{ username = 'tst_tramlk_1'; password = 'sai' }).code })
   Check (($sai5 -join ',') -eq '401,401,401,401,401' -and (Api (Phien) POST '/api/tram-nhac/dang-nhap' @{ username = 'tst_tramlk_1'; password = $pw }).code -eq 429 -and (Api (Phien) POST '/api/login' @{ username = 'tst_tramlk_1'; password = $pw }).code -eq 429) 'sai 5 lần trên dang-nhap máy trạm -> 429 chung với /api/login'
 
+  # Khôi phục sao lưu phải xóa sạch tram_token để không hồi sinh token cũ
+  $tokVtRestore = (Api (Phien) POST '/api/tram-nhac/dang-nhap' @{ username = 'tst_tramvt_1'; password = $pw; tenMay = 'MAY-VT-RS' }).json.token
+  $okTruocRs = (Api (Phien) GET '/api/tram-nhac/tom-tat' $null @{ 'X-VBD-Tram' = $tokVtRestore }).code
+  $bkTram = (Api $ad POST '/api/backup').json.file
+  $rRestTram = Api $ad POST '/api/restore' @{ name = $bkTram }
+  [void](Api $ad POST '/api/login' @{ username = 'quantri'; password = $pw })
+  $codeSauRs = (Api (Phien) GET '/api/tram-nhac/tom-tat' $null @{ 'X-VBD-Tram' = $tokVtRestore }).code
+  Check ($okTruocRs -eq 200 -and $rRestTram.code -eq 200 -and $codeSauRs -eq 401) 'khôi phục sao lưu DB xóa sạch tram_token (token cũ -> 401)'
+
   [void](Api $ad DELETE "/api/users/$trCbId")
   [void](Api $ad DELETE "/api/users/$trVtId")
   [void](Api $ad DELETE "/api/users/$trDmkId")

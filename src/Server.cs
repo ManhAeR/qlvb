@@ -4628,6 +4628,7 @@ static class App
                 src.Close(); src = null;
                 InitSchema();                     // bản sao lưu cũ: bổ sung cột/bảng còn thiếu
                 db.Exec("DELETE FROM sessions");  // mọi người đăng nhập lại theo dữ liệu vừa khôi phục
+                db.ExecPhu("DELETE FROM tram_token");  // không hồi sinh token nhắc việc máy trạm từ bản sao lưu cũ
             }
             int[] tep = { 0, 0 };
             try { tep = KhoiPhucTep(); } catch (Exception e) { Log("Lỗi lấy lại tệp đính kèm sau khôi phục: " + e.Message); }
