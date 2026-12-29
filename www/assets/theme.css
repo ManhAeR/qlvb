@@ -762,10 +762,10 @@ dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
   text-align:left;padding-left:8px;padding-right:16px}
 #chkAll,.chk-row{width:15px;height:15px;margin:0 5px 0 0;vertical-align:middle;accent-color:var(--pri);cursor:pointer}
 @media screen{
-  #docTable tbody tr.row-chon td{background:color-mix(in srgb,var(--pri-soft) 72%,var(--card))}
-  #docTable tbody tr.row-chon:hover td{background:color-mix(in srgb,var(--pri-soft) 92%,var(--card))}
-  :root[data-mode=dark] #docTable tbody tr.row-chon td{background:color-mix(in srgb,var(--pri) 26%,var(--card))}
-  :root[data-mode=dark] #docTable tbody tr.row-chon:hover td{background:color-mix(in srgb,var(--pri) 36%,var(--card))}
+  #docTable.chon-nhieu tbody tr.row-chon td{background:color-mix(in srgb,var(--pri-soft) 72%,var(--card))}
+  #docTable.chon-nhieu tbody tr.row-chon:hover td{background:color-mix(in srgb,var(--pri-soft) 92%,var(--card))}
+  :root[data-mode=dark] #docTable.chon-nhieu tbody tr.row-chon td{background:color-mix(in srgb,var(--pri) 26%,var(--card))}
+  :root[data-mode=dark] #docTable.chon-nhieu tbody tr.row-chon:hover td{background:color-mix(in srgb,var(--pri) 36%,var(--card))}
 }
 @media print{
   #btnChonNhieu,#barHangLoat,#chkAll,.chk-row{display:none!important}

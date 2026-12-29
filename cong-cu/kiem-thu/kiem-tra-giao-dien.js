@@ -551,6 +551,10 @@ async function chay(){
   kt('Thanh hành động nổi Đợt 2A: đủ nút giao/hoSo/luuHoSo/trinh và bỏ chọn',
     coHanhDongHL && !!docIdx.querySelector('#hlBoChon'),
     { coHanhDongHL, boChon: !!docIdx.querySelector('#hlBoChon') });
+  const coFixV1 = /#docTable\.chon-nhieu tbody tr\.row-chon td/.test(CSS_CHUNG)
+    && /dpTxt\.checkValidity\(\)/.test(INDEX_HTML)
+    && /bgOpenSeq/.test(INDEX_HTML) && /seq\s*!==\s*bgOpenSeq/.test(INDEX_HTML);
+  kt('Đợt 2A Fix Round 1: ưu tiên CSS dòng chọn trên nền cảnh báo hạn, kiểm tra .dp-text, guard bgOpenSeq', coFixV1, { coFixV1 });
 }
 chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
 `;
@@ -560,7 +564,7 @@ const trang = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <div id="oYk"></div><input id="fFrom"><input id="fTo"><input type="checkbox" id="fMine"><input type="checkbox" id="fGhim"><input type="checkbox" id="fTrinhToi"><input type="date" id="oNgay">
 <form id="frm">${(html.match(/<select name="(?:hinhThuc|doMat|doKhan|trangThai)">.*?<\/select>/g) || []).join('')}<input type="hidden" name="nguoiXL"></form><dialog id="dlgForm"><button id="frmSave"></button><b id="frmTitle"></b><b id="frmNhap"></b><b id="frmNote"></b><b id="matNote"></b></dialog><datalist id="dsHoSo"></datalist><dialog id="dlgKhac"></dialog><dialog id="dlgPw"></dialog><table id="docTable"><thead></thead></table>
 <script>${lichHanJs}</script>
-<script>const HD = ${chuoiJs(hdNoiDung)}, INDEX_HTML = ${chuoiJs(html)}, MENU_KHAC = ${menuKhac}, CONG_CU = ${congCu}, DUOC_THAY = ${duocThay}, KHUNG_DLG = ${chuoiJs(maKhungDlg)};
+<script>const HD = ${chuoiJs(hdNoiDung)}, INDEX_HTML = ${chuoiJs(html)}, CSS_CHUNG = ${chuoiJs(cssChung)}, MENU_KHAC = ${menuKhac}, CONG_CU = ${congCu}, DUOC_THAY = ${duocThay}, KHUNG_DLG = ${chuoiJs(maKhungDlg)};
 ${hdLoc}
 const ROI_FORM = new Function('cuaSoCon', ${chuoiJs(maRoiForm)} + ';return roiForm')(() => window);
 const MA_LOC_KHUNG = ${chuoiJs(maLocKhung)};

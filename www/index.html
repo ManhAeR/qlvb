@@ -1145,7 +1145,7 @@ const ghimDangGui = new Set();
 let viewBackStack = [], curViewId = null, viewSeq = 0;
 let cheDoXem = 'so', lichCheDo = 'thang', lichMoc = new Date();
 let chonNhieu = false; const chonIds = new Set(); const chonNhieuIds = chonIds; window.chonNhieuIds = chonIds;
-let bgSeq = 0;
+let bgSeq = 0, bgOpenSeq = 0;
 let hlHanhDong = '', bgNames = [], bgDs = [];
 const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
 const dsLanhDao = () => names.filter(n => n.role === 'lanhdao');
@@ -1420,7 +1420,7 @@ async function enter(user){
   if (user.username !== nguoiTruoc) {
     nhapDs = nhapTk = []; ghimIds = new Set(); ghimSeq++; ghimDangGui.clear(); viewBackStack = [];
     cheDoXem = 'so'; lichCheDo = 'thang'; lichMoc = new Date();
-    chonNhieu = false; chonIds.clear(); bgSeq++; bgDs = [];
+    chonNhieu = false; chonIds.clear(); bgSeq++; bgOpenSeq++; bgDs = [];
     if (window.VbdLichHan && typeof VbdLichHan.reset === 'function') VbdLichHan.reset();
     timSeq++; timTep.clear(); timTepQ = ''; clearTimeout(timTepHen);
   }   // bảng nhập Excel dở, ghim, lịch sử xem, lịch hạn, kết quả tìm tệp của người trước
@@ -1554,6 +1554,10 @@ setInterval(async () => {
   const cu = new Set(data.map(r => r.id)), toi = me.username.toLowerCase();
   const them = moi.filter(r => !cu.has(r.id) && String(r.taoBoi || '').toLowerCase() !== toi);
   data = moi;
+  if (typeof chonIds !== 'undefined') {
+    const conId = new Set(data.map(r => r.id));
+    for (const id of [...chonIds]) if (!conId.has(id)) chonIds.delete(id);
+  }
   if (ghMoi) ghimIds = ghMoi;
   render();
   if (them.length) toast(me.role === 'canbo' ? `Có ${them.length} văn bản mới giao cho bạn.` : `Có ${them.length} văn bản mới vào sổ.`);
@@ -3878,7 +3882,7 @@ async function chayMenu(m){
     if (m === 'hoso') await moHoSo();
     if (m === 'bangiao') await openBanGiao();
     if (m === 'thongke') moThongKe();
-    if (m === 'logout') { await VbdTheme.luuNgay(); await api('POST', '/api/logout'); me = null; data = []; chonNhieu = false; chonIds.clear(); bgSeq++; bgDs = []; xoaLoc(); showView('vLogin'); }   // người đăng nhập sau không thấy ô tìm kiếm / bộ lọc của người trước
+    if (m === 'logout') { await VbdTheme.luuNgay(); await api('POST', '/api/logout'); me = null; data = []; chonNhieu = false; chonIds.clear(); bgSeq++; bgOpenSeq++; bgDs = []; xoaLoc(); showView('vLogin'); }   // người đăng nhập sau không thấy ô tìm kiếm / bộ lọc của người trước
   } catch(err) { toast(err.message, true); }
 }
 // Trang Giới thiệu / Liên hệ chuyển về đây kèm ?mo=<mục> (menu Khác, nút Vào sổ văn bản): mở đúng chức năng sau khi đăng nhập.
@@ -4040,6 +4044,13 @@ $('#fHangLoat')?.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.currentTarget, btn = $('#hlSubmit');
   hlPicker.commit();
+  if (hlHanhDong === 'giao') {
+    const dpTxt = $('#hlHanXL')?.closest('.dp')?.querySelector('.dp-text');
+    if (dpTxt && !dpTxt.checkValidity()) {
+      await thongBao(dpTxt.validationMessage || 'Hạn xử lý không hợp lệ.', 'loi', 'Thao tác hàng loạt');
+      return dpTxt.focus();
+    }
+  }
   const payload = {
     ids: [...chonIds],
     hanhDong: hlHanhDong,
@@ -4129,10 +4140,15 @@ async function taiBanGiao(){
 }
 async function openBanGiao(tuMacDinh){
   if (!me || me.role === 'canbo') return toast('Bạn không có quyền bàn giao công việc.', true);
+  const seq = ++bgOpenSeq, curUser = me && me.username;
   try {
     const list = await api('GET', '/api/names?tatCa=1');
+    if (seq !== bgOpenSeq || !me || me.username !== curUser) return;
     bgNames = (Array.isArray(list) ? list : []).map(n => typeof n === 'string' ? { fullname: n, username: '', role: '', active: 1 } : n);
-  } catch (err) { return toast(err.message, true); }
+  } catch (err) {
+    if (seq !== bgOpenSeq || !me || me.username !== curUser) return;
+    return toast(err.message, true);
+  }
   const selTu = $('#bgTu');
   selTu.innerHTML = '<option value="">— Chọn cán bộ bàn giao —</option>' + bgNames.map(u => {
     const khoa = Number(u.active) === 0 || u.active === false;
