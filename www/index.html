@@ -310,6 +310,8 @@
   .bk-canh-bao{background:#fef2f2;color:#991b1b;border:1px solid #fca5a5;border-radius:var(--radius);padding:8px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   .bk-canh-bao ul{margin:0;padding-left:18px;flex:1}
   .bk-canh-bao.tin{background:#eff6ff;color:#1e3a8a;border-color:#93c5fd}
+  :root[data-mode=dark] .bk-canh-bao{background:rgba(239,68,68,.16);color:#fecaca;border-color:rgba(248,113,113,.45)}
+  :root[data-mode=dark] .bk-canh-bao.tin{background:rgba(59,130,246,.16);color:#bfdbfe;border-color:rgba(96,165,250,.45)}
   .bk-canh-bao .cn-chu{flex:1;min-width:220px;white-space:pre-line}
   #trTable{table-layout:fixed;width:100%}
   #trTable th, #trTable td{border:1px solid var(--line);padding:6px 8px;vertical-align:middle;overflow-wrap:anywhere}
@@ -1279,6 +1281,8 @@ const DatePick = (() => {
   const toDmy = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v.split('-').reverse().join('/') : '';
   function parseDmy(s){
     s = String(s).trim();
+    const mIso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (mIso) { const y = +mIso[1], mo = +mIso[2], d = +mIso[3]; return valid(y, mo, d) ? iso(y, mo, d) : null; }
     if (/^\d{8}$/.test(s)) s = s.slice(0, 2) + '/' + s.slice(2, 4) + '/' + s.slice(4);   // 29091989 -> 29/09/1989
     const m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
     if (!m) return null;
@@ -1381,7 +1385,8 @@ const DatePick = (() => {
         if (pop && cur === w && v) { viewY = +v.slice(0, 4); viewM = +v.slice(5, 7) - 1; draw(); }
       } else { text.dataset.minErr = ''; text.setCustomValidity('Ngày không hợp lệ – nhập theo dạng dd/mm/yyyy (Ví dụ: 05/12/2026)'); }
     });
-    text.addEventListener('blur', () => {
+    text.addEventListener('blur', e => {
+      if (pop && cur === w && !(e.relatedTarget && (wrap.contains(e.relatedTarget) || pop.contains(e.relatedTarget)))) close();
       const s = text.value.trim();
       if (!s) return;
       const v = parseDmy(s);
@@ -1495,7 +1500,7 @@ async function enter(user){
     cheDoXem = 'so'; lichCheDo = 'thang'; lichMoc = new Date();
     chonNhieu = false; chonIds.clear(); bgSeq++; bgOpenSeq++; bgDs = [];
     tkSeq++; tkNamesAll = null; inbgOpenSeq++; inbgDungChon = false;
-    pdfGoiYSeq++; pdfDaTuDoc = false;
+    pdfGoiYSeq++; pdfDaTuDoc = false; pdfDangDoc = false;
     dmSeq++; dmOpenSeq++; dmLoaded = false; danhMuc = { chuan: { coQuan: [], nguoiKy: [], yKienMau: [] }, lichSu: { coQuan: [], nguoiKy: [] } };
     blSeq++; boLocDs = [];
     if (typeof capNhatDanhMucUI === 'function') capNhatDanhMucUI();
@@ -1520,7 +1525,7 @@ async function enter(user){
   document.querySelectorAll('.nv').forEach(b => b.hidden = !laVanThu());
   showView('vApp');
   await reload();
-  moTheoDiaChi();
+  await moTheoDiaChi();
   canhBaoSaoLuu();
   kiemBanMoi();
   await nhacHan();
@@ -1623,6 +1628,21 @@ let gioVe = -1, reloadSeq = 0;
 setInterval(async () => {
   if (!me || document.hidden || document.querySelector('dialog[open]')) return;
   const curUser = me.username, seq = ++reloadSeq, coLD = coLanhDao();
+  let meRes;
+  try { meRes = await api('GET', '/api/me'); } catch { return; }
+  if (seq !== reloadSeq || !me || me.username !== curUser) return;
+  if (!meRes || !meRes.user) {
+    chuForm = formDoDang() ? me.username : ''; me = null; data = [];
+    document.querySelectorAll('dialog[open]').forEach(d => { if (!chuForm || d.id !== 'dlgForm') d.close(); });
+    xoaLoc(); showView('vLogin'); toast('Phiên làm việc đã kết thúc ở thẻ khác, vui lòng đăng nhập lại.', true);
+    return;
+  }
+  if (String(meRes.user.username || '').toLowerCase() !== curUser.toLowerCase()) {
+    if (!formDoDang()) { await enter(meRes.user); toast('Phiên làm việc đã chuyển sang tài khoản ' + meRes.user.fullname + '.'); }
+    else { chuForm = me.username; me = null; data = []; xoaLoc(); showView('vLogin'); toast('Tài khoản đã đổi ở thẻ khác, vui lòng đăng nhập lại.', true); }
+    return;
+  }
+  if (document.querySelector('dialog[open]')) return;
   let moi, gh;
   try { [moi, , gh] = await Promise.all([api('GET', '/api/docs'), loadNames(), api('GET', '/api/ghim').catch(() => null)]); }
   catch { return; }   // kèm tài khoản + ghim: máy khác vừa thêm / khóa Lãnh đạo hoặc đổi ghim
@@ -1857,7 +1877,7 @@ function capNhatCheDo(rows){
   if (bLich) { bLich.classList.toggle('on', cheDoXem === 'lich'); bLich.setAttribute('aria-pressed', String(cheDoXem === 'lich')); }
   if (tw) tw.hidden = cheDoXem !== 'so';
   if (lw) lw.hidden = cheDoXem !== 'lich';
-  capNhatBarHangLoat();
+  capNhatBarHangLoat(rows);
   if (cheDoXem === 'lich' && lw && window.VbdLichHan) {
     window.VbdLichHan.render(lw, rows, {
       cheDo: lichCheDo,
@@ -1978,6 +1998,7 @@ async function openForm(id){
   frm.querySelectorAll('.pdf-goiy').forEach(x => x.classList.remove('pdf-goiy'));
   if (typeof pdfGoiYSeq !== 'undefined') pdfGoiYSeq++;
   if (typeof pdfDaTuDoc !== 'undefined') pdfDaTuDoc = false;
+  if (typeof pdfDangDoc !== 'undefined') pdfDangDoc = false;
   frm.reset(); newFiles = []; editing = null;
   try {
     await Promise.all([loadNames(), loadHoSo()]);   // luôn lấy danh sách cán bộ mới nhất (kể cả tài khoản vừa tạo trên máy khác)
@@ -2743,6 +2764,7 @@ function moGiaHan(r, tuChoi){
     e.preventDefault();
     const lyDo = f.lyDo.value.trim(), han = f.han.value;
     if (!tuChoi && han === r.hanXL) return toast('Hạn mới trùng hạn hiện tại.', true);
+    const btn = $('#ghLuu'); if (btn) btn.disabled = true;
     try {
       if (tuChoi) await api('POST', `/api/docs/${r.id}/duyet-gia-han`, { id: tuChoi.id, dongY: false, lyDo });
       else if (xin) await api('POST', `/api/docs/${r.id}/xin-gia-han`, { hanMoi: han, lyDo });
@@ -2750,7 +2772,7 @@ function moGiaHan(r, tuChoi){
     } catch(err) {
       if (err.status === 409) { $('#dlgGH').close(); reload(); if (curViewId === r.id && $('#dlgView').open) openView(r.id, { keepBack: true }); }   // người khác vừa duyệt / sửa: vẽ lại
       return toast(err.message, true);
-    }
+    } finally { if (btn) btn.disabled = false; }
     $('#dlgGH').close(); toast(tuChoi ? 'Đã trả lời: không đồng ý gia hạn.' : xin ? 'Đã gửi đề nghị gia hạn, chờ duyệt.' : `Đã gia hạn xử lý đến ${fmt(han)}.`); reload(); if (curViewId === r.id && $('#dlgView').open) openView(r.id, { keepBack: true });
   };
   $('#dlgGH').showModal(); VbdTheme.gianO(f.lyDo); (tuChoi ? f.lyDo : f.han).focus();
@@ -2907,12 +2929,15 @@ function openPw(user){
 $('#fPw').addEventListener('submit', async e => {
   e.preventDefault(); const b = Object.fromEntries(new FormData(e.target));
   if (b.new !== b.new2) return $('#pwMsg').textContent = 'Hai mật khẩu mới không khớp.';
+  const btn = e.submitter || e.target.querySelector('button.pri, button:not([type=button])');
+  if (btn) btn.disabled = true;
   try {
     if (pwTarget) await api('PUT', '/api/users/' + pwTarget.id, { password: b.new });
     else await api('POST', '/api/password', { old: b.old, new: b.new });
     $('#dlgPw').close(); toast('Đã cập nhật mật khẩu.');
     if (pwBatBuoc) { const xong = pwBatBuoc; pwBatBuoc = null; $('#dlgPw').classList.remove('bat-buoc'); me.doiMk = false; xong(true); }
   } catch(err) { $('#pwMsg').textContent = err.message; }
+  finally { if (btn) btn.disabled = false; }
 });
 
 /* ---------- Tài khoản ---------- */
@@ -3110,6 +3135,8 @@ $('#fProfile').addEventListener('submit', async e => {
   const ns = f.ngaySinh.closest('.dp') ? f.ngaySinh.closest('.dp').querySelector('.dp-text') : f.ngaySinh;
   if (!ns.checkValidity()) { ns.classList.add('field-err'); await thongBao('Không thể lưu thông tin.\nNgày tháng năm sinh không hợp lệ – nhập theo dạng dd/mm/yyyy hoặc 8 chữ số liền (Ví dụ: 29091989).', 'loi'); return ns.focus(); }
   if (body.email && !f.email.checkValidity()) { f.email.classList.add('field-err'); await thongBao('Không thể lưu thông tin.\nThư điện tử không hợp lệ (Ví dụ: tencanhan@donvi.gov.vn).', 'loi'); return f.email.focus(); }
+  const btn = e.submitter || f.querySelector('button.pri, button:not([type=button])');
+  if (btn) btn.disabled = true;
   try {
     if (pfAdmin) {
       if (!f.role.disabled) body.role = f.role.value;
@@ -3134,6 +3161,7 @@ $('#fProfile').addEventListener('submit', async e => {
     await openProfile(pfAdmin ? pfUser.id : null);   // nạp lại giá trị đã chuẩn hóa từ máy chủ
     await thongBao('Đã lưu thành công thông tin ' + (pfAdmin ? 'tài khoản ' + pfUser.username : 'cá nhân') + '.', 'ok');
   } catch(err) { await thongBao('Không thể lưu thông tin.\n' + err.message, 'loi'); }
+  finally { if (btn) btn.disabled = false; }
 });
 $('#fProfile').addEventListener('input', e => {
   e.target.classList.remove('field-err');
@@ -3172,11 +3200,14 @@ $('#fNewUser').addEventListener('submit', async e => {
   if (dup) return bad(f.username, `Tên đăng nhập "${b.username}" đã có tài khoản sử dụng (${dup.fullname}). Vui lòng chọn tên khác.`);
   if (b.fullname.includes(',')) return bad(f.fullname, 'Họ tên không được có dấu phẩy.');
   if (b.password.length < 6) return bad(f.password, 'Mật khẩu ban đầu phải có ít nhất 6 ký tự.');
+  const btn = e.submitter || f.querySelector('button.pri, button:not([type=button])');
+  if (btn) btn.disabled = true;
   try {
     await api('POST', '/api/users', b);
     f.reset(); unHint(); openUsers(1);   // về trang 1 để thấy tài khoản vừa tạo
     await thongBao(`Đã lưu thành công tài khoản "${b.username}" (${b.fullname}).`, 'ok');
   } catch(err) { await thongBao('Không thể lưu thông tin.\n' + err.message, 'loi'); }
+  finally { if (btn) btn.disabled = false; }
 });
 // Tên đăng nhập bắt buộc: tênđơnvịviếttắt_tênngườidùng_sốhiệu (Ví dụ: abc_phanmemqlvb_123), số hiệu từ 1 đến 6 chữ số.
 // Giữ giống USERNAME_RULE trong Server.cs.
@@ -3810,8 +3841,10 @@ $('#fHS').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, id = f.dataset.id, thieu = [...f.elements].find(x => x.required && !x.value.trim());
   if (thieu) { toast('Chưa nhập ' + tenMuc(thieu).toLowerCase() + '.', true); return thieu.focus(); }
+  const btn = $('#hsLuu'); if (btn) btn.disabled = true;
   try { await api(id ? 'PUT' : 'POST', '/api/ho-so' + (id ? '/' + id : ''), Object.fromEntries(new FormData(f))); await loadHoSo(); }
   catch (err) { return toast(err.message, true); }
+  finally { if (btn) btn.disabled = false; }
   toast(id ? 'Đã lưu hồ sơ.' : 'Đã thêm hồ sơ.'); hsForm();
   if (!await reload()) veHoSo();   // reload đã vẽ lại (đổi số hồ sơ thì văn bản đổi theo); tải lỗi thì vẫn hiện hồ sơ vừa lưu
 });
@@ -4036,7 +4069,7 @@ function docTrangTinh(tep){
     he1904 = /^(1|true)$/.test(the(wb, 'workbookPr')[0]?.getAttribute('date1904'));   // tệp lưu trên máy Mac đời cũ
     const rid = [...the(wb, 'sheet')[0].attributes].find(a => a.localName === 'id').value;
     const rel = the(P(tep.get('xl/_rels/workbook.xml.rels')), 'Relationship').find(x => x.getAttribute('Id') === rid);
-    if (rel) { const t = rel.getAttribute('Target'); duong = t.startsWith('/') ? t.slice(1) : 'xl/' + t; }
+    if (rel) { const t = rel.getAttribute('Target').replace(/\\/g, '/'); duong = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, ''); }
   } catch {}
   if (!tep.has(duong)) throw new Error('Không đọc được trang tính đầu tiên của tệp Excel');
   const cot = letters => { let n = 0; for (const ch of letters) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
@@ -4062,7 +4095,7 @@ function docTrangTinh(tep){
       } else colIdx = i;
       const t = c.getAttribute('t'), v = the(c, 'v')[0]?.textContent;
       a[colIdx] =
-        t === 's' ? (ss[+v] ?? '') : t === 'inlineStr' ? chu(c) : t === 'str' || t === 'e' || t === 'd' ? (v ?? '') : t === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : v == null ? '' : +v;
+        t === 's' ? (ss[+v] ?? '') : t === 'inlineStr' ? chu(c) : t === 'str' || t === 'e' || t === 'd' ? (v ?? '') : t === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : v == null || v === '' ? '' : +v;
     });
     rowMap.set(rNum - 1, a);
     if (rNum > maxRow) maxRow = rNum;
@@ -4155,6 +4188,9 @@ function phanTichNhap(hang){
     }
     if (!v.doMat) v.doMat = 'Thường';   // ô trống: như biểu mẫu vào sổ mới
     if (!v.doKhan) v.doKhan = 'Thường';
+    // Cột khóa trong tệp mẫu (nguoiXL, trangThai): luôn bỏ qua giá trị gõ ngoài để tránh 403 hàng loạt khi có Lãnh đạo
+    v.nguoiXL = '';
+    v.trangThai = 'Chờ xử lý';
     if (!v.soKyHieu && !v.coQuan && !v.trichYeu) continue;   // hàng trống / dòng chú thích
     NHAP_NGAY.forEach(f => { const d = ngayNhap(hang.he1904 && typeof v[f] === 'number' ? v[f] + 1462 : v[f]); if (d === null) { loi.push(LABELS[f].replace(':', '') + ' sai (cần dd/mm/yyyy)'); v[f] = ''; } else v[f] = d; });
     if (v.hanXL && v.ngayVB && v.hanXL < v.ngayVB) loi.push('Hạn xử lý không được trước Ngày ban hành văn bản');
@@ -4174,7 +4210,7 @@ function phanTichNhap(hang){
   }
   // Tự đánh số đến cho các dòng bỏ trống STT: tiếp theo số lớn nhất của năm (trong sổ và trong tệp)
   const lon = {};
-  [...data.map(r => [String(r.nam), r.soDen]), ...ds.filter(d => d.v.soDen).map(d => [d.v.ngayDen.slice(0, 4), d.v.soDen])]
+  [...data.map(r => [String(r.nam), r.soDen]), ...ds.filter(d => d.v.soDen && !d.loi.length).map(d => [d.v.ngayDen.slice(0, 4), d.v.soDen])]
     .forEach(([n, s]) => { lon[n] = Math.max(lon[n] || 0, +s); });
   ds.forEach(d => { if (!d.v.soDen && !d.loi.length) { const n = d.v.ngayDen.slice(0, 4); d.v.soDen = lon[n] = (lon[n] || 0) + 1; d.tuDanh = true; } });
   return ds;
@@ -4423,7 +4459,7 @@ async function chayMenu(m){
     if (m === 'logout') {
       await VbdTheme.luuNgay(); await api('POST', '/api/logout');
       me = null; data = []; chonNhieu = false; chonIds.clear(); bgSeq++; bgOpenSeq++; bgDs = []; tkSeq++; tkNamesAll = null; inbgOpenSeq++; inbgDungChon = false;
-      pdfGoiYSeq++; pdfDaTuDoc = false;
+      pdfGoiYSeq++; pdfDaTuDoc = false; pdfDangDoc = false;
       dmSeq++; dmOpenSeq++; dmLoaded = false; danhMuc = { chuan: { coQuan: [], nguoiKy: [], yKienMau: [] }, lichSu: { coQuan: [], nguoiKy: [] } };
       blSeq++; boLocDs = [];
       if (typeof capNhatDanhMucUI === 'function') capNhatDanhMucUI();
@@ -4527,13 +4563,13 @@ const hlPicker = (() => {
   inp.addEventListener('blur', () => setTimeout(close, 120));
   inp.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (list.hidden) return renderList(); active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % Math.max(items.length, 1); renderList(); }
-    else if (e.key === 'Enter') { e.preventDefault(); if (!list.hidden && items[active]) add([items[active].name]); else if (inp.value.trim()) add(splitTen(inp.value)); }
-    else if (e.key === ',') { e.preventDefault(); if (inp.value.trim()) add(splitTen(inp.value)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (!list.hidden && items[active]) add([items[active].name]); else if (inp.value.trim()) add(splitTen(inp.value).map(tenNguoi)); }
+    else if (e.key === ',') { e.preventDefault(); if (inp.value.trim()) add(splitTen(inp.value).map(tenNguoi)); }
     else if (e.key === 'Backspace' && !inp.value && sel.length) { sel.pop(); sync(); renderList(); }
     else if (e.key === 'Escape' && !list.hidden) { e.preventDefault(); close(); }
   });
   list.addEventListener('mousedown', e => { e.preventDefault(); const o = e.target.closest('.popt'); if (o) { add([items[+o.dataset.i].name]); inp.focus(); } });
-  return { set(v){ sel = [...new Set(splitTen(v))]; inp.value = ''; close(); sync(); }, commit(){ if (inp.value.trim()) add(splitTen(inp.value)); close(); }, refreshTo: sync };
+  return { set(v){ sel = [...new Set(splitTen(v))]; inp.value = ''; close(); sync(); }, commit(){ if (inp.value.trim()) add(splitTen(inp.value).map(tenNguoi)); close(); }, refreshTo: sync };
 })();
 $('#btnChonNhieu')?.addEventListener('click', () => {
   chonNhieu = !chonNhieu;
@@ -4753,7 +4789,7 @@ $('#bgSubmit')?.addEventListener('click', async () => {
   }
 });
 /* ---------- Đợt 3: Danh mục gợi ý chuẩn hóa, Ý kiến chỉ đạo mẫu & Bộ lọc lưu sẵn ---------- */
-$('#dlgForm')?.addEventListener('close', () => { pdfGoiYSeq++; });
+$('#dlgForm')?.addEventListener('close', () => { pdfGoiYSeq++; pdfDangDoc = false; });
 const gopDanhMuc = (chuan, lichSu) => {
   const ra = [], da = new Set();
   for (const s of [...(chuan || []), ...(lichSu || [])]) {

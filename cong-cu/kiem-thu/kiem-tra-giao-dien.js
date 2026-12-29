@@ -735,6 +735,25 @@ async function chay(){
     && /data-ct="\$\{i\}"/.test(INDEX_HTML);
   kt('Hồi quy QA Gói 3: CSS Bento/Dark chip & segment, #hlAnNote, toast :popover-open, kiểm tra ngày in phiếu BG, overflow-wrap bản in, nút Chủ trì hàng loạt',
     soCot === 13 && cssBoGocOk && uxFixesOk, { soCot, cssBoGocOk, uxFixesOk });
+
+  // --- Hồi quy QA Vòng 2 (Gói B) ---
+  const r2CssOk = /:root\[data-bento\] dialog:has\(\.isel-list,\.isel,\.dp-pop,\.picker-box,input\[type=date\]\)\{[^}]*backdrop-filter:none/.test(CSS_CHUNG)
+    && /width:clamp\(min\(769px,96vw\),96vw,1230px\)/.test(CSS_CHUNG)
+    && /\.pdf-goiy-btn,\.pct,/.test(CSS_CHUNG);
+  const r2JsOk = /await moTheoDiaChi\(\);/.test(INDEX_HTML)
+    && /pdfGoiYSeq\+\+;\s*pdfDangDoc = false;/.test(INDEX_HTML)
+    && /splitTen\(inp\.value\)\.map\(tenNguoi\)/.test(INDEX_HTML)
+    && /capNhatBarHangLoat\(rows\)/.test(INDEX_HTML)
+    && /:root\[data-mode=dark\] \.bk-canh-bao/.test(INDEX_HTML);
+  const dsR2 = phanTichNhap([dau, (() => { const r = dong('200/CV', 'Sở R2', 'Khóa cột'); r[dau.indexOf('Đơn vị/người xử lý')] = 'Cán Bộ A'; r[dau.indexOf('Trạng thái')] = 'Đã xử lý'; return r; })(),
+    (() => { const r = dong('201/CV', 'Sở R2', ''); r[dau.indexOf('STT')] = '999'; return r; })(),
+    dong('202/CV', 'Sở R2', 'Hợp lệ sau dòng lỗi')]);
+  const r2ExcelOk = dsR2[0].v.nguoiXL === '' && dsR2[0].v.trangThai === 'Chờ xử lý' && dsR2[2].v.soDen < 999;
+  const hEmptyNum = await docTrangTinh(new Map([['xl/worksheets/sheet1.xml', '<worksheet ' + SO + '><sheetData><row r="1"><c r="A1"><v></v></c></row></sheetData></worksheet>']]));
+  const r2EmptyNumOk = hEmptyNum[0][0] === '';
+  kt('Hồi quy QA Vòng 2 (Gói B): Bento dialog backdrop-filter, pdfDangDoc reset, await moTheoDiaChi, hlPicker tenNguoi, Excel cột khóa/dòng lỗi/ô rỗng',
+    soCot === 13 && r2CssOk && r2JsOk && r2ExcelOk && r2EmptyNumOk,
+    { soCot, r2CssOk, r2JsOk, r2ExcelOk, r2EmptyNumOk });
 }
 chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
 `;

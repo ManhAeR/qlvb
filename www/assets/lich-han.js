@@ -149,12 +149,18 @@
     }).join('');
 
     // Lưu nút đang có tiêu điểm để khôi phục sau khi vẽ lại DOM (tránh rơi focus về body khi điều hướng bằng bàn phím)
-    let focusSel = '';
+    let focusSel = '', focusFallback = '';
     const ae = document.activeElement;
     if (ae && container.contains(ae)) {
       if (ae.dataset.lh) focusSel = `[data-lh="${ae.dataset.lh}"]`;
-      else if (ae.classList.contains('lh-them') && ae.dataset.ngay) focusSel = `.lh-them[data-ngay="${ae.dataset.ngay}"]`;
-      else if (ae.classList.contains('lh-ev') && ae.dataset.doc) focusSel = `.lh-ev[data-doc="${ae.dataset.doc}"]`;
+      else if (ae.classList.contains('lh-them') && ae.dataset.ngay) {
+        focusSel = `.lh-them[data-ngay="${ae.dataset.ngay}"]`;
+        focusFallback = `.lh-cell[data-date="${ae.dataset.ngay}"] .lh-ev`;
+      } else if (ae.classList.contains('lh-ev') && ae.dataset.doc) {
+        const dt = ae.closest('.lh-cell')?.dataset?.date;
+        focusSel = dt ? `.lh-cell[data-date="${dt}"] .lh-ev[data-doc="${ae.dataset.doc}"]` : `.lh-ev[data-doc="${ae.dataset.doc}"]`;
+        focusFallback = dt ? `.lh-cell[data-date="${dt}"] .lh-them` : '';
+      }
     }
 
     container.innerHTML = `<div class="lh-bar">
@@ -182,7 +188,9 @@
       </div>`;
 
     if (focusSel) {
-      const fEl = container.querySelector(focusSel);
+      const fEl = container.querySelector(focusSel)
+        || (focusFallback && container.querySelector(focusFallback))
+        || container.querySelector('[data-lh="today"]');
       if (fEl) fEl.focus();
     }
 
