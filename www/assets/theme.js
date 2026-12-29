@@ -563,6 +563,7 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     ['inso', 'In sổ văn bản đến', 'printer', '#2563eb', 0],
     ['intheodoi', 'In sổ theo dõi giải quyết', 'printer', '#0d9488', 0],
     ['hoso', 'Danh mục hồ sơ', 'archive', '#b45309', 0],
+    ['bangiao', 'Bàn giao công việc', 'users', '#0284c7', 3],
     ['thongke', 'Thống kê', 'bar-chart', '#7c3aed', 0],
     ['#', 'Cá nhân'],
     ['profile', 'Sửa thông tin cá nhân', 'user-pen', '#7c3aed', 0],
@@ -602,8 +603,8 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     ['tach-excel', 'Tách sheet Excel', 'tach-bang', '#16a34a'],
     ['so-sanh-van-ban', 'So sánh 2 văn bản', 'so-sanh-chu', '#7c3aed'],
   ];
-  // Vai trò được thấy một mục: 0 mọi tài khoản, 1 quản trị viên, 2 quản trị viên và văn thư
-  const duocThay = (m, vai) => !m[4] || vai === 'admin' || (m[4] === 2 && vai === 'vanthu');
+  // Vai trò được thấy một mục: 0 mọi tài khoản, 1 quản trị viên, 2 quản trị viên và văn thư, 3 quản trị viên, văn thư và lãnh đạo
+  const duocThay = (m, vai) => !m[4] || vai === 'admin' || (m[4] === 2 && vai === 'vanthu') || (m[4] === 3 && (vai === 'vanthu' || vai === 'lanhdao'));
   // Trang Giới thiệu, Liên hệ (<body data-vao-so>): nút "Vào sổ văn bản" ở góc dưới bên phải giống Trang chính
   async function ganNutVaoSo() {
     if (!document.body.hasAttribute('data-vao-so')) return;

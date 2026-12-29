@@ -740,3 +740,64 @@ dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
   .lk-link{flex-wrap:wrap}
   .lk-ty{flex:1 1 100%}
 }
+
+/* =====================================================================
+   ĐỢT 2A: CHỌN NHIỀU, THAO TÁC HÀNG LOẠT & BÀN GIAO CÔNG VIỆC
+   ===================================================================== */
+#btnChonNhieu{min-height:var(--cao-o);padding:6px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);color:var(--text);white-space:nowrap}
+#btnChonNhieu:hover{background:var(--hover)}
+#btnChonNhieu.on{background:var(--pri);color:var(--on-pri);border-color:var(--pri);font-weight:600}
+
+.hl-bar:not([hidden]){position:sticky;top:0;z-index:15;display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;
+  margin:0 0 10px;padding:8px 12px;border:1px solid var(--pri-line);border-radius:var(--radius);
+  background:color-mix(in srgb,var(--pri-soft) 88%,var(--card));color:var(--text);box-shadow:0 4px 14px rgba(15,23,42,.1)}
+:root[data-mode=dark] .hl-bar{box-shadow:0 4px 16px rgba(0,0,0,.35)}
+.hl-dem{white-space:nowrap;font-weight:500}
+.hl-dem b{color:var(--pri-ink)}
+.hl-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hl-acts button{min-height:var(--cao-o);padding:5px 11px;white-space:nowrap}
+
+#docTable.chon-nhieu th:first-child,#docTable.chon-nhieu td:first-child{
+  width:max(86px,calc(var(--fs,15px)*5.6));min-width:max(86px,calc(var(--fs,15px)*5.6));max-width:max(86px,calc(var(--fs,15px)*5.6));
+  text-align:left;padding-left:8px;padding-right:16px}
+#chkAll,.chk-row{width:15px;height:15px;margin:0 5px 0 0;vertical-align:middle;accent-color:var(--pri);cursor:pointer}
+@media screen{
+  #docTable tbody tr.row-chon td{background:color-mix(in srgb,var(--pri-soft) 72%,var(--card))}
+  #docTable tbody tr.row-chon:hover td{background:color-mix(in srgb,var(--pri-soft) 92%,var(--card))}
+  :root[data-mode=dark] #docTable tbody tr.row-chon td{background:color-mix(in srgb,var(--pri) 26%,var(--card))}
+  :root[data-mode=dark] #docTable tbody tr.row-chon:hover td{background:color-mix(in srgb,var(--pri) 36%,var(--card))}
+}
+@media print{
+  #btnChonNhieu,#barHangLoat,#chkAll,.chk-row{display:none!important}
+}
+
+#dlgHangLoat{width:min(640px,96vw);max-width:calc(100% - 6px - 2em)}
+.hl-radios{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.hl-radios label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--text)}
+.hl-note{font-size:.9em}
+#dlgHangLoat .lbl{display:flex;flex-direction:column;gap:4px;font-size:.93em;color:var(--muted)}
+#dlgHangLoat label{display:flex;flex-direction:column;gap:4px;font-size:.93em;color:var(--muted)}
+#dlgHangLoat .hl-radios label{flex-direction:row;font-size:1em;color:var(--text)}
+
+.bg-top{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.bg-top .full{grid-column:1 / -1}
+.bg-warn{padding:9px 12px;border:1px solid #eab308;border-radius:var(--radius);
+  background:#fef9c3;color:#713f12;font-size:.93em;line-height:1.45}
+:root[data-mode=dark] .bg-warn{background:rgba(234,179,8,.16);color:#fef08a;border-color:rgba(250,204,21,.45)}
+.bg-warn ul{margin:6px 0 0;padding-left:20px}
+.bg-warn button{margin-left:8px;vertical-align:middle}
+#pfLockHint:not([hidden]){margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#pfLockHint button{margin-left:0}
+.bg-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius)}
+.bg-t{width:100%;border-collapse:collapse}
+.bg-t th,.bg-t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.bg-t tr:last-child td{border-bottom:none}
+.bg-t .bg-trich{max-width:340px;overflow-wrap:anywhere}
+.bg-vai-ct{background:var(--pri-soft);color:var(--pri-ink);border:1px solid var(--pri-line)}
+.bg-vai-ph{background:var(--chip);color:var(--text);border:1px solid var(--line)}
+.bg-chk{width:15px;height:15px;accent-color:var(--pri);cursor:pointer;vertical-align:middle}
+#bgChkAll{width:15px;height:15px;accent-color:var(--pri);cursor:pointer;vertical-align:middle}
+@media(max-width:720px){
+  .hl-bar{flex-direction:column;align-items:stretch}
+  .hl-acts{justify-content:flex-start}
+}

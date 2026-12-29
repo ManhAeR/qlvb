@@ -31,6 +31,7 @@ const trangO = Object.fromEntries([['Trang chính', 'index.html'], ['Đăng nh�
 const khungHtml = docWww('khung', 'index.html');
 const maRoiForm = khungHtml.match(/^ *async function roiForm\(.*$/m)[0];
 const maLocKhung = khungHtml.match(/let dich = null, hopLe = false;[\s\S]*?fr\.src = dich && hopLe \? dich\.href : '\/';/)[0];
+const maKhungDlg = (khungHtml.match(/const TRONG_KHUNG = (.*);/) || ['', ''])[1] + '\n' + (khungHtml.match(/const MENU_KHAC_DLG = (.*);/) || ['', ''])[1];
 
 // Lấy một khai báo cấp ngoài cùng (bắt đầu ở đầu dòng): "function ten(…){…}" hoặc "const ten = …;"
 function lay(ten) {
@@ -528,6 +529,28 @@ async function chay(){
     && bang(sortL5, ['2025/99', '2026/2', '2026/5'])
     && xeSur.length === 32766,
     { nn: ngayNhap('2026-12-05abc'), pLoi: pLoiHan.loi, has0231: mapL5.has('2026-02-31'), sortL5, xeLen: xeSur.length });
+
+  // --- Đợt 2A: Chọn nhiều, Thao tác hàng loạt & Bàn giao công việc ---
+  const mucBG = MENU_KHAC.find(m => m[0] === 'bangiao');
+  const quyenBG = ['admin', 'vanthu', 'lanhdao', 'canbo'].map(v => !!mucBG && DUOC_THAY(mucBG, v));
+  kt('Menu Khác Đợt 2A: "Bàn giao công việc" mức 3 hiện với admin/vanthu/lanhdao, ẩn với canbo',
+    !!mucBG && mucBG[1] === 'Bàn giao công việc' && mucBG[4] === 3 && bang(quyenBG, [true, true, true, false]),
+    { mucBG, quyenBG });
+  const bgTrongKhung = /TRONG_KHUNG|#dlgBanGiao/.test(KHUNG_DLG) && (KHUNG_DLG.match(/#dlgBanGiao/g) || []).length >= 2;
+  kt('Khung ngoài Đợt 2A: #dlgBanGiao nằm trong TRONG_KHUNG và MENU_KHAC_DLG', bgTrongKhung, KHUNG_DLG);
+  const coKhungDot2 = !!docIdx.querySelector('#btnChonNhieu') && !!docIdx.querySelector('#barHangLoat')
+    && !!docIdx.querySelector('#dlgHangLoat') && !!docIdx.querySelector('#dlgBanGiao')
+    && !!docIdx.querySelector('#bgTu') && !!docIdx.querySelector('#bgSang') && !!docIdx.querySelector('#bgGhiChu')
+    && !!docIdx.querySelector('#pfLockHint');
+  const coChonNhieuIds = /chonNhieuIds/.test(INDEX_HTML);
+  const coBgSeq = /let\s+bgSeq\s*=/.test(INDEX_HTML) && /\+\+bgSeq/.test(INDEX_HTML) && /seq\s*!==\s*bgSeq/.test(INDEX_HTML);
+  kt('Trang chính Đợt 2A: giữ 13 cột #docTable, đủ khung #btnChonNhieu/#barHangLoat/#dlgHangLoat/#dlgBanGiao/#pfLockHint, có chonNhieuIds & bgSeq',
+    soCot === 13 && coKhungDot2 && coChonNhieuIds && coBgSeq,
+    { soCot, coKhungDot2, coChonNhieuIds, coBgSeq });
+  const coHanhDongHL = ['giao', 'hoSo', 'luuHoSo', 'trinh'].every(h => docIdx.querySelector('#barHangLoat [data-hl="' + h + '"]'));
+  kt('Thanh hành động nổi Đợt 2A: đủ nút giao/hoSo/luuHoSo/trinh và bỏ chọn',
+    coHanhDongHL && !!docIdx.querySelector('#hlBoChon'),
+    { coHanhDongHL, boChon: !!docIdx.querySelector('#hlBoChon') });
 }
 chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
 `;
@@ -537,7 +560,7 @@ const trang = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <div id="oYk"></div><input id="fFrom"><input id="fTo"><input type="checkbox" id="fMine"><input type="checkbox" id="fGhim"><input type="checkbox" id="fTrinhToi"><input type="date" id="oNgay">
 <form id="frm">${(html.match(/<select name="(?:hinhThuc|doMat|doKhan|trangThai)">.*?<\/select>/g) || []).join('')}<input type="hidden" name="nguoiXL"></form><dialog id="dlgForm"><button id="frmSave"></button><b id="frmTitle"></b><b id="frmNhap"></b><b id="frmNote"></b><b id="matNote"></b></dialog><datalist id="dsHoSo"></datalist><dialog id="dlgKhac"></dialog><dialog id="dlgPw"></dialog><table id="docTable"><thead></thead></table>
 <script>${lichHanJs}</script>
-<script>const HD = ${chuoiJs(hdNoiDung)}, INDEX_HTML = ${chuoiJs(html)}, MENU_KHAC = ${menuKhac}, CONG_CU = ${congCu}, DUOC_THAY = ${duocThay};
+<script>const HD = ${chuoiJs(hdNoiDung)}, INDEX_HTML = ${chuoiJs(html)}, MENU_KHAC = ${menuKhac}, CONG_CU = ${congCu}, DUOC_THAY = ${duocThay}, KHUNG_DLG = ${chuoiJs(maKhungDlg)};
 ${hdLoc}
 const ROI_FORM = new Function('cuaSoCon', ${chuoiJs(maRoiForm)} + ';return roiForm')(() => window);
 const MA_LOC_KHUNG = ${chuoiJs(maLocKhung)};
