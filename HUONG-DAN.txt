@@ -1,0 +1,738 @@
+﻿HƯỚNG DẪN SỬ DỤNG – CHƯƠNG TRÌNH QUẢN LÝ VĂN BẢN ĐẾN (bản chạy nội bộ)
+=========================================================================
+
+Chương trình chạy trong mạng nội bộ, KHÔNG cần Internet và KHÔNG gửi dữ liệu ra ngoài.
+Nếu máy chủ có Internet, phần mềm tự xem có phiên bản mới không (tắt được, xem mục 7).
+Không cần cài thêm phần mềm: dùng .NET Framework và SQLite có sẵn trong Windows 10/11.
+
+Tệp này là hướng dẫn đầy đủ, gồm cả cài đặt máy chủ, máy trạm. Hướng dẫn ngắn cho từng vai trò có ngay trong phần mềm:
+đăng nhập rồi vào "☰ Khác" → "Hướng dẫn sử dụng".
+
+YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần có thể thiếu):
+   - Microsoft .NET Framework 4.5 trở lên (khuyên dùng 4.8) – cần cho cả máy chủ và máy trạm.
+       Tải về: https://dotnet.microsoft.com/download/dotnet-framework/net48
+       Chọn "Download .NET Framework 4.8 Runtime", cài xong khởi động lại máy.
+   - SQLite (tệp winsqlite3.dll) – chỉ máy chủ cần.
+       Tải về: https://www.sqlite.org/download.html  (mục "Precompiled Binaries for Windows",
+       gói sqlite-dll-win-x64), giải nén lấy sqlite3.dll, ĐỔI TÊN thành winsqlite3.dll và chép
+       vào cùng thư mục với "Quản lý văn bản đến.exe".
+   - Khi chạy, phần mềm tự kiểm tra: thiếu thành phần nào sẽ báo kèm đường dẫn tải và
+     hỏi có mở trang tải không. Riêng khi máy KHÔNG có .NET Framework 4 nào, chương trình
+     không mở được và Windows tự báo cần cài .NET Framework – tải theo đường dẫn ở trên.
+   - Chú ý: Nếu máy tính này không có Internet. Hãy tải thành phần còn thiếu trên máy tính khác
+     (có internet) rồi chép sang bằng USB và làm theo hướng dẫn.
+   - Phiên bản thành phần đang dùng: chuột phải biểu tượng ở khay hệ thống > Thông tin máy chủ và nhật ký
+     (dòng "Thành phần").
+   - Phiên bản phần mềm: xem ở đầu trang Giới thiệu (kèm ngày và nội dung lần cập nhật gần nhất), chân trang (dòng
+     "Quản lý văn bản v<số>") hoặc tiêu đề cửa sổ (khi đã đăng nhập). Trên máy chủ còn xem được ở "Thông tin máy chủ và
+     nhật ký" (dòng "Phiên bản phần mềm"), hoặc chuột phải tệp exe > Properties > Details.
+
+1. KHỞI ĐỘNG MÁY CHỦ (trên 1 máy để làm máy chủ)
+   - Lần đầu nhấp đúp "Quản lý văn bản đến.exe": phần mềm hỏi máy này là Máy chủ hay Máy trạm – chọn "Máy chủ"
+     (chỉ hỏi một lần, xem mục "CHỌN MÁY CHỦ / MÁY TRẠM" ở phần cài đặt máy trạm bên dưới).
+   - Nhấp đúp "Quản lý văn bản đến.exe". Máy chủ CHẠY NGẦM (không có cửa sổ đen), đồng thời:
+       + hiện biểu tượng ở khay hệ thống (góc phải thanh tác vụ, có thể nằm trong mũi tên ^).
+         Máy chủ bị ngắt đột ngột (tắt bằng Task Manager, mất điện, lỗi...) thì Windows có thể để lại
+         biểu tượng cũ trong khay dù máy chủ đã dừng; lần khởi động máy chủ kế tiếp sẽ tự gỡ biểu tượng
+         cũ đó, chỉ còn biểu tượng của máy chủ đang chạy. Máy chủ tự nhận kiểu khay của Windows:
+           · Windows 10 và 11: máy chủ ghi nhớ biểu tượng của mình (data\khay-he-thong.txt) và gỡ đúng
+             biểu tượng đó nếu lần trước bị ngắt đột ngột;
+           · riêng Windows 10: gỡ thêm mọi biểu tượng sót của chương trình khác đã tắt.
+           (Biểu tượng sót từ bản phần mềm cũ hơn trên Windows 11: rê chuột qua là Windows tự xóa.)
+       + tự mở phần mềm trong cửa sổ riêng, kích thước tự theo độ phân giải màn hình, nằm giữa màn hình
+         (bằng 5/6 màn hình, VD 1920 x 1080 → 1600 x 900; tối thiểu 1280 x 720 nếu màn hình đủ chỗ).
+   - Chuột phải biểu tượng ở khay hệ thống:
+       Mở phần mềm                    : mở lại cửa sổ phần mềm (hoặc bấm đúp biểu tượng)
+       Thông tin máy chủ và nhật ký   : xem địa chỉ cho máy trạm, ví dụ
+                                        Máy khác trong mạng: http://192.168.1.10:8080
+                                        và địa chỉ theo tên máy (không đổi khi máy chủ đổi IP).
+                                        Nhật ký máy chủ đồng thời được ghi vào tệp
+                                        data\nhat-ky-may-chu.txt (còn lại sau khi tắt máy chủ; quá 5 MB
+                                        thì chuyển thành nhat-ky-may-chu.cu.txt). Máy chủ dừng vì lỗi
+                                        nặng: nguyên nhân được ghi vào tệp này.
+       Mở thư mục dữ liệu             : mở thư mục data (cơ sở dữ liệu, tệp đính kèm, sao lưu)
+       Tự chạy máy chủ khi bật máy    : bấm để bật/tắt việc máy chủ tự chạy ngầm mỗi khi bật máy
+                                        (icon dấu tích xanh = đang bật, dấu ✕ đỏ = đang tắt)
+       Mở cổng ... trên tường lửa     : thêm quy tắc tường lửa Windows cho phép máy trạm vào máy chủ
+                                        (mạng Riêng tư / Miền; thêm mạng Công cộng nếu máy đang nối
+                                        mạng loại đó) và gỡ quy tắc CHẶN phần mềm nếu có. Windows hỏi
+                                        quyền quản trị, bấm "Có". Dùng khi máy trạm không vào được.
+                                        TỰ ĐỘNG: lần đầu bật máy chủ trên một máy (hoặc khi tường lửa
+                                        đang chặn), phần mềm hỏi bằng tiếng Việt "cho phép phần mềm qua
+                                        tường lửa?" trước khi mở cổng, nên KHÔNG còn bảng hỏi tiếng Anh
+                                        "Windows Security – allow public and private networks" của
+                                        Windows. Bấm "Có" rồi "Có" ở hộp quyền quản trị; chỉ một lần.
+                                        Bấm "Không" thì không hỏi lại (ghi nhớ ở tệp tuong-lua.txt cạnh
+                                        tệp chương trình, xóa tệp này để được hỏi lại).
+                                        Nếu vẫn gặp bảng hỏi tiếng Anh của Windows: bấm "Allow" (Cho phép).
+                                        Máy trạm không mở cổng nào nên không bị hỏi tường lửa.
+       Cập nhật phần mềm              : mở phần mềm tại hộp "Cập nhật phần mềm" và kiểm tra bản mới ngay.
+                                        Phải đăng nhập bằng tài khoản quản trị viên; tài khoản khác
+                                        chỉ thấy "Chỉ quản trị viên được cập nhật phần mềm".
+       Liên hệ hỗ trợ                 : bảng thông tin người hỗ trợ phần mềm (bấm số điện thoại /
+                                        thư điện tử để gọi / gửi thư, bấm địa chỉ web để mở) và số
+                                        phiên bản đang dùng. Thông tin lấy từ mục "Hỗ trợ phần
+                                        mềm" trong www\lien-he\index.html, đọc lại mỗi lần mở nên
+                                        sửa ở đó là bảng này đổi theo (không cần chạy lại máy chủ).
+       Tắt máy chủ                    : tự sao lưu dữ liệu rồi dừng máy chủ (các máy trạm sẽ
+                                        không dùng được)
+   - Đóng cửa sổ phần mềm KHÔNG tắt máy chủ. Bấm đúp "Quản lý văn bản đến.exe"
+     lần nữa chỉ mở lại cửa sổ.
+   - Cổng mặc định là 8080. Muốn đổi cổng: tạo shortcut của "Quản lý văn bản đến.exe", chuột phải
+     shortcut > Properties, ở ô Target thêm số cổng vào cuối (sau dấu nháy kép), ví dụ:
+     "E:\Phan mem\Quản lý văn bản đến.exe" 8090
+   - Nếu cổng bị phần mềm khác chiếm, chương trình hiện thông báo lỗi.
+   - Mỗi thư mục dữ liệu chỉ một máy chủ được dùng: chạy thêm máy chủ thứ hai (cổng khác) trên cùng thư mục
+     phần mềm thì chương trình báo và dừng, tránh hai máy chủ cùng ghi vào một cơ sở dữ liệu.
+   - Thay bản mới: tắt máy chủ (khay hệ thống > Tắt máy chủ), chép đè tệp "Quản lý văn bản đến.exe",
+     phien-ban.json và thư mục www\ rồi chạy lại phần mềm (thiếu phien-ban.json thì trang Giới thiệu không hiện lần cập
+     nhật gần nhất, máy trạm không tự lấy được bản mới). Chỉ thay tệp trong thư mục www\ thì chỉ cần nhấn F5 trên phần mềm.
+   - NÂNG CẤP TỪ BẢN CŨ CÓ TỆP TÊN VanBanDen.exe (nay đổi tên thành "Quản lý văn bản đến.exe"):
+     tắt máy chủ, chép tệp mới, phien-ban.json và www\ vào thư mục phần mềm, XÓA tệp VanBanDen.exe cũ (để không ai mở nhầm
+     bản cũ), rồi chạy tệp mới một lần. Dữ liệu giữ nguyên; biểu tượng ngoài màn hình, menu Start và "Tự chạy
+     máy chủ khi bật máy" tự trỏ sang tệp mới. Phần mềm có thể hỏi lại tường lửa một lần: bấm "Có".
+     Đã ghim lên thanh tác vụ thì bỏ ghim rồi ghim lại. Máy trạm đang dùng VanBanDen.exe vẫn chạy bình thường;
+     muốn đổi thì chép tệp mới vào cùng thư mục, xóa tệp cũ rồi chạy tệp mới một lần.
+
+2. LẦN ĐẦU SỬ DỤNG
+   - TRÊN MÁY CHỦ: mở phần mềm, hoặc mở trình duyệt vào http://localhost:8080
+   - Tạo tài khoản QUẢN TRỊ (chỉ hiện lần đầu, khi hệ thống chưa có tài khoản nào; máy khác trong mạng không
+     tạo được). Máy trạm hiện "Thiết lập lần đầu" dù trước đó đã có tài khoản: máy chủ đang thiếu thư mục data,
+     xem lại máy chủ, đừng tạo tài khoản mới.
+   - Vào "☰ Khác" → "Sửa thông tin liên hệ" nhập "Tên cơ quan, đơn vị" (bắt buộc) và các
+     thông tin khác. Tên cơ quan, đơn vị này tự hiện ở mục "Cơ quan/đơn vị" của mọi tài khoản.
+   - Vào "☰ Khác" → "Quản lý tài khoản" để tạo tài khoản cho lãnh đạo (nếu có), văn thư, cán bộ (xem mục 3).
+
+3. TÀI KHOẢN
+   Menu "☰ Khác":
+     Menu chia 2 cột: cột trái là tên nhóm (chỉ là nhãn, không bấm được), cột phải là các mục:
+       Văn bản  : Nhập văn bản từ Excel (quản trị viên, văn thư), Xuất danh sách Excel, In sổ văn bản đến,
+                  In sổ theo dõi giải quyết, Danh mục hồ sơ, Thống kê.
+       Cá nhân  : Sửa thông tin cá nhân, Đổi mật khẩu.
+       Quản trị (chỉ quản trị viên): Quản lý tài khoản, Sửa thông tin liên hệ, Sửa giao diện mặc định,
+                  Sao lưu và Khôi phục, Thùng rác, Nhật ký hệ thống, Cập nhật phần mềm.
+       Hàng cuối: Hướng dẫn sử dụng (nội dung theo vai trò của tài khoản đang đăng nhập; quản trị viên bấm
+                  các nút ở đầu trang để xem hướng dẫn của cả bốn vai trò), Đăng xuất.
+   (Đổi màu sắc, cỡ chữ… bằng nút "🎨 Giao diện" ở chân trang – xem mục 8.)
+
+   a) Thêm tài khoản ("☰ Khác" → "Quản lý tài khoản" → khung "Thêm tài khoản")
+   - Bắt buộc: Tên đăng nhập, Họ tên, Mật khẩu ban đầu (ít nhất 6 ký tự). Nhập thêm Vai trò,
+     Tổ công tác.
+   - Tên đăng nhập bắt buộc theo cấu trúc  tênđơnvịviếttắt_tênngườidùng_sốhiệu , ví dụ
+     abc_phanmemqlvb_123:
+         abc          = tên đơn vị viết tắt (tối đa 10 chữ cái)
+         phanmemqlvb  = tên người dùng (2–20 chữ cái)
+         123          = số hiệu (từ 1 đến 6 chữ số)
+     Chữ thường không dấu, ngăn cách bằng dấu gạch dưới "_" (gõ chữ hoa tự thành chữ thường,
+     gõ dấu cách tự thành "_"). Khi gõ, hệ thống báo ngay tên đã đúng cấu trúc chưa và có trùng
+     tài khoản khác không: chỉ chặn khi trùng cả 3 phần (tên đơn vị viết tắt, tên người dùng
+     viết tắt và số hiệu); trùng 1 hoặc 2 phần vẫn tạo được.
+     Tài khoản đã tạo trước khi có quy định này (VD: quantri) vẫn đăng nhập bình thường.
+   - Không có hai tài khoản trùng họ tên. Khi tạo tài khoản hoặc sửa họ tên mà trùng với người
+     khác, hệ thống yêu cầu thêm ký hiệu phân biệt (A), (B), (C)… và gợi ý ký hiệu còn trống,
+     ví dụ: Nguyễn Văn A (A), Nguyễn Văn A (B). Họ tên không được có dấu phẩy (dấu phẩy dùng để ngăn
+     cách nhiều người trong ô "Đơn vị/người xử lý").
+   - NHẬP DANH SÁCH TỪ EXCEL: nút "Nhập danh sách từ Excel" bên phải khung "Thêm tài khoản".
+     Bấm "Tải tệp mẫu" (tệp mau-nhap-tai-khoan.xlsx): dòng 2 là dòng ví dụ (chữ nghiêng, bị khóa,
+     không sửa/xóa được, khi nhập tự bỏ qua) – NHẬP TỪ DÒNG 3. Bấm vào ô nào sẽ hiện hướng dẫn nhập
+     cho cột đó. Giữ nguyên hàng tiêu đề cột (tệp không đúng mẫu bị từ chối, xem mục NHẬP TỪ EXCEL
+     ở phần 4), mỗi tài khoản một dòng: Tên đăng nhập, Họ tên (bắt buộc), Tổ công tác. Cột Vai trò
+     bị khóa (nền xám): mọi tài khoản nhập từ Excel là Cán bộ xử lý (kể cả tệp cũ có ghi vai trò); KHÔNG nhập được Quản trị viên
+     (tài khoản quản trị tạo bằng khung "Thêm tài khoản" với mật khẩu riêng). Chọn tệp → xem trước:
+     dòng lỗi (sai cấu trúc tên đăng nhập, trùng tên đăng nhập hoặc họ tên với tài khoản đã có hay
+     trong tệp…) hiện chữ đỏ và không được tạo. Bấm "Tạo tài khoản" để tạo các dòng hợp lệ (mỗi tài
+     khoản ghi Nhật ký). Tạo xong, phần mềm nhắc Quản trị viên vào Quản lý tài khoản, bấm từng tài
+     khoản để CẬP NHẬT LẠI THÔNG TIN VÀ VAI TRÒ (VD: đổi sang Văn thư, Lãnh đạo).
+     MẬT KHẨU BAN ĐẦU của mọi tài khoản nhập theo danh sách là 123456. Lần đăng nhập đầu tiên, phần
+     mềm BẮT BUỘC người dùng: (1) cập nhật thông tin cá nhân trong hộp "Sửa thông tin cá nhân" rồi
+     bấm "Lưu thông tin"; (2) đặt mật khẩu mới trong hộp "Đổi mật khẩu mặc định" (mật khẩu mới phải
+     khác 123456). Hai hộp này không đóng được (chỉ Lưu hoặc Đăng xuất); máy chủ cũng từ chối mọi
+     thao tác khác của tài khoản đó cho tới khi đổi mật khẩu xong. Quản trị viên đặt lại mật khẩu
+     cho tài khoản chưa đổi thì người dùng vẫn phải làm hai bước trên ở lần đăng nhập tới.
+
+   b) Danh sách tài khoản
+   - Phần "Thêm tài khoản" nằm trên, "Danh sách tài khoản" nằm dưới. Các cột tự co giãn vừa
+     khung, chữ dài tự xuống dòng.
+   - Mỗi trang 15 tài khoản, có số trang 1, 2, 3… bên dưới. Trang 1: Quản trị viên đứng đầu, rồi
+     Lãnh đạo, Văn thư, rồi cán bộ xử lý mới tạo nhất; từ trang 2 chỉ có cán bộ xử lý, tạo mới nhất trước.
+   - Cột Hoạt động: "Đang hoạt động" hoặc "Đã khóa".
+   - "Cơ quan/đơn vị" của tài khoản lấy tự động từ "Tên cơ quan, đơn vị" trong Thông tin liên
+     hệ; sửa ở đó thì mọi tài khoản đổi theo.
+   - Cột Thao tác: nút "Xem chi tiết" mở bảng "Chi tiết tài khoản" (phủ đúng bằng khung Quản lý
+     tài khoản). Quản trị viên sửa được mọi thông tin, kể cả TÊN ĐĂNG NHẬP và Vai trò; tích
+     "Đang hoạt động" hoặc "Khóa tài khoản" (hai ô luôn ngược nhau) để mở/khóa tài khoản; bấm
+     "Lưu thông tin" để lưu. Nút "Đặt lại mật khẩu" (không cần mật khẩu cũ) và nút
+     "Xóa tài khoản" (hỏi lại trước khi xóa hẳn; không xóa được tài khoản đang đăng nhập).
+   - Đổi tên đăng nhập: tên mới cũng phải theo cấu trúc ở mục a và không trùng tài khoản khác;
+     người dùng đăng nhập bằng tên mới (mật khẩu giữ nguyên). Văn bản, tệp đính kèm do người
+     đó tạo/sửa được chuyển theo tên mới; nhật ký hệ thống cũ giữ nguyên tên cũ.
+
+   c) Sửa thông tin cá nhân (mọi tài khoản: "☰ Khác" → "Sửa thông tin cá nhân")
+   - Gồm: Tên đăng nhập, Họ tên đầy đủ (bắt buộc), Ngày tháng năm sinh, Chức danh, Chức vụ,
+     Tổ công tác, Cơ quan/đơn vị, Số điện thoại, Thư điện tử, Vai trò, Nơi ở hiện tại.
+   - Tự sửa được: họ tên, ngày sinh, chức danh, chức vụ, tổ công tác, số điện thoại, thư điện
+     tử, nơi ở. Tên đăng nhập và Vai trò do quản trị viên cấp, chỉ quản trị viên sửa được;
+     Cơ quan/đơn vị lấy từ Thông tin liên hệ.
+   - Không tự đổi họ tên sang một tên đang ghi ở mục "Đơn vị/người xử lý" của văn bản (VD tên
+     phòng, tên người chưa có tài khoản) – để tránh xem được văn bản không giao cho mình. Trường
+     hợp này nhờ quản trị viên đổi trong Quản lý tài khoản.
+   - Nút "Lưu thông tin" và "Đổi mật khẩu" (phải nhập mật khẩu hiện tại).
+   - Khi đổi họ tên (tự sửa hoặc quản trị viên sửa), tên mới được tự động thay vào mục
+     "Đơn vị/người xử lý" của các văn bản đã giao theo tên cũ, nên văn bản vẫn hiện trong
+     "Việc của tôi". Nếu có hai tài khoản trùng họ tên cũ thì không tự thay (không biết văn bản
+     giao cho ai) – khi đó văn thư sửa lại người xử lý trong từng văn bản.
+
+4. VÀO SỔ / SỬA VĂN BẢN ĐẾN
+   - Bắt buộc (có dấu *): Số thứ tự đến, Ngày nhận, Số ký hiệu, Cơ quan ban hành, Trích yếu.
+   - Ô "Số, ký hiệu": gõ chữ thường hay chữ hoa đều được; nhập xong (rời ô hoặc bấm Lưu) phần mềm
+     tự chuyển thành CHỮ IN HOA (VD 123/qđ-ubnd -> 123/QĐ-UBND).
+   - Các ô nhập cao bằng nút bấm. Ô nhiều chữ (Trích yếu, Ý kiến chỉ đạo, Kết quả xử lý, Ghi chú, ý kiến trao đổi,
+     lý do gia hạn) tự giãn xuống khi gõ quá một dòng và tự co lại khi xóa bớt.
+   - Ô ngày tháng: bấm 📅 để chọn trên lịch, hoặc gõ dd/mm/yyyy, hoặc gõ liền 8 chữ số
+     (VD: 29091989) – khi chuyển sang ô khác (Tab, bấm chuột) hoặc rê chuột ra khỏi ô, hệ thống
+     tự thêm dấu "/" thành 29/09/1989. Ngày không có thật (VD: 31022026) hoặc năm ngoài khoảng
+     1900 – 2099 (gõ nhầm năm) bị tô đỏ, không lưu được.
+   - Số thứ tự đến: phần mềm tự điền số tiếp theo của năm, sửa được. Đã tự sửa số thì đổi Ngày nhận không
+     làm mất số đã sửa.
+   - Ô "Đơn vị/người xử lý": gõ họ tên không dấu hoặc tên đăng nhập rồi bấm Lưu luôn cũng nhận đúng cán bộ (khi
+     chỉ khớp một tài khoản); dán nhiều tên ngăn cách bằng dấu phẩy được.
+   - LOẠI VĂN BẢN: bấm vào ô để mở danh sách chọn (Báo cáo, Bản ghi nhớ, Bản thỏa thuận, Biên bản,
+     Chỉ thị, Chương trình, Công điện, Công văn, Dự án, Đề án, Giấy giới thiệu, Giấy mời, Giấy nghỉ
+     phép, Giấy ủy quyền, Hợp đồng, Hướng dẫn, Kế hoạch, Nghị quyết, Phiếu báo, Phiếu chuyển, Phiếu
+     gửi, Phương án, Quyết định, Quy chế, Quy định, Thông báo, Thông cáo, Thư công, Tờ trình; cùng
+     các loại khác đã từng nhập). Gõ vài chữ (có dấu hoặc không dấu, VD: "giay", "to trinh") để lọc,
+     dùng ↑/↓ rồi Enter hoặc bấm chuột để chọn. Gõ đủ tên không dấu (VD: "bao cao") rồi chuyển ô
+     thì tự đổi thành đúng tên trong danh sách. Loại không có trong danh sách vẫn gõ tay được.
+   - HẠN BÁO CÁO (chỉ hiện khi Loại văn bản là "Báo cáo"): thêm một hàng 4 ô nằm ngay trên
+     "Cơ quan ban hành" và "Người ký": Báo cáo tháng, Báo cáo quý, Báo cáo 6 tháng, Báo cáo 1 năm
+     (dùng cho báo cáo định kỳ hoặc đột xuất). Mỗi ô nhập chữ tự do, tối đa 200 ký tự
+     (VD: "Trước ngày 20 hằng tháng", "Ngày 15 tháng cuối quý"); để trống ô không dùng. Đổi Loại văn
+     bản sang loại khác rồi Lưu thì các hạn báo cáo bị bỏ.
+   - NHẮC NỘP BÁO CÁO: dưới mỗi ô hạn báo cáo có ô chọn ngày nhắc (báo cáo quý, 6 tháng, 1 năm chọn thêm
+     tháng). Để "Không nhắc nộp" thì phần mềm không nhắc. Tháng không có ngày đã chọn (VD ngày 31) thì tính
+     ngày cuối tháng. Trước hạn 5 ngày, phần mềm nhắc ở chuông, ở bảng nhắc khi đăng nhập và ở đầu trang chi
+     tiết văn bản. Nộp xong thì mở văn bản, bấm "Đã nộp báo cáo": kỳ đó thôi nhắc, kỳ sau tự nhắc tiếp.
+     Lọc các văn bản này: ô Trạng thái → "Cần nộp báo cáo định kỳ".
+   - VĂN BẢN CÓ ĐỘ MẬT (Mật, Tối mật, Tuyệt mật): vẫn đính kèm được tệp, nhưng khi bấm Lưu phần mềm hiện bảng
+     cảnh báo, cho biết máy chủ và máy đang dùng có kết nối Internet không, rồi hỏi có tiếp tục đính kèm
+     không. Người đính kèm tự quyết định: "Không đính kèm" thì quay lại biểu mẫu, chưa lưu gì; "Vẫn đính kèm"
+     thì lưu và ghi vào Nhật ký hệ thống. Bảng này cũng hiện khi đổi văn bản đã có tệp từ Thường sang mật.
+       + Tình trạng Internet lấy từ Windows, chỉ để tham khảo. Của máy đang dùng là lúc mở phần mềm bằng
+         "Quản lý văn bản đến.exe"; mở bằng trình duyệt thường thì ghi "Không xác định được".
+       + Không phát hiện Internet cũng KHÔNG có nghĩa là được phép: tệp có nội dung bí mật nhà nước phải theo
+         đúng quy định về bảo vệ bí mật nhà nước. Tệp đính kèm còn được chép vào các bản sao lưu.
+   - SỐ, KÝ HIỆU VĂN BẢN TRẢ LỜI: ghi văn bản đã ban hành để trả lời; in ra ở Sổ theo dõi giải quyết.
+   - LƯU HỒ SƠ SỐ: chọn trong Danh mục hồ sơ (gõ vài chữ để lọc) hoặc gõ số khác vẫn được.
+   - "Hạn xử lý" và "Ngày hoàn thành" chỉ được cùng ngày hoặc sau "Ngày ban hành văn bản":
+     lịch khóa (mờ) các ngày trước ngày ban hành; gõ tay ngày trước đó thì ô tô đỏ và bấm Lưu
+     sẽ báo "Không thể lưu thông tin… vui lòng kiểm tra lại". Chưa nhập ngày ban hành thì không
+     giới hạn. Văn bản cũ đã lỡ có ngày sai vẫn sửa được các mục khác; khi sửa chính ô ngày đó
+     hoặc đổi ngày ban hành thì phải theo quy định này.
+   - "Ngày hoàn thành" chỉ hiện khi Trạng thái là "Đã xử lý" hoặc "Lưu hồ sơ" (tự điền hôm nay
+     nếu còn trống).
+   - ĐANG NHẬP DỞ mà bấm Hủy, X, Esc, sang trang khác hoặc Đăng xuất: phần mềm hỏi "Nội dung đang nhập
+     CHƯA LƯU"; chọn "Ở lại nhập tiếp" để giữ, "Bỏ, không lưu" để thôi. Bấm F5 hoặc đóng cửa sổ thì
+     trình duyệt hỏi.
+   - BẢNG THÔNG BÁO KHI LƯU (áp dụng cho: thêm tài khoản, chi tiết tài khoản, thông tin cá nhân,
+     thông tin liên hệ, vào sổ / sửa văn bản):
+       + Lưu được: hiện bảng xanh "Đã lưu thành công…".
+       + Còn trống trường bắt buộc (*) hoặc thông tin sai: hiện bảng đỏ "Không thể lưu thông tin"
+         nêu rõ mục cần sửa, ô đó được tô đỏ; nội dung đã nhập vẫn giữ nguyên để sửa tiếp.
+   - XÓA VĂN BẢN (chỉ quản trị viên, nút "Xóa" trong bảng xem chi tiết văn bản): văn bản được
+     chuyển vào THÙNG RÁC (Khác → Thùng rác), không còn hiện ở danh sách, thống kê, nhắc hạn.
+     Văn bản trong Thùng rác được giữ 30 ngày, sau đó tự xóa vĩnh viễn (tệp đính kèm vẫn giữ
+     trong data\files). Trong Thùng rác:
+       Khôi phục      : đưa văn bản trở lại sổ như cũ (giữ nguyên tệp, ý kiến, lịch sử).
+       Xóa vĩnh viễn  : hiện bảng chọn
+       ( ) Chỉ xóa văn bản, giữ lại Tệp đính kèm  (chọn sẵn)
+           → xóa văn bản khỏi sổ; các tệp vẫn nằm trong data\files (đường dẫn từng tệp được ghi
+             vào Nhật ký hệ thống và hiện trong bảng thông báo để tìm lại).
+       ( ) Xóa tất cả (Văn bản và Tệp đính kèm)
+           → xóa văn bản và xóa luôn các tệp của văn bản đó trong data\files (thư mục ngày nào
+             trống thì xóa luôn thư mục đó).
+     Bấm "Xóa" để thực hiện, "Hủy" để thôi. Xóa vĩnh viễn không hoàn tác được (trừ khi khôi phục
+     từ bản sao lưu – xem mục 7; tệp đính kèm đã xóa lấy lại từ thư mục Tep_dinh_kem trong
+     data\backup).
+     Văn bản trong Thùng rác vẫn giữ số đến của nó: muốn dùng lại số đó cho văn bản khác thì xóa
+     vĩnh viễn văn bản trong Thùng rác.
+   - HAI NGƯỜI CÙNG SỬA MỘT VĂN BẢN: nếu trong lúc bạn đang mở biểu mẫu Sửa mà người khác đã lưu
+     thay đổi văn bản đó, bấm Lưu sẽ báo "Văn bản này vừa được … sửa lúc …" và KHÔNG ghi đè thay
+     đổi của họ. Đóng biểu mẫu, mở lại văn bản để xem nội dung mới rồi sửa lại.
+   - TỆP ĐÍNH KÈM không nhận tệp chương trình (.exe, .bat, .cmd, .msi, .vbs, .js, .ps1, .lnk…)
+     vì có thể chứa mã độc. Cần gửi kèm thì nén thành tệp .zip. Tệp rỗng (0 byte) và tệp trên 100 MB cũng bị bỏ qua,
+     có báo tên tệp; các tệp khác chọn cùng lúc vẫn được nhận.
+   - ĐÃ XEM (cuối bảng xem chi tiết): liệt kê đơn vị/người xử lý đã mở văn bản (lúc nào) và
+     người chưa xem.
+   - CHỦ TRÌ / PHỐI HỢP: giao nhiều người thì người đứng ĐẦU trong ô "Đơn vị/người xử lý" là người
+     chủ trì, những người sau phối hợp (bấm "Chủ trì" trên tên để đưa người đó lên đầu). Người phối
+     hợp làm xong phần mình thì mở văn bản, bấm "Báo xong phần phối hợp" (bấm lại "Bỏ báo xong" nếu
+     nhầm); trang chi tiết hiện ai đã xong, lúc nào, và người chủ trì nhận thông báo ở chuông.
+   - GIA HẠN XỬ LÝ: trong trang chi tiết, dưới "Hạn xử lý" bấm "Gia hạn", chọn hạn mới và ghi lý do
+     (tối đa 500 ký tự). Mỗi lần đổi hạn (kể cả sửa ô Hạn xử lý trong biểu mẫu Sửa) đều được giữ lại:
+     hạn cũ → hạn mới, lý do, ai đổi, lúc nào. Đơn vị có tài khoản Lãnh đạo thì cán bộ bấm "Xin gia hạn"
+     (bắt buộc ghi lý do); lãnh đạo, văn thư hoặc quản trị viên mở văn bản, bấm "Đồng ý gia hạn" (hạn tự đổi)
+     hoặc "Không đồng ý" kèm lý do. Kết quả báo lại cho cán bộ ở chuông.
+     Hạn xin phải sau hạn hiện tại và từ hôm nay trở đi. Mỗi văn bản chỉ có một đề nghị chờ duyệt; đề nghị chờ duyệt nằm ở
+     chuông tới khi được trả lời. Đề nghị TỰ ĐÓNG (ghi vào Lịch sử thay đổi) khi văn bản đã xử lý xong, người xin không còn
+     được giao văn bản, hoặc hạn đã được đặt bằng hay dài hơn đề nghị.
+   - TRÌNH LÃNH ĐẠO (chỉ khi đơn vị có ít nhất một tài khoản Lãnh đạo đang hoạt động; không có thì văn thư ghi ý
+     kiến chỉ đạo, giao người xử lý trực tiếp như trước):
+       1. Văn thư vào sổ, bấm Lưu: văn bản tự trình lãnh đạo, trạng thái hiện "Chờ ý kiến". Lúc này các ô Đơn vị/
+          người xử lý, Ý kiến chỉ đạo, Trạng thái bị khóa; Hạn xử lý văn thư ghi là hạn đề xuất.
+       2. Lãnh đạo nhận thông báo ở chuông, mở văn bản, bấm "Cho ý kiến": ghi ý kiến chỉ đạo, chọn người xử lý, hạn
+          xử lý rồi Lưu. Phải có ý kiến chỉ đạo hoặc người xử lý. Có nhiều lãnh đạo thì ai cho ý kiến cũng được.
+       3. Cán bộ được giao và văn thư nhận thông báo. Văn thư vẫn chọn lại được người xử lý, trạng thái; ý kiến chỉ
+          đạo thì chỉ lãnh đạo sửa. Cần xin ý kiến lại: mở văn bản, bấm "Trình lại".
+     Xem các văn bản đang chờ: ô Trạng thái → "Chờ lãnh đạo cho ý kiến".
+     Văn bản vào sổ trước khi có tài khoản Lãnh đạo giữ nguyên như cũ; muốn trình thì mở ra, bấm "Trình lãnh đạo".
+     Khóa hoặc xóa hết tài khoản Lãnh đạo thì văn bản đang chờ ý kiến trở lại chạy như không có lãnh đạo:
+     văn thư giao trực tiếp. Văn bản đã giao trong lúc đó không phải trình lại khi có tài khoản Lãnh đạo hoạt động trở lại.
+     Nhập từ Excel: văn bản nhập vào cũng tự trình; dòng có ghi Đơn vị/người xử lý, hoặc Trạng thái khác "Chờ xử lý",
+     thì không nhập được (hai cột này trong tệp mẫu đã khóa sẵn, để trống).
+   - IN PHIẾU GIẢI QUYẾT VĂN BẢN ĐẾN (nút "In phiếu giải quyết" trong trang chi tiết; mọi tài khoản): khổ A4 dọc theo
+     Phụ lục IV Nghị định 30/2020/NĐ-CP, điền sẵn thông tin văn bản, ý kiến chỉ đạo, người xử lý, thời hạn, kết
+     quả; phần chưa có để dòng chấm ghi tay.
+   - CẢNH BÁO TRÙNG (quản trị viên, văn thư): khi Lưu, nếu đã có văn bản cùng "Số, ký hiệu" và
+     "Cơ quan ban hành" (không phân biệt hoa/thường, khoảng trắng thừa; cùng "Ngày ban hành" nếu cả
+     hai đều có) thì hiện bảng liệt kê văn bản đó. Bấm "Xem lại" để sửa, "Vẫn lưu" để lưu tiếp.
+   - Ý KIẾN TRAO ĐỔI (trong bảng xem chi tiết văn bản): mọi người xem được văn bản đều ghi được
+     ý kiến, tiến độ xử lý (tối đa 2000 ký tự, Ctrl+Enter để gửi). Người viết hoặc quản trị viên
+     xóa được ý kiến (nút thùng rác). Ý kiến gõ dở chưa gửi được giữ lại khi đóng hoặc mở văn bản khác;
+     đóng cửa sổ phần mềm thì mất.
+   - LỊCH SỬ THAY ĐỔI (cuối bảng xem chi tiết): bấm để xem ai đã vào sổ, sửa gì (giá trị cũ → mới),
+     thêm/xóa ý kiến, lúc nào.
+   - NHẬP TỪ EXCEL (Khác → Nhập văn bản từ Excel, hoặc nút "Nhập văn bản từ Excel" ở giữa thanh
+     tiêu đề trang "Vào sổ văn bản"; quản trị viên, văn thư): bấm "Tải tệp mẫu", mỗi văn bản
+     một dòng; bắt buộc Ngày nhận, Số ký hiệu, Cơ quan ban hành,
+     Trích yếu; ngày ghi dd/mm/yyyy (ô ngày của tệp mẫu để dạng Văn bản nên Excel giữ đúng ngày/tháng dù máy dùng định dạng ngày nào). Cột STT là số đến, bỏ trống thì tự đánh số tiếp theo của năm.
+     Trong tệp mẫu: bấm vào ô nào sẽ hiện hướng dẫn nhập cho cột đó. Cột Loại văn bản, Độ mật,
+     Độ khẩn bấm mũi tên ở góc ô để chọn (Loại văn bản chưa có trong danh sách thì gõ tên, Excel hỏi
+     lại thì bấm Có/Yes). Cột Cơ quan ban hành, Trích yếu, Ghi chú tự xuống dòng khi chữ dài.
+     Cột STT, Đơn vị/người xử lý, Trạng thái (nền xám) bị khóa: phần mềm tự đánh số đến, văn bản
+     nhập vào ở trạng thái Chờ xử lý, giao xử lý trong phần mềm sau khi nhập. Số, ký hiệu được tự
+     chuyển thành CHỮ IN HOA khi nhập vào sổ. (Khóa không đặt mật khẩu: Review → Unprotect Sheet
+     nếu thật sự cần sửa; khi đó vẫn nhập được như trước.)
+     Chọn tệp → xem trước: dòng lỗi (thiếu mục bắt buộc, ngày sai, số đến đã có hoặc lặp…) hiện
+     chữ đỏ và không được nhập. Dòng trùng Số ký hiệu và Cơ quan ban hành với văn bản đã vào sổ hoặc với
+     dòng khác trong tệp được nhắc "Có thể trùng…" (vẫn nhập được) để tránh nhập một tệp hai lần. Bấm "Nhập" để vào sổ các dòng hợp lệ (mỗi văn bản ghi Nhật ký).
+     MẤT KẾT NỐI, HẾT PHIÊN ĐĂNG NHẬP GIỮA CHỪNG (cả với Nhập danh sách tài khoản): phần mềm dừng và báo còn bao nhiêu dòng chưa
+     nhập. Khi có mạng, đăng nhập lại xong thì mở lại phần nhập (bảng vẫn còn nếu chưa tải lại trang), bấm "Nhập" (hoặc "Tạo") lần nữa, KHÔNG chọn lại tệp: phần mềm tự bỏ qua dòng đã vào sổ, chỉ nhập phần còn lại.
+     Nhập xong: Quản trị viên / Văn thư phải vào từng văn bản vừa nhập, bấm Sửa để cập nhật
+     Đơn vị/người xử lý (đơn vị có tài khoản Lãnh đạo thì lãnh đạo giao) và Tệp đính kèm (nếu có). Mỗi lần vào trang chính, phần mềm báo số văn bản
+     chưa có Đơn vị/người xử lý (không tính văn bản đã
+     xử lý / lưu hồ sơ); bấm "Xem ngay" để lọc ra các văn bản này (ô Trạng thái → "Chưa có người xử lý").
+     Tài khoản Lãnh đạo thì được báo số văn bản đang chờ mình cho ý kiến.
+     Văn bản chưa có Đơn vị/người xử lý: ô này có viền đỏ ở trang chi tiết và khi bấm Sửa; chọn
+     người xử lý (và Lưu) thì viền đỏ mất.
+     Chỉ đọc tệp .xlsx (tệp .xls cũ: mở bằng Excel rồi "Lưu thành" .xlsx); đọc trang tính đầu tiên.
+     TỆP PHẢI ĐÚNG TỆP MẪU (áp dụng cả cho Nhập danh sách tài khoản): chọn tệp ở bất kỳ thư mục
+     nào trên máy, nhưng hàng 1 phải là hàng tiêu đề cột của tệp mẫu, có đủ mọi cột của mẫu (thứ tự
+     tùy ý, không phân biệt hoa/thường) và không thêm cột lạ. Tệp không đúng mẫu (kể cả tệp Xuất
+     Excel) bị từ chối, phần mềm báo rõ thiếu / thừa cột nào.
+
+5. TRANG CHÍNH – THEO DÕI HẠN XỬ LÝ
+   - Màu theo "Hạn xử lý" (văn bản đã xử lý / lưu hồ sơ hoặc không có hạn thì không tô màu):
+       Đến hạn (còn ≤ 24 giờ) / Quá hạn : nền ĐỎ NHẠT cả dòng, ô Hạn xử lý màu đỏ, vạch đỏ bên trái
+       Sắp đến hạn (còn ≤ 72 giờ)       : nền VÀNG NHẠT cả dòng, ô Hạn xử lý màu vàng, vạch vàng
+       Còn hạn (trên 72 giờ)            : ô Hạn xử lý màu xanh, vạch xanh
+     Rê chuột vào dòng thì nền đậm hơn một chút. Tệp Excel xuất ra cũng đánh dấu theo màu như trên.
+   - Các dòng cao bằng nhau, nội dung căn giữa ô. Chữ dài bị cắt có "…" và "Xem thêm" để mở rộng.
+   - Ô lọc ở trên bảng: theo năm (ô "— Theo năm —", để trống là mọi năm), loại văn bản, trạng thái / mức hạn xử lý / chưa có người xử lý, độ khẩn, khoảng ngày,
+     "Việc của tôi" (chỉ hiện văn bản có tên bạn; tài khoản cán bộ không có ô này vì chỉ thấy văn bản của mình).
+   - Bấm tiêu đề cột để sắp xếp (bấm lần nữa: đảo chiều): chữ xếp theo thứ tự tiếng Việt, số ký hiệu xếp theo giá trị
+     số (2/CV trước 10/CV), Độ mật / Độ khẩn / Trạng thái xếp theo mức.
+   - Ô TÌM KIẾM không phân biệt dấu và chữ hoa/thường: gõ "bao cao" vẫn ra "Báo cáo".
+   - TÌM TRONG TỆP PDF: ô tìm kiếm tìm cả chữ trong tệp PDF đính kèm (không phân biệt dấu, VD gõ
+     "hoang liet" vẫn ra "Hoàng Liệt"; từ 2 ký tự). Văn bản khớp hiện thêm đoạn chữ trong tệp, phần
+     khớp tô vàng. Chỉ tìm được PDF có lớp chữ (xuất từ Word, in ra PDF…); bản scan ảnh, PDF có mật
+     khẩu, PDF trên 50 MB thì không. Tệp PDF tải lên trước đây được phần mềm tự đọc lại khi khởi động máy chủ.
+   - CHUÔNG THÔNG BÁO (thanh tiêu đề, cạnh nút Khác): số đỏ là số thông báo mới trong 30 ngày (đề nghị gia hạn chờ duyệt thì giữ tới khi trả lời):
+     văn bản mới giao cho bạn (chưa mở từ lúc được giao; tính riêng từng người: người khác đã mở, hay
+     văn bản được giao thêm người, không ảnh hưởng thông báo của bạn), ý kiến mới và gia hạn
+     của người khác trên văn bản của bạn, người phối hợp báo xong (gửi người chủ trì), văn bản trình và ý kiến
+     của lãnh đạo, đề nghị gia hạn và kết quả, báo cáo định kỳ đến hạn. Số thông báo mới cũng hiện ở đầu tiêu đề
+     cửa sổ, VD "(3) Phần mềm Quản lý văn bản…", thấy được cả khi cửa sổ đang thu nhỏ. Bấm một dòng để mở văn bản; "Đánh dấu đã đọc" để
+     xóa số (thông báo đến sau khi bảng đã hiện vẫn được báo là mới). Chuông tự kiểm tra mỗi 60 giây. Thông báo đã đọc / đã xem không mất: bấm "Xem lại
+     thông báo cũ" ở cuối bảng chuông để xem lại (30 ngày gần nhất), bấm một dòng để mở văn bản.
+   - NHẮC HẠN: sau khi đăng nhập (mỗi ngày một lần trong mỗi lần mở cửa sổ phần mềm), nếu có văn bản giao cho bạn đã quá hạn,
+     đến hạn trong 24 giờ hoặc có báo cáo định kỳ cần nộp thì hiện bảng nhắc; bấm "Xem ngay" để lọc đúng các văn bản đó. Trên máy
+     chủ, biểu tượng khay hệ thống cũng hiện thông báo "Văn bản cần xử lý gấp" (mỗi ngày một lần,
+     sau 7 giờ sáng, khi có văn bản quá hạn/đến hạn); bấm vào thông báo để mở phần mềm.
+   - IN SỔ (Khác → In sổ văn bản đến; mọi tài khoản): in "Sổ đăng ký văn bản đến" theo mẫu 10 cột
+     của Nghị định 30/2020/NĐ-CP, khổ A4 ngang, gồm các văn bản đang hiện theo bộ lọc, xếp theo số
+     đến; cột "Ngày chuyển" là ngày giao người xử lý, cột "Ký nhận" để trống để ký tay. Có thể chọn "Lưu dưới dạng
+     PDF" trong bảng in.
+   - IN SỔ THEO DÕI GIẢI QUYẾT (Khác → In sổ theo dõi giải quyết; mọi tài khoản): mẫu 7 cột của Nghị định 30/2020/
+     NĐ-CP (thời hạn, tiến độ giải quyết, số, ký hiệu văn bản trả lời…), cũng theo bộ lọc đang chọn.
+     In cả hai loại sổ gồm nhiều năm thì số đến ghi kèm năm (VD: từ số 900/2025 đến số 5/2026).
+   - DANH MỤC HỒ SƠ (Khác → Danh mục hồ sơ; mọi tài khoản xem, quản trị viên và văn thư thêm, sửa, xóa): ghi số, tiêu
+     đề, thời hạn bảo quản, người lập. Bấm "Văn bản" để xem các văn bản trong hồ sơ và "In mục lục văn bản".
+     Số hồ sơ đã ghi ở văn bản mà chưa có trong danh mục cũng hiện ra để thêm vào. Đổi số hồ sơ thì văn bản
+     trong hồ sơ đổi theo; xóa hồ sơ khỏi danh mục thì văn bản vẫn giữ số đó. Tài khoản cán bộ chỉ thấy
+     văn bản của mình trong hồ sơ.
+   - THỐNG KÊ (Khác → Thống kê; mọi tài khoản, cán bộ chỉ thấy văn bản của mình): chọn năm và kỳ
+     (cả năm, từng tháng, quý, 6 tháng hoặc khoảng ngày tùy chọn, tính theo Ngày nhận) để xem tổng số, đã xử lý, tỷ lệ đúng hạn, đang quá hạn; bảng theo tháng và theo đơn vị/người xử lý
+     (văn bản giao nhiều người tính cho từng người). Bấm "In thống kê" để in, "Xuất Excel" để lưu
+     các bảng thống kê thành tệp .xlsx. Văn bản đã xử lý, có hạn nhưng thiếu "Ngày hoàn thành" không
+     tính vào tỷ lệ đúng hạn; số văn bản này ghi ở cuối bảng.
+   - TỰ LÀM MỚI: khi đang ở trang chính (không mở bảng nào), cứ 60 giây phần mềm tự kiểm tra
+     văn bản mới; có văn bản mới thì danh sách tự cập nhật và báo "Có N văn bản mới giao cho bạn"
+     (cán bộ) hoặc "Có N văn bản mới vào sổ" (quản trị viên, lãnh đạo, văn thư). Màu hạn xử lý cũng tự tính lại
+     mỗi giờ: máy mở qua đêm vẫn hiện đúng văn bản đến hạn, quá hạn.
+   - CẢNH BÁO SAO LƯU (quản trị viên): khi đăng nhập, nếu quá 2 ngày chưa có bản sao lưu mới,
+     sao lưu tự động bị lỗi, nơi sao lưu thêm bị lỗi (USB chưa cắm…) hoặc có tệp đính kèm không còn
+     trên máy chủ (VD bị phần mềm diệt virus xóa) thì trang chính hiện dòng cảnh báo đỏ, bấm
+     "Mở Sao lưu và Khôi phục" để xử lý. Cách lấy lại tệp bị mất: xem mục 7.
+   - NHẬT KÝ HỆ THỐNG (Khác → Nhật ký hệ thống; quản trị viên): ô "Từ" / "Đến" lấy nhật ký theo
+     khoảng ngày (xem được cả nhật ký cũ; mỗi lần tối đa 2000 dòng mới nhất). Đăng nhập sai cũng
+     được ghi (tài khoản, máy, lần thứ mấy) để biết có ai dò mật khẩu.
+   - TẢI NHANH: danh sách văn bản chỉ tải lại khi dữ liệu có thay đổi, dữ liệu được nén khi gửi qua
+     mạng nội bộ (máy trạm mở nhanh hơn khi sổ có nhiều văn bản).
+
+6. PHÂN QUYỀN
+   - Quản trị viên: toàn quyền; quản lý tài khoản; xóa văn bản, Thùng rác; xem nhật ký; sao lưu;
+                    sửa thông tin liên hệ; đặt giao diện mặc định; cập nhật phần mềm.
+   - Lãnh đạo     : xem toàn bộ sổ; cho ý kiến chỉ đạo, giao người xử lý, đặt hạn; duyệt đề nghị gia hạn; cập nhật
+                    trạng thái, kết quả, số văn bản trả lời, hồ sơ, ghi chú; đính kèm tệp, chỉ xóa được tệp do mình
+                    đính kèm. Không vào sổ, không sửa phần đăng ký văn bản, không quản trị. Có tài khoản này thì
+                    văn bản mới phải trình (xem TRÌNH LÃNH ĐẠO ở mục 4).
+   - Văn thư      : xem toàn bộ sổ; vào sổ, nhập từ Excel, sửa văn bản, giao người xử lý, đính kèm và xóa tệp, trình lãnh
+                    đạo, duyệt đề nghị gia hạn, lập danh mục hồ sơ. Không xóa văn bản.
+   - Cán bộ xử lý : xem và SỬA văn bản được giao (có tên mình trong mục "Đơn vị/người xử lý"):
+                    sửa được mọi mục, trừ "Đơn vị/người xử lý" (việc giao do Văn thư / Quản trị
+                    viên); đơn vị có tài khoản Lãnh đạo thì không sửa "Hạn xử lý", "Ý kiến chỉ đạo", cần
+                    thêm thời gian thì xin gia hạn; đính kèm tệp, chỉ xóa được tệp do mình đính kèm. Không vào sổ văn bản
+                    mới, không xóa văn bản, không xem văn bản không giao cho mình. Mọi lần sửa đều
+                    ghi vào Nhật ký hệ thống.
+   Người nghỉ việc / chuyển công tác: Quản lý tài khoản → "Xem chi tiết" → tích "Khóa tài
+   khoản" → "Lưu thông tin", hoặc bấm "Xóa tài khoản" để xóa hẳn. Văn bản và nhật ký do tài
+   khoản đó tạo vẫn được giữ nguyên. Khi xóa hẳn, ô "Đơn vị/người xử lý" của các văn bản đã giao
+   cho người đó ghi thành "<Họ tên> (đã xóa tài khoản)": tài khoản tạo sau dù trùng họ tên cũng
+   không tự thấy các văn bản này; muốn giao cho người mới thì sửa văn bản và chọn lại người xử lý.
+   Người vào sổ, người đính kèm tệp… của các văn bản cũ cũng hiện "<Họ tên> (đã xóa tài khoản)".
+   Đăng nhập sai 5 lần liên tiếp thì tài khoản bị tạm khóa 5 phút trên máy đó (máy khác vẫn
+   đăng nhập tài khoản này bình thường – người khác cố ý nhập sai không khóa được bạn).
+   Mỗi lần nhập sai, thông báo cho biết đã sai mấy lần và còn mấy lần thử, VD:
+   "Sai tên đăng nhập hoặc mật khẩu (sai lần 2/5). Còn 3 lần thử, sai 5 lần sẽ tạm khóa đăng nhập
+   5 phút." Đăng nhập đúng thì bộ đếm trở về 0.
+   Một máy nhập sai 20 lần (dù thử nhiều tên khác nhau) thì không đăng nhập được từ máy đó trong 5 phút;
+   các máy khác không ảnh hưởng.
+   Đổi mật khẩu mà nhập sai mật khẩu hiện tại 5 lần liên tiếp thì tài khoản đó không đổi được mật khẩu trong 5 phút.
+   Mỗi lần đăng nhập có hiệu lực 12 giờ.
+
+7. DỮ LIỆU & SAO LƯU
+   - Toàn bộ dữ liệu nằm trong thư mục  data\
+         data\vanban.db     : cơ sở dữ liệu (văn bản, tài khoản, nhật ký)
+         data\files\        : các tệp đính kèm, chia thư mục theo NĂM rồi theo NGÀY tải lên:
+                                  data\files\yyyy\dd-mm-yyyy\01_Ten_van_ban_goc.ext
+                              "01" là số thứ tự tải lên trong ngày, chỉ tăng dần: xóa văn bản
+                              hoặc xóa tệp đính kèm KHÔNG làm đổi số của các tệp còn lại và
+                              tệp tải lên sau vẫn nhận số tiếp theo (không dùng lại số đã xóa).
+                              Khoảng trắng trong tên
+                              được thay bằng "_" (ví dụ 2026\05-12-2026\02_Công_văn_số_5.pdf).
+                              Tệp của bản cũ tự chuyển vào cấu trúc này khi khởi động máy chủ;
+                              xóa hết tệp trong một ngày/năm thì thư mục rỗng tự được dọn.
+         data\backup\       : bản sao lưu CSDL tự động mỗi ngày (giữ 30 bản gần nhất), tên tệp
+                              dạng STT_Ban_sao_luu_vao_luc_HH-mm-ss_ngay_dd-mm-yyyy.db, VD:
+                              46_Ban_sao_luu_vao_luc_11-09-06_ngay_10-12-2026.db (số thứ tự,
+                              giờ-phút-giây, ngày-tháng-năm sao lưu; số thứ tự tăng dần 1, 2, 3…
+                              không bao giờ đánh lại; số đang dùng lưu trong data\backup\so_thu_tu.txt).
+                              Bản tên kiểu cũ (Sao_luu_...) vẫn dùng được, đánh số tiếp theo.
+                              "Mở thư mục" / "Chọn tệp sao lưu" xếp sẵn bản mới nhất lên đầu.
+   - Ngoài ra máy chủ TỰ ĐỘNG SAO LƯU mỗi khi tắt:
+       + Chọn "Tắt máy chủ" ở khay hệ thống: hiện bảng "Đang tự động sao lưu dữ liệu trước khi
+         tắt máy chủ...", sao lưu xong mới tắt. Nếu sao lưu lỗi sẽ hỏi có vẫn tắt không.
+       + Tắt / khởi động lại máy tính khi máy chủ đang chạy: tự sao lưu trước khi Windows tắt
+         (nếu hủy việc tắt máy thì máy chủ vẫn chạy bình thường).
+   - "☰ Khác" → "Sao lưu và Khôi phục" (chỉ quản trị viên): 2 phần, Sao lưu ở trên, Khôi phục ở dưới.
+     CHỈ THỰC HIỆN ĐƯỢC TRÊN CHÍNH MÁY CHỦ. Mở từ máy trạm: chỉ xem thông tin, mọi nút bị khóa
+     (máy chủ cũng từ chối lệnh sao lưu / khôi phục gửi từ máy trạm).
+       Phần SAO LƯU  : bấm "Sao lưu dữ liệu" → hỏi "Bạn có chắc chắn thực hiện Sao lưu dữ liệu
+                       tại thời điểm này?" → "Có" để sao lưu ngay, "Không" để thôi.
+                       Nút "Mở thư mục": mở thư mục data\backup bằng Explorer.
+                       "Kiểm tra": mỗi bản vừa sao lưu được mở thử ngay để chắc chắn không hỏng, kèm số văn bản,
+                       tài khoản, tệp đính kèm trong bản đó (VD "Đạt ✓ – 120 văn bản, 5 tài khoản, 300 tệp đính
+                       kèm"). Bản vừa tạo mà không đạt thì bị bỏ và báo lỗi, các bản cũ còn tốt vẫn giữ nguyên.
+                       Nếu hiện "KHÔNG ĐẠT" (tệp bị hỏng sau đó) thì bấm "Sao lưu dữ liệu" để tạo bản mới.
+                       "Tệp đính kèm": số tệp đang có đã được sao lưu / số tệp đang có (VD 120/120).
+                       Báo "… tệp không còn trên máy chủ": tệp bị xóa khỏi data\files ngoài phần mềm (VD phần mềm
+                       diệt virus). Tên tệp ghi trong nhật ký máy chủ; cách lấy lại: xem "Lấy lại tệp đính kèm bị mất".
+                       "Sao lưu thêm": bấm "Chọn" → cửa sổ chọn thư mục của Windows → chọn ổ đĩa khác
+                       hoặc ổ USB (VD D:\ hay E:\). Phần mềm tạo thư mục QLVB_Sao_luu ở đó và từ nay mỗi
+                       lần sao lưu đều chép thêm bản CSDL (giữ 30 bản) + tệp đính kèm mới sang đó. "Đổi" để
+                       chọn chỗ khác, "Bỏ" để thôi (các bản đã chép vẫn giữ). Dòng "Tình trạng" cho biết lần
+                       chép gần nhất; USB chưa cắm thì báo đỏ, sao lưu chính vẫn chạy bình thường và lần sau
+                       cắm USB sẽ tự chép bù. Không chọn được thư mục nằm trong thư mục phần mềm.
+       Phần KHÔI PHỤC: bấm "Chọn tệp sao lưu": mở cửa sổ chọn tệp của Windows, trỏ sẵn vào thư
+                       mục data\backup (chọn được cả tệp .db ở thư mục khác, VD ổ USB).
+                       Rồi bấm "Khôi phục dữ liệu" → cảnh báo ghi đè, mất dữ liệu hiện tại →
+                       "Đồng ý" để khôi phục, "Không" để thôi.
+     Khi khôi phục, phần mềm: kiểm tra tệp đúng là dữ liệu của phần mềm, không bị hỏng, có tài khoản quản trị;
+     TỰ SAO LƯU dữ liệu hiện tại trước (lấy lại được nếu chọn nhầm); thay dữ liệu ngay, không cần
+     tắt máy chủ; mọi người phải đăng nhập lại (theo tài khoản/mật khẩu trong bản sao lưu).
+     Tệp đính kèm mà bản sao lưu còn ghi nhưng đã bị xóa khỏi data\files được tự lấy lại từ
+     Tep_dinh_kem (data\backup hoặc nơi sao lưu thêm); thông báo cho biết số tệp lấy lại / còn thiếu.
+   - TỆP ĐÍNH KÈM cũng được sao lưu: mỗi lần sao lưu (và mỗi giờ khi máy chủ chạy) phần mềm chép các
+     tệp mới / đã đổi từ data\files sang data\backup\Tep_dinh_kem (giữ nguyên thư mục năm\ngày).
+     Tệp đã xóa trong phần mềm vẫn được giữ trong bản sao (lấy lại được nếu xóa nhầm).
+     Sao lưu cơ sở dữ liệu bị lỗi thì tệp đính kèm vẫn được chép.
+     Tệp trong data\files bị sửa hoặc hỏng ngoài phần mềm: bản sao trước đó vẫn giữ trong Tep_dinh_kem, tên có
+     thêm ".cu-<ngày giờ>" (bỏ đuôi này là mở được), và nhật ký máy chủ (data\nhat-ky-may-chu.txt) ghi lại.
+     Bản sao trong data\backup nằm CÙNG ổ cứng với dữ liệu: nên chọn "Sao lưu thêm" sang ổ đĩa khác
+     hoặc ổ USB (xem trên) để phòng hỏng ổ cứng.
+   - Lấy lại tệp đính kèm bị mất: tắt máy chủ, chép nội dung thư mục Tep_dinh_kem (trong data\backup
+     hoặc trong QLVB_Sao_luu ở nơi sao lưu thêm) vào data\files, chọn "bỏ qua" các tệp đã có, rồi chạy
+     lại máy chủ. Khôi phục CSDL từ nơi sao lưu thêm: "Chọn tệp sao lưu" rồi trỏ tới thư mục QLVB_Sao_luu.
+   - Báo "Ổ đĩa đã đầy": xóa bớt tệp trên ổ chứa phần mềm (hoặc ổ sao lưu thêm) rồi làm lại. Lần lưu bị báo lỗi
+     không để lại dữ liệu dở dang.
+   - Khôi phục thủ công (khi không vào được phần mềm): tắt máy chủ, chép bản sao lưu đè vào
+     data\vanban.db (đổi tên cho đúng), xóa các tệp vanban.db-wal và vanban.db-shm nếu có, rồi
+     chạy lại máy chủ.
+   - Chuyển chương trình sang thư mục / ổ / máy khác: tắt máy chủ, chép NGUYÊN thư mục chương
+     trình ("Quản lý văn bản đến.exe", www\, data\, src\...) sang chỗ mới rồi chạy phần mềm ở đó.
+     Chương trình tự dùng đường dẫn mới; biểu tượng ngoài màn hình, menu Start và "Tự chạy máy
+     chủ khi bật máy" tự cập nhật theo. Không cần sửa gì thêm.
+   - CẬP NHẬT PHẦN MỀM (chỉ quản trị viên; lãnh đạo, văn thư, cán bộ không thấy):
+       + Máy chủ có Internet thì tự xem có phiên bản mới sau khi khởi động 1 phút, rồi 6 giờ một lần; quản trị viên
+         đăng nhập thì xem lại ngay (trừ khi vừa kiểm tra trong vòng 1 giờ, hoặc đã tắt "Tự kiểm tra bản mới").
+         Có bản mới: Trang chính hiện thông báo kèm nội dung thay đổi, bấm "Cập nhật ngay" hoặc "Để sau"
+         (hiện lại ở lần mở phần mềm sau).
+       + "☰ Khác" → "Cập nhật phần mềm": xem phiên bản, "Kiểm tra ngay" (kết quả hiện cạnh
+         "Bản đang dùng", ví dụ "1.0.2 - Đang dùng bản mới nhất"), bật / tắt tự kiểm tra, bật "Tự cài bản
+         mới trong khoảng 0 giờ đến 5 giờ sáng" (mặc định tắt; máy chủ phải đang bật lúc đó).
+       + Máy chủ không có Internet: trên máy có Internet, vào https://manh.info.vn/update-qlvb tải gói cập nhật (luôn là bản
+         mới nhất). Chép tệp .zip vào USB (KHÔNG giải nén), về máy chủ bấm "Cài từ tệp" và chọn tệp đó.
+       + Trong lúc cập nhật (khoảng 1 phút), mọi máy hiện "Máy chủ đang cập nhật, vui lòng chờ ít phút" và không
+         thao tác được. Xong thì tự mở lại, không phải đăng nhập lại; nội dung đang nhập dở vẫn còn để lưu tiếp.
+         Có người đang tải tệp lên thì phần mềm chờ tải xong; quá 1 phút thì hủy cập nhật và báo quản trị viên.
+       + Phần mềm tự sao lưu cơ sở dữ liệu trước (tệp đính kèm mới và nơi sao lưu thêm được chép ngay sau khi mở lại,
+         để mọi người không phải chờ), và chỉ cài gói có chữ ký đúng của phần mềm. Bản mới không chạy được, hoặc mất
+         điện giữa chừng: tự quay về bản cũ hoặc làm nốt ở lần chạy sau, dữ liệu giữ nguyên.
+       + Máy trạm tự lấy "Quản lý văn bản đến.exe" mới từ máy chủ khi mở phần mềm, dùng từ lần mở sau.
+       + Bản trước 1.0.1 chưa có chức năng này: chép tay một lần cho máy chủ (tắt máy chủ, giải nén tệp .zip đè vào
+         thư mục phần mềm, KHÔNG xóa thư mục data) và mỗi máy trạm (chép đè tệp exe).
+       + Phần mềm diệt virus chặn tệp mới thì bản cũ vẫn chạy; thêm thư mục phần mềm vào danh sách loại trừ rồi thử lại.
+
+8. GIAO DIỆN & CÁC TRANG
+   - Tiêu đề cửa sổ (thanh tiêu đề, thanh tác vụ):
+       + Đã đăng nhập: "Phần mềm Quản lý văn bản. Phiên bản <số> - Bạn đang đăng nhập với tên: <Họ tên> thuộc
+         <Tổ công tác> - <Cơ quan/đơn vị> với vai trò là <Vai trò>" (không có Tổ công tác / Cơ
+         quan thì bỏ phần đó). Lấy từ Thông tin cá nhân; tự cập nhật ngay khi sửa thông tin cá
+         nhân / thông tin liên hệ, khi quay lại cửa sổ và mỗi phút một lần.
+       + Chưa đăng nhập: "Phần mềm Quản lý văn bản được tạo bởi MạnhNT - SĐT: 0973.032.890".
+   - Phông chữ đi kèm phần mềm tại www\assets\fonts (giấy phép miễn phí SIL OFL, xem OFL.txt), mỗi kiểu
+     giao diện một phông (xem KIỂU GIAO DIỆN bên dưới). Mọi máy trong mạng LAN hiển thị cùng một phông, không cần cài phông trên từng máy.
+   - Chi tiết văn bản đến > Tệp đính kèm: mỗi tệp hiện kích thước, thời gian và người đính kèm.
+       Xem trực tiếp  : mở tệp phủ kín cửa sổ phần mềm (tự co giãn theo cửa sổ), góc phải trên có
+                        nút "In văn bản" và "Đóng" (hoặc nhấn Esc). Xem được PDF, ảnh, TXT;
+                        loại khác (Word, Excel...) có nút tải về để mở.
+       Mở đường dẫn   : trên máy chủ mở thư mục data\files (chọn sẵn tệp); trên máy trạm hiện
+                        đường dẫn nơi lưu tệp trên máy chủ, có nút "Chép đường dẫn". Chỉ mở để xem hoặc
+                        chép ra nơi khác: đừng sửa tệp ngay trong thư mục này.
+   - MỜI CÀ PHÊ: nút "Mời cà phê" nền vàng ở đầu chân trang (góc dưới bên trái) mở trang
+     mời tác giả MạnhNT một ly cà phê (tự nguyện): chọn mức 1 / 2 / 4 ly hoặc gõ số ly, số tiền; nhập
+     tên, lời nhắn. Phần mềm tự tạo mã VietQR (chuẩn NAPAS 247) chuyển khoản vào MB Bank, số tài khoản
+     0973032890 (NGUYEN TIEN MANH): số tiền và nội dung chuyển khoản ("CAFE <TÊN> <SỐ TIỀN>", không
+     dấu, tối đa 25 ký tự) đổi theo lựa chọn và có sẵn trong mã, quét là điền đủ. Bấm mã để phóng to, nút
+     "Tải mã QR" lưu ảnh PNG. Mã tạo ngay trên máy, không cần Internet, không gửi dữ liệu đi đâu.
+     (Kiểm tra bộ tạo mã: node cong-cu\kiem-thu\kiem-tra-qr.js)
+   - Bấm "🎨 Giao diện" ở CHÂN TRANG (góc dưới bên phải, có trên mọi trang) để đổi màu chủ đạo,
+     kiểu giao diện (Cổ điển / Hiện đại / Bento kính), sáng/tối, cỡ chữ, độ rộng cửa sổ, mật độ bảng, bo góc, nền tiêu đề và chân trang ("Nền màu chủ đạo" hoặc "Nền sáng": thanh tiêu đề và chân trang cùng đổi; "Nền sáng" luôn là nền trắng, kể cả ở chế độ Tối). Chân trang luôn ở dưới cùng.
+     Độ rộng cửa sổ: "Vừa màn hình" (mặc định) hoặc "Hẹp". Chọn "Hẹp" thì cửa sổ phần mềm thu còn
+     một nửa bề ngang mặc định (VD 800 px với màn hình 1920 x 1080); chọn "Vừa màn hình" thì cửa sổ về
+     lại bề ngang mặc định. Nội dung luôn trải hết bề ngang cửa sổ: kéo cửa sổ rộng/hẹp thì nội dung
+     giãn/co theo. Ai đang chọn "Vừa" của bản cũ sẽ tự chuyển sang "Vừa màn hình".
+     Ở mọi độ rộng (kể cả "Hẹp"), thanh tiêu đề chỉ một hàng: logo "QUẢN LÝ VĂN BẢN" bên trái; Trang chính,
+     Giới thiệu, Công cụ hỗ trợ, Liên hệ, chuông và nút Khác sát lề phải. Cửa sổ quá hẹp thì tên phần mềm bị cắt bớt, các nút giữ nguyên.
+     Màn hình rộng từ 780 điểm ảnh trở xuống (điện thoại, cửa sổ rất nhỏ): chỉ còn logo và biểu tượng các nút (rê chuột vào
+     để xem tên), thanh tiêu đề vừa khít màn hình; bảng chuông thông báo trải ngang màn hình.
+     Ở "Hẹp", thanh tìm kiếm trang chính gọn trong 2 hàng: ô tìm kiếm co lại, các ô và nút đặt sát nhau hơn,
+     lề hai bên trang chính hẹp lại. Cuối thanh tìm kiếm có nút "Xóa lọc" và "Tải lại" (tải dữ liệu mới nhất).
+     Khi cửa sổ co hẹp làm các ô xuống hàng, hàng nào bị lẻ (thừa chỗ trống) thì các ô, thẻ trong hàng đó tự
+     giãn cho vừa bề ngang cửa sổ (thanh tìm kiếm, các thẻ ở Giới thiệu/Liên hệ, các bước xử lý…).
+     Ở cửa sổ hẹp, các nút ở chân hộp thoại (Lưu, Hủy, Đóng…) nằm giữa; trong chi tiết tài khoản, ô "Đang
+     hoạt động / Khóa tài khoản" lên một hàng riêng ở giữa, các nút nằm giữa ở hàng dưới.
+     Chữ quá dài so với chỗ hiển thị (VD số ký hiệu, cơ quan ban hành, đường dẫn dài liền không dấu cách)
+     không tràn ra ngoài khung mà được thu gọn thành "…"; rê chuột vào sẽ hiện đầy đủ nội dung. Trong chi tiết
+     văn bản và Lịch sử thay đổi, dòng bị thu gọn có thêm nút "Xem thêm" ở góc phải bên dưới (bấm lại: "Thu gọn").
+     Ô nhập (VD ô tìm kiếm, ô thư điện tử) có nội dung hoặc chữ gợi ý dài hơn ô: rê chuột vào ô để xem đầy đủ.
+     Bảng văn bản: cột quá hẹp (VD Số ký hiệu, Cơ quan ban hành ở cửa sổ "Hẹp") thì nút "Xem thêm"/"Thu gọn" chỉ
+     hiện mũi tên ⌄/⌃ cho khỏi tràn sang cột bên; rê chuột vào mũi tên để thấy chữ.
+     Bảng Danh sách tài khoản và các bảng trong Thống kê tự chia cột vừa khít cửa sổ (không phải cuộn ngang):
+     rộng thì các cột giãn đều; hẹp thì cột dài nhất co trước, chữ dài thu gọn "…" – rê chuột vào để xem đầy đủ.
+     Ở mọi kiểu giao diện: khối nội dung nổi bằng bóng nhẹ, nút/nhãn bo tròn, ô nhập sáng viền khi chọn,
+     hộp thoại có nền mờ phía sau; dòng sắp đến hạn/quá hạn tô nền nhạt (vạch màu đầu dòng vẫn đậm).
+     8 ô thống kê ở Trang chính mỗi ô một màu viền, hai ô liền nhau không trùng hoặc gần màu.
+     Chuyển trang (Trang chính, Giới thiệu, Liên hệ...): nội dung mờ đi rồi hiện dần trang mới cho mượt;
+     thanh tiêu đề và chân trang đứng yên. Máy đặt "giảm hiệu ứng chuyển động" thì không có hiệu ứng này.
+     Rê chuột hoặc dùng phím Tab tới liên kết (menu, Giới thiệu, Liên hệ, tệp đính kèm...): trình duyệt không hiện đường dẫn ở góc
+     dưới cửa sổ nữa, kể cả lúc đang giữ chuột; bấm vẫn mở bình thường.
+     Nút "Vào sổ văn bản" nằm ở góc dưới bên phải, ngay trên chân trang, và luôn hiện
+     khi cuộn trang (cuộn tới cuối thì dừng trên chân trang, không che bảng); tài khoản lãnh đạo, cán bộ không có nút này.
+     Xuất Excel: Khác → Xuất danh sách Excel (nhóm Văn bản), mọi tài khoản đều dùng được; tệp
+     xuất ra theo đúng bộ lọc đang chọn trên trang chính.
+     Menu Khác nằm trên thanh tiêu đề chung nên dùng được ở mọi trang (Trang chính, Giới thiệu, Liên hệ, Hướng dẫn sử dụng). Trang
+     Giới thiệu và Liên hệ cũng có nút "Vào sổ văn bản" ở góc dưới bên phải, theo đúng quyền của tài khoản. Các
+     mục cần Trang chính (tài khoản, thông tin cá nhân, mật khẩu, nhật ký, sao lưu, Thùng rác, Cập nhật phần mềm, Xuất/Nhập Excel, In sổ, Danh mục hồ sơ, Thống kê,
+     Vào sổ văn bản) tự chuyển về Trang
+     chính và mở đúng chức năng. Chưa đăng nhập thì chỗ menu Khác là nút "Đăng nhập".
+   - CÔNG CỤ HỖ TRỢ: nút "Công cụ hỗ trợ" trên thanh tiêu đề (cạnh Giới thiệu, có sau khi đăng nhập, mọi vai trò đều dùng được).
+     Đưa chuột vào nút thì danh sách xổ xuống; bấm một công cụ thì công cụ mở ở cửa sổ trình duyệt mới, phần mềm giữ nguyên trang.
+       PDF             : Gộp PDF; Tách và trích trang; Sắp xếp, xoay, xóa trang; Đánh số trang; Nén PDF; So sánh 2 tệp PDF
+       Chuyển đổi      : Ảnh sang PDF; PDF sang ảnh; PDF sang Word
+       Ảnh, giấy tờ    : Nén và đổi định dạng ảnh; HEIC sang JPG; Che thông tin trên ảnh; Ghép 2 mặt CCCD ra A4
+       Excel, văn bản  : Gộp Excel, CSV; Tách sheet Excel; So sánh 2 văn bản
+     Kéo thả tệp vào ô nét đứt hoặc bấm vào ô để chọn tệp (không dùng máy ảnh). Tệp được xử lý ngay trên máy đang dùng, không gửi lên
+     máy chủ, không cần Internet; trình duyệt chặn các trang này gọi ra ngoài. Kết quả tải về là tệp mới, tệp gốc giữ nguyên.
+     Cần biết trước khi dùng:
+       + Tệp PDF đã ký số: tệp mới tạo ra không còn giá trị chữ ký số (phần mềm có cảnh báo). Giữ lại tệp gốc.
+       + Tệp PDF có mật khẩu hoặc chặn chỉnh sửa: không xử lý được.
+       + Bản quét (scan) không có chữ: PDF sang Word và So sánh 2 tệp PDF báo không lấy được chữ (chưa nhận dạng chữ trong ảnh).
+       + PDF sang Word chỉ lấy chữ, cỡ chữ, dòng căn giữa; không giữ bảng, hình, chữ đậm. Phải đối chiếu với bản gốc.
+       + Nén PDF: mức "Vừa", "Mạnh" chỉ giảm ảnh trong tệp, chữ giữ nguyên; mức "Mạnh nhất" biến trang thành ảnh.
+       + Excel chỉ nhận .xlsx, .xlsm (và .csv khi gộp). Tệp .xls cũ: mở bằng Excel rồi lưu lại thành .xlsx.
+       + Tách sheet Excel: công thức lấy số từ trang tính khác được thay bằng kết quả; PivotTable và macro bị bỏ.
+     Trang công cụ luôn theo kiểu Bento kính; sáng / tối và cỡ chữ theo lựa chọn đã lưu trên máy. Chân trang có nút Mời cà phê,
+     tên và phiên bản phần mềm, liên kết manh.info.vn, Lên đầu trang.
+   - GIAO DIỆN "CỬA SỔ TRONG CỬA SỔ": thanh tiêu đề (logo, Trang chính, Giới thiệu, Công cụ hỗ trợ, Liên hệ,
+     chuông, Khác) luôn ở trên cùng, chân trang luôn ở dưới cùng và không tải lại; bấm nút nào thì nội dung hiện ở khoảng giữa.
+       + Đăng nhập: hiện thành cửa sổ nổi giữa màn hình (dưới nút Đăng nhập có liên kết Giới thiệu · Liên
+         hệ để xem khi chưa đăng nhập). Ở Trang chính, chưa đăng nhập thì không đóng được cửa sổ này.
+       + Vào sổ văn bản, Chi tiết, Sửa văn bản, Quản lý tài khoản, Nhật ký hệ thống, Danh mục hồ sơ, Thùng rác, Thống kê trải đầy
+         khoảng giữa. Hộp hỏi / thông báo nhỏ (Đồng ý – Hủy, xác nhận xóa) vẫn nổi.
+       + Nhập văn bản từ Excel, Sửa thông tin cá nhân, Đổi mật khẩu, Sửa thông tin liên hệ, Cập nhật phần mềm, Sao lưu và
+         Khôi phục, Sửa giao diện: cửa sổ nổi rộng bằng cửa sổ "Hẹp"; khi cửa sổ app đang ở "Hẹp" thì
+         (trừ Sửa giao diện) phủ kín khoảng giữa.
+       + Các trang của menu Khác không có nút X góc trên; bấm "Đóng" / "Hủy" (hoặc Esc) là về Trang chính.
+       + Địa chỉ: /khung/ (mở / , /gioi-thieu/ ... trực tiếp thì tự chuyển tới); F5 giữ nguyên trang đang xem.
+       + Trang Giới thiệu: khung trên cùng có tên phần mềm, phiên bản đang dùng, ngày và nội dung lần cập nhật gần nhất
+         (ai cũng xem được, kể cả khi chưa đăng nhập).
+     Khi đã đăng nhập, giao diện tự chọn được lưu vào TÀI KHOẢN của từng người trên máy chủ:
+     giữ nguyên khi đăng xuất rồi đăng nhập lại, khi xóa cookie / lịch sử trình duyệt, hay khi
+     đăng nhập ở máy khác – cho tới khi người đó tự đổi giao diện khác. Mỗi tài khoản một giao diện riêng.
+     Cửa sổ đăng nhập (chưa đăng nhập) dùng giao diện mặc định. Giao diện gốc của phần mềm: Màu chủ đạo
+     Xanh lá, Kiểu giao diện Bento kính, Chế độ màu Theo máy tính, Cỡ chữ / Mật độ bảng / Bo góc đều "Vừa",
+     Nền tiêu đề và chân trang: Nền sáng (vẫn chọn lại được "Đỏ Công an", kiểu "Cổ điển"... tùy ý).
+     KIỂU GIAO DIỆN: "Hiện đại" – thanh tiêu đề dạng viên nổi bo tròn, nền có vầng màu mờ, khung nội dung
+     bo tròn có bóng mềm, nút chính nền chuyển màu, phông chữ Be Vietnam Pro (đi kèm phần mềm trong
+     www\assets\fonts\BeVietnamPro, giấy phép SIL OFL, không cần Internet); "Cổ điển" – giao diện như các
+     bản trước (phông Roboto); "Bento kính" – các ô nội dung là thẻ kính mờ bo tròn lớn, viền mảnh, có
+     quầng sáng chạy theo con trỏ chuột, ô thống kê nghiêng nhẹ khi rê chuột; nền tối sâu có lưới kỹ thuật mờ và
+     dải sáng xanh dương / chàm / ngọc lục bảo (chế độ Sáng: nền trắng ngà); thanh tiêu đề dạng viên kính nổi,
+     thanh tiến trình cuộn trang siêu mảnh ở mép trên; phông chữ Plus Jakarta Sans cho nội dung và JetBrains Mono
+     cho nhãn (đi kèm phần mềm trong www\assets\fonts, giấy phép SIL OFL, không cần Internet). Ở kiểu này bảng
+     "Giao diện" không có mục "Nền tiêu đề và chân trang" (luôn là kính).
+     THỬ HIỆU ỨNG KHI MỞ APP: mỗi lần mở cửa sổ phần mềm, khoảng 1 giây sau khi trang tải xong, phần
+     mềm thử nhanh (người dùng không thấy) xem máy có vẽ kịp hiệu ứng làm mờ hay không. Máy đáp ứng: dùng
+     bình thường, không báo gì. Máy không đáp ứng (vẽ dưới khoảng 30 hình/giây, hoặc trình duyệt không có
+     hiệu ứng làm mờ): tự tắt hiệu ứng làm mờ phía sau hộp thoại và hiệu ứng kính ở thanh tiêu đề / chân
+     trang, rồi hiện thông báo "Rất tiếc, máy tính bạn đang sử dụng chưa hỗ trợ các hiệu ứng đẹp mắt trên
+     phần mềm này. Đừng lo nhé, các tính năng khác của phần mềm bạn vẫn dùng bình thường!" với nút "Đóng". Mỗi máy (máy chủ, máy trạm)
+     tự thử riêng; kết quả giữ tới khi đóng cửa sổ phần mềm (chuyển trang, F5 không thử lại).
+     "Khôi phục mặc định" trong bảng này đưa về giao diện mặc định do Quản trị viên đặt.
+   - GIAO DIỆN MẶC ĐỊNH (chỉ Quản trị viên): ☰ Khác → "Sửa giao diện mặc định".
+     Chọn màu, cỡ chữ… (xem trước ngay), rồi bấm "Lưu làm giao diện mặc định": toàn bộ phần mềm
+     trên mọi máy, mọi tài khoản chuyển sang giao diện này (máy đang mở tự cập nhật trong khoảng
+     1 phút). "Hủy" thì không đổi gì; "Giao diện gốc của phần mềm" đưa về giao diện ban đầu.
+     Sau đó Lãnh đạo, Văn thư, Cán bộ xử lý vẫn tự chỉnh lại được cho tài khoản của mình bằng nút "Giao diện" ở chân trang
+     (cho tới lần Quản trị viên sửa giao diện mặc định tiếp theo).
+   - CHÂN TRANG, từ trái sang phải:
+       + Nút "Mời cà phê", rồi dòng "Quản lý văn bản v<số phiên bản> · © 2026 MạnhNT.".
+       + Đồng hồ, cập nhật từng giây theo giờ của máy đang dùng, dạng:
+         Hôm nay là Chủ Nhật, ngày 06/12/2026 - Bây giờ là: 00:24:10 (GMT+7)
+       + Giới thiệu, Liên hệ, Giao diện và "Lên đầu trang" (đưa trang hoặc cửa sổ chức năng đang xem về đầu).
+     Cửa sổ không đủ rộng thì đồng hồ lên hàng trên; ở "Hẹp" thì xếp thành ba hàng nằm giữa.
+   - Họ tên và vai trò người đang đăng nhập hiện ở tiêu đề cửa sổ (thanh tiêu đề trang không còn lời chào).
+   - Các trang:  /  (Trang chính),  /gioi-thieu/,  /lien-he/,  /huong-dan/,  /moi-ca-phe/   – nằm trong thư mục www\
+     Khung ngoài (thanh tiêu đề, chân trang, cửa sổ đăng nhập): www\khung\index.html
+   - Giao diện dùng chung:  www\assets\theme.css  (màu, bố cục)
+                            www\assets\theme.js   (menu điều hướng NAV, menu Khác MENU_KHAC, Công cụ hỗ trợ CONG_CU, chân trang FOOTER, đồng hồ,
+                                                   bảng cài đặt giao diện, bảng thông báo)
+   - Thêm trang mới: tạo thư mục trong www\ (ví dụ www\chinh-sach\) với tệp index.html, chép phần
+     <head> từ trang gioi-thieu (nạp theme.js, theme.css), chỉ viết phần nội dung <main>: thanh tiêu đề và
+     chân trang có sẵn ở khung ngoài. Muốn có trên menu thì thêm vào NAV (www\assets\theme.js).
+   - Sửa hướng dẫn theo vai trò: www\huong-dan\index.html, mỗi phần ghi data-vai="..." là các vai trò được thấy.
+     Thêm hoặc đổi tên mục của menu Khác thì sửa cả ở đây (kiem-tra-giao-dien.js báo sai nếu thiếu).
+   - Thông tin liên hệ của đơn vị: đăng nhập tài khoản quản trị, vào "☰ Khác" → "Sửa thông tin
+     liên hệ" (hoặc trang Liên hệ, bấm "✏️ Sửa"). "Tên cơ quan, đơn vị" là bắt buộc.
+
+9. SỬA MÃ NGUỒN
+   - Mã máy chủ: src\*.cs        – sau khi sửa, tắt máy chủ rồi chạy src\build.bat để biên dịch lại
+                                   "Quản lý văn bản đến.exe" (nằm ở thư mục chính).
+   - Giao diện:  www\index.html  – sửa xong chỉ cần tải lại trang (Ctrl+F5), không cần biên dịch.
+   - Kiểm thử tự động (sau khi build lại): mở PowerShell tại thư mục chính rồi chạy
+       powershell -ExecutionPolicy Bypass -File cong-cu\kiem-thu\chay-kiem-thu.ps1
+     Bộ kiểm thử chép tệp exe + www sang thư mục tạm, chạy máy chủ riêng ở cổng ngẫu nhiên với
+     dữ liệu trống (không đụng tới data\ thật), gọi thử mọi API rồi tự dọn. Cuối cùng hiện
+     "TẤT CẢ ĐẠT" hoặc danh sách mục LỖI. Thêm -Exe <đường dẫn> để thử một tệp exe khác.
+   - Kiểm thử phần xử lý của giao diện (ngày tháng, lọc, sắp xếp, đọc / ghi Excel), không cần build; máy có Node.js:
+       node cong-cu\kiem-thu\kiem-tra-giao-dien.js
+   - Công cụ hỗ trợ: www\cong-cu\ (mỗi công cụ một thư mục; phần dùng chung cong-cu.js, cong-cu.css; thư viện mã mở và giấy phép ở
+     thu-vien\). Thêm công cụ: tạo thư mục, thêm vào CONG_CU trong theme.js, thêm mục thử và ghi vào hướng dẫn. Kiểm thử (chưa đến 1 phút):
+       node cong-cu\kiem-thu\kiem-tra-cong-cu.js        (thêm tên thư mục để chỉ thử một vài công cụ)
+   - Kiểm thử cửa sổ, menu khay và cài đặt máy trạm (khoảng 1 phút): cong-cu\kiem-thu\kiem-tra-cua-so.ps1
+   - Kiểm thử tự cập nhật (khoảng 3 phút, cần Node.js): cong-cu\kiem-thu\kiem-tra-cap-nhat.ps1
+   - Phát hành bản mới lên GitHub: cong-cu\phat-hanh.ps1 (cách dùng ghi ở đầu tệp). Khóa ký nằm ở
+     <thư mục người dùng>\.qlvb-khoa\khoa-ky.xml, chỉ có trên máy phát hành: hãy chép một bản ra USB cất kỹ. Mất khóa thì
+     các máy chủ không nhận bản mới nữa, phải chép tay; lộ khóa thì người khác giả được bản cập nhật.
+
+10. MỞ PHẦN MỀM TRONG CỬA SỔ RIÊNG (không qua trình duyệt)
+   - Phần mềm mở như một ứng dụng riêng: không thanh địa chỉ, không tab, có biểu tượng riêng
+     trên thanh tác vụ (dùng Microsoft Edge có sẵn trong Windows 10/11, không cần cài thêm).
+   - Máy không có Edge: dùng trình duyệt mặc định của máy.
+       + Chrome, Cốc Cốc, Brave, Vivaldi: vẫn mở cửa sổ riêng như Edge.
+       + Trình duyệt khác (ví dụ Firefox): mở phần mềm như trang web bình thường
+         (có thanh địa chỉ); biểu tượng ngoài màn hình vẫn bấm đúp để mở được.
+   - MÁY CHỦ: lần đầu chạy "Quản lý văn bản đến.exe", phần mềm tự tạo biểu tượng ngoài màn hình
+     và trong menu Start (tên biểu tượng: "Quản lý văn bản"). Bấm biểu tượng này: máy chủ chưa chạy thì tự khởi động
+     rồi mở phần mềm, máy chủ đang chạy thì chỉ mở phần mềm.
+     Biểu tượng bị xóa sẽ tự được tạo lại mỗi khi chạy phần mềm.
+   - MÁY TRẠM: chỉ cần chép riêng tệp "Quản lý văn bản đến.exe" sang máy đó (KHÔNG chép thư mục
+     www, data), để ở chỗ cố định (ví dụ trong thư mục C:\PhanMem), bấm đúp, chọn "Máy trạm". MÁY CHỦ PHẢI ĐANG BẬT.
+       + Phần mềm tự tìm máy chủ trong mạng nội bộ (vài giây), hiện địa chỉ bằng chữ màu xanh, ví dụ 192.168.1.10:8080.
+         Đúng máy thì nhấn Enter; có nhiều máy chủ thì nhấn phím số ghi trước máy cần kết nối
+         (không cần Enter), phím số 0 để tự nhập địa chỉ khác.
+       + Không tự tìm thấy (máy chủ dùng cổng khác 8080, ở dải mạng khác, đang tắt hoặc bị tường lửa chặn): nhập địa chỉ như
+         dòng "Máy khác trong mạng" (xem ở máy chủ: chuột phải biểu tượng khay hệ thống > Thông tin máy chủ và nhật ký).
+       + Đúng địa chỉ: biểu tượng được tạo, phần mềm tự mở, cửa sổ cài đặt tự đóng sau 5 giây (nhấn phím bất kỳ để đóng ngay).
+       + Sai địa chỉ hoặc máy chủ đang tắt: hiện cảnh báo màu đỏ. Phím số 1 để nhập lại; phím số 2 để thoát (tự đóng sau 3 giây).
+         Sai quá 10 lần thì phần mềm báo liên hệ người quản trị mạng LAN và tự đóng sau 10 giây (nhấn phím bất kỳ để đóng ngay).
+         Chưa kết nối được thì không tạo biểu tượng, không ghi nhớ địa chỉ.
+     Dán cả địa chỉ chép từ trình duyệt (có
+     http:// và phần sau dấu "/") cũng được. Thư mục đặt phần mềm có tên tiếng Việt có dấu vẫn tạo được biểu tượng.
+   - CHỌN MÁY CHỦ / MÁY TRẠM: lần đầu chạy trên một máy, phần mềm hỏi "Máy tính này
+     dùng làm MÁY CHỦ hay MÁY TRẠM?" với 3 nút Máy chủ / Máy trạm / Hủy, rồi ghi nhớ lựa chọn vào tệp
+     che-do.txt cạnh tệp chương trình (các lần sau không hỏi lại).
+       + Nút "Máy chủ" chỉ bấm được khi bên cạnh tệp chương trình có thư mục www.
+       + Thư mục có www mà chọn "Máy trạm": phần mềm hỏi xác nhận thêm một lần (tránh bấm nhầm).
+       + Máy đã chọn làm máy chủ mà sau này thiếu thư mục www: phần mềm báo lỗi và dừng, KHÔNG tự
+         chuyển thành máy trạm. Chép lại đủ thư mục phần mềm rồi chạy lại.
+       + Máy cài từ bản cũ không bị hỏi: có data\vanban.db là máy chủ; có dia-chi-may-chu.txt là máy trạm.
+       + Muốn chọn lại: xóa tệp che-do.txt cạnh tệp chương trình rồi chạy lại phần mềm.
+   - Ghim lên thanh tác vụ: mở phần mềm, chuột phải biểu tượng dưới thanh tác vụ > Ghim.
+     Trên MÁY CHỦ nên ghim bằng cách: chuột phải biểu tượng "Quản lý văn bản" ngoài màn hình >
+     Ghim vào thanh tác vụ (Pin to taskbar), để bấm vào là tự bật máy chủ nếu đang tắt.
+   - Cửa sổ phần mềm tự lấy kích thước theo độ phân giải màn hình (5/6 mỗi chiều, VD 1600 x 900 trên
+     màn hình 1920 x 1080; màn hình nhỏ thì tối thiểu 1280 x 720 hoặc vừa màn hình), nằm giữa
+     (có thể phóng to/kéo lại như bình thường). Bề ngang không thu nhỏ được dưới độ rộng cửa sổ
+     "Hẹp" (một nửa bề ngang mặc định, VD 800 px với màn hình 1920 x 1080): kéo hẹp hơn thì cửa sổ
+     tự nới ra lại.
+     Màn hình nhỏ (độ phân giải 1366 x 768 trở xuống, trên máy chủ hay máy trạm): toàn bộ phần mềm
+     tự thu về 90% như khi thu phóng trên trình duyệt, để thấy được nhiều nội dung hơn. Bản in vẫn
+     giữ cỡ thật. Đổi độ phân giải khi đang mở phần mềm (VD từ 1366 x 768 lên 1600 x 900 hay
+     1920 x 1080 và ngược lại): trong khoảng 1 giây phần mềm tự về lại 100% (hoặc 90%), cửa sổ tự lấy
+     lại kích thước mặc định của màn hình mới (theo Độ rộng cửa sổ đang chọn) và nằm giữa màn hình.
+     Phần mềm dùng hồ sơ trình duyệt riêng, tách khỏi trình duyệt thường ngày, nên lần đầu mở
+     theo cách mới cần đăng nhập lại một lần.
+   - Biểu tượng trên thanh tác vụ: trình duyệt tự lấy biểu tượng nhỏ 16px của trang phóng to nên bị
+     mờ nhòe. Phần mềm tự gán lại biểu tượng nét đúng cỡ thanh tác vụ cho cửa sổ phần mềm và tự
+     sửa lại trong khoảng 1 giây nếu bị trình duyệt đổi đi:
+       + Máy chủ: luôn tự sửa khi máy chủ đang chạy.
+       + Máy trạm: biểu tượng ngoài màn hình trỏ vào tệp chương trình (mo-app) – exe mở cửa sổ phần
+         mềm, giữ biểu tượng nét tới khi đóng cửa sổ rồi tự thoát. Máy trạm cài từ bản cũ (biểu tượng
+         trỏ thẳng vào trình duyệt): chạy lại tệp chương trình trên máy đó một lần để tạo lại biểu tượng.
+         Vì vậy trên máy trạm phải để nguyên tệp chương trình ở chỗ cố định.
+       + Đã ghim phần mềm lên thanh tác vụ từ trước: bỏ ghim rồi ghim lại từ biểu tượng mới.
+   - Máy chủ đổi địa chỉ IP: khi cài máy trạm bằng địa chỉ IP, nếu gọi được máy chủ bằng TÊN MÁY
+     thì phần mềm tự dùng địa chỉ theo tên (VD http://MAY-CHU:8080), máy chủ đổi IP vẫn vào được.
+     Nếu không, trên mỗi máy trạm chạy lại tệp chương trình: phần mềm tự tìm máy chủ, không thấy thì nhập địa chỉ mới.

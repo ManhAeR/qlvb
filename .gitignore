@@ -1,0 +1,29 @@
+# Khóa ký bản cập nhật – lộ là người khác giả được bản cập nhật
+.qlvb-khoa*/
+khoa-ky*
+
+# Dữ liệu thật của người dùng (CSDL, tệp đính kèm, sao lưu, nhật ký) – KHÔNG BAO GIỜ đẩy lên
+data/
+
+# Tệp chương trình: tạo lại bằng src\build.bat
+*.exe
+
+# Thông tin bản đang chạy (có chữ ký): cong-cu\phat-hanh.ps1 tự chép vào
+/phien-ban.json
+
+# Lựa chọn máy chủ / máy trạm và địa chỉ máy chủ của từng máy (tự tạo khi chạy phần mềm)
+che-do.txt
+dia-chi-may-chu.txt
+
+# Kết quả của công cụ graphify
+graphify-out/
+.graphifyignore
+
+# Thư mục tạm SDD
+.superpowers/
+
+# Tệp rác của Windows / Office
+Thumbs.db
+desktop.ini
+~$*
+*.tmp
