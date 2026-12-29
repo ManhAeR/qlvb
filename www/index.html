@@ -2069,7 +2069,8 @@ const TWO = ['coQuan','nguoiXL'];
 async function openView(id, opts){
   const o = opts || {}, numId = +id;
   let r; try { [r] = await Promise.all([api('GET', '/api/docs/' + numId), loadNames()]); } catch(e) { toast(e.message, true); return false; }   // kèm tài khoản: nút Gia hạn / Xin gia hạn, Trình tùy có Lãnh đạo hay không
-  if (o.fromLink && curViewId && curViewId !== r.id) viewBackStack.push(curViewId);
+  if (o.popBack) viewBackStack.pop();
+  else if (o.fromLink && curViewId && curViewId !== r.id) viewBackStack.push(curViewId);
   else if (!o.keepBack && curViewId !== r.id) viewBackStack = [];
   curViewId = r.id;
   const dl = deadlineInfo(r);
@@ -2112,10 +2113,9 @@ async function openView(id, opts){
       + (chua.length ? `<span class="chua">Chưa xem: ${chua.map(x => esc(x.fullname)).join(', ')}.</span>` : '') + '</div>');
   }
   ganYKien(r.id);
-  $('#btnViewBack')?.addEventListener('click', async () => {
+  $('#btnViewBack')?.addEventListener('click', () => {
     const prev = viewBackStack[viewBackStack.length - 1];
-    if (!prev) return;
-    if (await openView(prev, { keepBack: true })) viewBackStack.pop();
+    if (prev) openView(prev, { popBack: true });
   });
   const lkExclude = new Set([r.id, ...lks.map(x => +x.docId)]);
   let lkChonId = 0;

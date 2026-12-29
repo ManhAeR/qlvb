@@ -460,14 +460,20 @@ async function chay(){
   dView.querySelector('#btnViewBack')?.click();
   await new Promise(r => setTimeout(r, 20));
   const stSauBackOk = tv.st();
+  const conNutSau2 = !!dView.querySelector('#btnViewBack');
+  dView.querySelector('#btnViewBack')?.click();
+  await new Promise(r => setTimeout(r, 20));
+  const stSauBackHet = tv.st();
+  const conNutSauHet = !!dView.querySelector('#btnViewBack');
   dView.remove();
-  kt('openView: lỗi tải không đẩy/xóa viewBackStack; nút Quay lại chỉ pop khi tải thành công',
+  kt('openView: lỗi tải không đẩy/xóa viewBackStack; nút Quay lại chỉ pop khi tải thành công và ẩn khi hết stack',
     okFailLink === false && stSauLoiLink.curViewId === 10 && bang(stSauLoiLink.stack, [])
     && okFailReset === false && stSauLoiReset.curViewId === 10 && bang(stSauLoiReset.stack, [5])
     && okLink === true && stSauLink.curViewId === 20 && bang(stSauLink.stack, [5, 10])
     && stSauBackLoi.curViewId === 20 && bang(stSauBackLoi.stack, [5, 10])
-    && stSauBackOk.curViewId === 10 && bang(stSauBackOk.stack, [5]),
-    { okFailLink, stSauLoiLink, okFailReset, stSauLoiReset, okLink, stSauLink, stSauBackLoi, stSauBackOk });
+    && stSauBackOk.curViewId === 10 && bang(stSauBackOk.stack, [5]) && conNutSau2 === true
+    && stSauBackHet.curViewId === 5 && bang(stSauBackHet.stack, []) && conNutSauHet === false,
+    { okFailLink, stSauLoiLink, okFailReset, stSauLoiReset, okLink, stSauLink, stSauBackLoi, stSauBackOk, conNutSau2, stSauBackHet, conNutSauHet });
 }
 chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
 `;
