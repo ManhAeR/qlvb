@@ -188,13 +188,22 @@ static class CapNhat
 
     // Trang Giới thiệu (ai cũng xem được): phiên bản đang chạy, ngày và nội dung lần cập nhật gần nhất. Giải nén cài mới: ngày phát hành;
     // không cài từ gói phát hành (tự dựng exe): không có ngày, ghi chú
+    static string Str(Dictionary<string, object> j, string k)
+    {
+        object v; return j != null && j.TryGetValue(k, out v) && v != null ? Convert.ToString(v) : "";
+    }
+
     public static Dictionary<string, object> GanNhat()
     {
         string tt = ThongTinChoTram();
         var b = tt == null ? null : DocThongTin(tt); var k = KetQua();
-        if (k != null && !((bool)k["ok"] && (string)k["den"] == App.PhienBan)) k = null;   // lần cập nhật hỏng, hoặc sau đó đã chép tay bản khác
-        return new Dictionary<string, object> { { "phienBan", App.PhienBan }, { "ngay", k != null ? ((string)k["luc"]).Substring(0, 10) : b == null ? null : b.Ngay },
-            { "tu", k == null ? null : k["tu"] }, { "ghiChu", b == null ? null : b.GhiChu } };
+        bool kOk = k != null && k.ContainsKey("ok") && k["ok"] is bool && (bool)k["ok"] && Str(k, "den") == App.PhienBan;
+        if (!kOk) k = null;   // lần cập nhật hỏng, dữ liệu sai dạng, hoặc sau đó đã chép tay bản khác
+        string luc = k != null ? Str(k, "luc") : "";
+        string ngay = luc.Length >= 10 ? luc.Substring(0, 10) : (b == null ? null : b.Ngay);
+        string tu = k == null ? null : Str(k, "tu");
+        return new Dictionary<string, object> { { "phienBan", App.PhienBan }, { "ngay", ngay },
+            { "tu", tu == null || tu.Length == 0 ? null : tu }, { "ghiChu", b == null ? null : b.GhiChu } };
     }
 
     public static Dictionary<string, object> TinhTrang()
@@ -321,9 +330,32 @@ static class CapNhat
             var t = new Thread(() =>
             {
                 while (File.Exists(TepDo) && PhuDangChay()) Thread.Sleep(200);
-                // Tiến trình phụ bị tắt ngang: tự chốt trước khi mở cho người dùng, nếu không lần khởi động sau
-                // có thể quay lui về bản sao lưu và mất dữ liệu nhập từ lúc này
-                try { if (File.Exists(TepDo)) HoanTat(DocDo()); }
+                // Tiến trình phụ bị tắt ngang: chỉ chốt ok=true khi bước đã sang "xong"; nếu chết khi buoc="thay", tự kiểm tra khỏe 3 nhịp rồi mới xóa dang-thay.json để mở khóa (không ghi ok=true)
+                try
+                {
+                    if (File.Exists(TepDo))
+                    {
+                        var j = DocDo();
+                        string b = Str(j, "buoc");
+                        if (j != null && b == "xong") HoanTat(j);
+                        else if (j != null && b == "thay" && Str(j, "den") == App.PhienBan)
+                        {
+                            int cong = j.ContainsKey("cong") ? Convert.ToInt32(j["cong"]) : 0;
+                            if (cong <= 0 || ChoKhoe(null, cong, App.PhienBan) != null)
+                            {
+                                App.Log("Cảnh báo: tiến trình phụ dừng trước khi xác nhận đủ 3 nhịp và tự kiểm tra lại không đạt; giữ khóa cập nhật.");
+                                return;
+                            }
+                            File.Delete(TepDo);
+                            App.Log("Cảnh báo: tiến trình phụ dừng trước bước 'xong'; bản " + App.PhienBan + " đã tự kiểm tra khỏe 3 nhịp và mở khóa (không ghi ok=true).");
+                        }
+                        else
+                        {
+                            App.Log("Cảnh báo: tiến trình phụ dừng ở bước '" + b + "'; không chốt kết quả cập nhật ok=true.");
+                            return;
+                        }
+                    }
+                }
                 catch (Exception e) { App.Log("Không chốt được lần cập nhật: " + e.Message); return; }
                 App.dangKhoa = false;
             });
@@ -380,6 +412,7 @@ static class CapNhat
                     catch (Exception e) { loi = "Không chạy được bản mới: " + e.Message; }
                     if (loi == null)
                     {
+                        j["buoc"] = "xong"; GhiDo(j);
                         HoanTat(j);
                         return;
                     }
@@ -408,9 +441,9 @@ static class CapNhat
     {
         foreach (var f in new[] { TEN_HD, TEN_TT })
             try { File.Copy(Path.Combine(Dir, "moi", f), Path.Combine(Root, f), true); } catch (Exception e) { NhatKy("Không chép được " + f + ": " + e.Message); }
-        GhiKq(true, (string)j["tu"], (string)j["den"], null);
+        GhiKq(true, Str(j, "tu"), Str(j, "den"), null);
         File.Delete(TepDo);
-        NhatKy("Đã cập nhật từ " + j["tu"] + " lên " + j["den"]);
+        NhatKy("Đã cập nhật từ " + Str(j, "tu") + " lên " + Str(j, "den"));
     }
 
     static void GhiKq(bool ok, string tu, string den, string loi)
@@ -477,7 +510,7 @@ static class CapNhat
         var han = DateTime.UtcNow.AddSeconds(KhoaCapNhat.CHO_KHOE); int dat = 0; string cuoi = "";
         while (DateTime.UtcNow < han)
         {
-            if (p.HasExited) return "Bản mới tự tắt ngay sau khi chạy (mã " + p.ExitCode + ")";
+            if (p != null && p.HasExited) return "Bản mới tự tắt ngay sau khi chạy (mã " + p.ExitCode + ")";
             try
             {
                 var rq = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + cong + "/api/trang-thai");

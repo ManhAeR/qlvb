@@ -475,6 +475,7 @@ class Req
 {
     public string Method, Path, Ip;
     public bool DangDem;   // đang được tính vào App.dangXuLy
+    public bool _giuUpload;   // đang giữ một suất tải tệp lớn (uploadSem)
     public Dictionary<string, string> Query = new Dictionary<string, string>();
     public Dictionary<string, string> Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     public byte[] Body = new byte[0];
@@ -513,6 +514,7 @@ class Resp
 }
 
 class Fail { public int Count; public DateTime Until, Last; }
+class LockEntry { public readonly object Sync = new object(); public int Refs; }
 
 static class App
 {
@@ -522,16 +524,19 @@ static class App
     static string root, www, filesDir, backupDir;
     const long MAX_BODY = 150L * 1024 * 1024;   // giới hạn chung của một yêu cầu (lớn hơn MAX_FILE để tải được tệp đính kèm)
     const int MAX_FILE = 100 * 1024 * 1024;     // giới hạn mỗi tệp đính kèm
+    const long MAX_CAP_NHAT = 60L * 1024 * 1024; // giới hạn gói cập nhật tải tay
     const long MAX_JSON = 2L * 1024 * 1024;     // giới hạn yêu cầu không phải tải tệp
+    static readonly SemaphoreSlim uploadSem = new SemaphoreSlim(4, 4);
     const int SESSION_HOURS = 12;
     static readonly Dictionary<string, Fail> fails = new Dictionary<string, Fail>();
+    static readonly Dictionary<string, LockEntry> khoaThu = new Dictionary<string, LockEntry>();
     const int MAX_LOGIN_FAIL = 5;               // sai bấy nhiêu lần liên tiếp (cùng tài khoản, cùng máy) thì khóa đăng nhập 5 phút
     const int MAX_LOGIN_FAIL_MAY = 20;          // một máy sai bấy nhiêu lần, với bất kỳ tên nào (dò tên đăng nhập): khóa máy đó 5 phút
 
     static readonly string[] FIELDS = { "soDen", "ngayDen", "hinhThuc", "soKyHieu", "ngayVB", "loai", "bcThang", "bcQuy", "bc6Thang", "bcNam",
         "nhacThang", "nhacQuy", "nhac6Thang", "nhacNam", "coQuan", "nguoiKy", "trichYeu", "doMat", "doKhan", "soTo", "nguoiXL", "hanXL", "yKien", "trangThai", "ngayXong", "ketQua", "soTraLoi", "hoSo", "ghiChu" };
-    // Cán bộ xử lý sửa được văn bản được giao (trừ Đơn vị/người xử lý: việc giao do văn thư / quản trị)
-    static readonly string[] CANBO_FIELDS = FIELDS.Where(f => f != "nguoiXL").ToArray();
+    // Cán bộ xử lý chỉ sửa phần xử lý của mình (không sửa thông tin đăng ký sổ gốc)
+    static readonly string[] CANBO_FIELDS = { "hanXL", "trangThai", "ngayXong", "ketQua", "soTraLoi", "hoSo", "ghiChu" };
     // Lãnh đạo: cho ý kiến, giao việc, theo dõi kết quả; phần đăng ký văn bản do văn thư ghi
     static readonly string[] LANHDAO_FIELDS = { "nguoiXL", "hanXL", "yKien", "trangThai", "ngayXong", "ketQua", "soTraLoi", "hoSo", "ghiChu" };
     // 4 ô hạn báo cáo (chữ tự do): chỉ có khi Loại văn bản là "Báo cáo" (giữ giống BAO_CAO trong www\index.html)
@@ -901,7 +906,7 @@ static class App
                     var bo = new byte[65536]; var han = DateTime.UtcNow.AddSeconds(30);
                     while (DateTime.UtcNow < han && s.Read(bo, 0, bo.Length) > 0) { }
                 }
-                } finally { if (req != null) XongXuLy(req); }
+                } finally { if (req != null) { if (req._giuUpload) { req._giuUpload = false; uploadSem.Release(); } XongXuLy(req); } }
             }
             catch { }
         }
@@ -941,8 +946,13 @@ static class App
         for (int i = 1; i < lines.Length; i++)
         {
             int c = lines[i].IndexOf(':');
-            if (c > 0) r.Headers[lines[i].Substring(0, c).Trim()] = lines[i].Substring(c + 1).Trim();
+            if (c <= 0) continue;
+            string hk = lines[i].Substring(0, c).Trim(), hv = lines[i].Substring(c + 1).Trim();
+            if (string.Equals(hk, "Content-Length", StringComparison.OrdinalIgnoreCase) && r.Headers.ContainsKey("Content-Length"))
+                throw new HttpError(400, "Header Content-Length trùng lặp");
+            r.Headers[hk] = hv;
         }
+        if (r.H("Transfer-Encoding") != null) throw new HttpError(400, "Không hỗ trợ Transfer-Encoding");
         // Chưa đăng nhập: nhận xong mới tính là đang làm dở, để máy lạ gửi nhỏ giọt không chặn được việc cập nhật
         if (r.Path.StartsWith("/api/") && r.H("Content-Length") != null && CurrentUser(r) == null) { DocThan(s, r); VaoXuLy(r); return r; }
         VaoXuLy(r);
@@ -954,22 +964,54 @@ static class App
     {
         long len = 0;
         string cl = r.H("Content-Length");
-        if (cl != null && !long.TryParse(cl, out len)) throw new HttpError(400, "Content-Length sai");
-        // Chỉ yêu cầu tải tệp đính kèm, gói cập nhật (đã đăng nhập) được gửi dữ liệu lớn; yêu cầu khác tối đa 2 MB
-        // -> máy lạ không thể bắt máy chủ cấp 150 MB bộ nhớ cho mỗi kết nối trước khi đăng nhập
+        if (cl != null && (!long.TryParse(cl, NumberStyles.None, CultureInfo.InvariantCulture, out len) || len < 0)) throw new HttpError(400, "Content-Length sai");
+        // Chỉ yêu cầu tải tệp đính kèm, gói cập nhật (đã đăng nhập, đúng quyền) được gửi dữ liệu lớn; yêu cầu khác tối đa 2 MB
+        // -> máy lạ hoặc tài khoản không đủ quyền không thể bắt máy chủ cấp bộ nhớ lớn
         bool upload = r.Method == "POST" && Regex.IsMatch(r.Path, @"^/api/(docs/\d+/files|cap-nhat/tep)/?$");
         if (len > (upload ? MAX_BODY : MAX_JSON)) throw new HttpError(413, "Dữ liệu gửi lên quá lớn");
-        if (upload && len > MAX_JSON && CurrentUser(r) == null) throw new HttpError(401, "Chưa đăng nhập hoặc phiên làm việc đã hết hạn");
+        if (upload && len > MAX_JSON)
+        {
+            if (r.H("X-VBD") != "1") throw new HttpError(403, "Yêu cầu không hợp lệ");
+            var u = CurrentUser(r);
+            if (u == null) throw new HttpError(401, "Chưa đăng nhập hoặc phiên làm việc đã hết hạn");
+            if (PhaiDoiMk(u)) throw new HttpError(403, "Bạn phải đổi mật khẩu mặc định trước khi dùng phần mềm (☰ Khác → Đổi mật khẩu)");
+            if (Regex.IsMatch(r.Path, @"^/api/cap-nhat/tep/?$"))
+            {
+                if ((string)u["role"] != "admin") throw new HttpError(403, "Bạn không có quyền thực hiện thao tác này");
+                if (len > MAX_CAP_NHAT) throw new HttpError(413, "Gói cập nhật quá lớn (tối đa " + (MAX_CAP_NHAT / 1024 / 1024) + " MB)");
+            }
+            else
+            {
+                var mDoc = Regex.Match(r.Path, @"^/api/docs/(\d+)/files/?$");
+                if (mDoc.Success)
+                {
+                    long docId = ParseId(mDoc.Groups[1].Value);
+                    EnsureDocAccess(u, docId);
+                    if (DaXoa(docId)) throw new HttpError(400, "Văn bản này đang ở Thùng rác: hãy khôi phục trước khi sửa");
+                    if (len > MAX_FILE + 256 * 1024) throw new HttpError(413, "Tệp gửi lên quá lớn (tối đa " + (MAX_FILE / 1024 / 1024) + " MB)");
+                }
+            }
+            if (!uploadSem.Wait(5000)) throw new HttpError(503, "Máy chủ đang bận nhận tệp lớn, vui lòng thử lại sau ít giây");
+            r._giuUpload = true;
+        }
         if (len > 0)
         {
-            r.Body = new byte[len];
-            var han = DateTime.UtcNow.AddSeconds(60 + len / 20000);   // mạng chậm nhất chấp nhận: 20 KB/giây
-            int off = 0;
-            while (off < len)
+            try
             {
-                int n = s.Read(r.Body, off, (int)Math.Min(65536, len - off));
-                if (n <= 0 || DateTime.UtcNow > han) throw new IOException("Kết nối bị ngắt");
-                off += n;
+                r.Body = new byte[len];
+                var han = DateTime.UtcNow.AddSeconds(60 + len / 20000);   // mạng chậm nhất chấp nhận: 20 KB/giây
+                int off = 0;
+                while (off < len)
+                {
+                    int n = s.Read(r.Body, off, (int)Math.Min(65536, len - off));
+                    if (n <= 0 || DateTime.UtcNow > han) throw new IOException("Kết nối bị ngắt");
+                    off += n;
+                }
+            }
+            catch
+            {
+                if (r._giuUpload) { r._giuUpload = false; uploadSem.Release(); }
+                throw;
             }
         }
     }
@@ -1327,7 +1369,7 @@ static class App
             if (seg.Length == 3 && seg[2] == "files" && id > 0 && m == "POST") return Upload(r, u, id);
         }
         // Xóa liên kết văn bản: người tạo hoặc văn thư, lãnh đạo, quản trị viên
-        if (a == "lien-ket" && id > 0 && m == "DELETE") return db.Tran(() => XoaLienKet(u, id));
+        if (a == "lien-ket" && id > 0 && m == "DELETE") return db.Tran(() => XoaLienKet(r, u, id));
         if (a == "ghim" && seg.Length == 1 && m == "GET") return J(DsGhim(u));
         // Xóa ý kiến: người viết hoặc quản trị viên
         if (a == "y-kien" && id > 0 && m == "DELETE")
@@ -1546,6 +1588,28 @@ static class App
     }
     static readonly string muoiGia = NewSalt();
 
+    static T VoiKhoaThu<T>(string khoa, Func<T> fn)
+    {
+        LockEntry e;
+        lock (khoaThu)
+        {
+            if (!khoaThu.TryGetValue(khoa, out e)) khoaThu[khoa] = e = new LockEntry();
+            e.Refs++;
+        }
+        bool giu = false;
+        try
+        {
+            giu = Monitor.TryEnter(e.Sync, 10000);
+            if (!giu) throw new HttpError(429, "Máy chủ đang bận xử lý đăng nhập, vui lòng thử lại sau ít giây");
+            return fn();
+        }
+        finally
+        {
+            if (giu) Monitor.Exit(e.Sync);
+            lock (khoaThu) { if (--e.Refs == 0) khoaThu.Remove(khoa); }
+        }
+    }
+
     static Resp Login(Req r)
     {
         var b = r.Json();
@@ -1553,37 +1617,36 @@ static class App
         string un = Regex.Replace(S(b, "username"), @"[\x00-\x1F]", " ").Trim();   // ghi vào nhật ký: không cho xuống dòng giả dòng nhật ký
         if (un.Length > 100) un = un.Substring(0, 100);
         string pw = S(b, "password"), key = un.ToLowerInvariant() + "|" + r.Ip, may = r.Ip;
-        int lan, lanMay;
-        // Đếm (và khóa) TRƯỚC khi thử mật khẩu, nhập đúng thì xóa bộ đếm: gửi nhiều mật khẩu cùng lúc cũng chỉ được thử MAX_LOGIN_FAIL lần
-        lock (fails)
+        // Tuần tự hóa kiểm tra mật khẩu theo máy gửi và chỉ tăng bộ đếm khi sai:
+        // nhiều yêu cầu đúng đồng thời vẫn vào được, còn dò sai song song vẫn bị chặn đúng giới hạn
+        return VoiKhoaThu(may, () =>
         {
-            Fail f;
-            if (DangKhoaDn(key, out f) || DangKhoaDn(may, out f))
-                throw new HttpError(429, "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau " + Math.Ceiling((f.Until - DateTime.Now).TotalMinutes) + " phút.");
-            // Dọn các mục cũ (sai lần cuối quá 15 phút, không còn bị khóa) để bộ đếm không phình mãi khi bị dò nhiều tên
-            if (fails.Count > 200)
-                foreach (var k in fails.Where(x => x.Value.Until <= DateTime.Now && x.Value.Last < DateTime.Now.AddMinutes(-15)).Select(x => x.Key).ToList())
-                    fails.Remove(k);
-            lan = DemSai(key, MAX_LOGIN_FAIL); lanMay = DemSai(may, MAX_LOGIN_FAIL_MAY);
-        }
-        var rows = db.Query("SELECT * FROM users WHERE username=? AND active=1", un);
-        // Tên không có vẫn băm mật khẩu: thời gian trả lời như nhau, không dò được tên nào có thật
-        if (!VerifyPw(pw, rows.Count > 0 ? (string)rows[0]["salt"] : muoiGia, rows.Count > 0 ? (string)rows[0]["pwhash"] : ""))
-        {
-            Console.WriteLine("[" + LogNow() + "] Đăng nhập sai: " + un + " từ " + r.Ip + " (lần " + lan + ")");
-            Log(new Dictionary<string, object> { { "username", Short(un) } }, "Đăng nhập sai", null,
-                "Từ máy " + r.Ip + " (lần " + lan + "/" + MAX_LOGIN_FAIL + (lan >= MAX_LOGIN_FAIL ? ", tạm khóa 5 phút" : "") + ")" + (lanMay >= MAX_LOGIN_FAIL_MAY ? "; máy này đã sai " + lanMay + " lần: tạm khóa đăng nhập từ máy này 5 phút" : ""));
-            throw new HttpError(401, "Sai tên đăng nhập hoặc mật khẩu (sai lần " + lan + "/" + MAX_LOGIN_FAIL + "). " +
-                (lan >= MAX_LOGIN_FAIL ? "Đăng nhập tạm khóa 5 phút."
-                    : "Còn " + (MAX_LOGIN_FAIL - lan) + " lần thử, sai " + MAX_LOGIN_FAIL + " lần sẽ tạm khóa đăng nhập 5 phút."));
-        }
-        lock (fails)
-        {
-            fails.Remove(key);
-            Fail f;   // bộ đếm của máy chỉ bỏ lần này: đăng nhập đúng xen giữa không xóa được các lần dò sai
-            if (fails.TryGetValue(may, out f) && --f.Count < MAX_LOGIN_FAIL_MAY) f.Until = DateTime.MinValue;
-        }
-        return StartSession(rows[0], r.Ip);
+            lock (fails)
+            {
+                Fail f;
+                if (DangKhoaDn(key, out f) || DangKhoaDn(may, out f))
+                    throw new HttpError(429, "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau " + Math.Ceiling((f.Until - DateTime.Now).TotalMinutes) + " phút.");
+                // Dọn các mục cũ (sai lần cuối quá 15 phút, không còn bị khóa) để bộ đếm không phình mãi khi bị dò nhiều tên
+                if (fails.Count > 200)
+                    foreach (var k in fails.Where(x => x.Value.Until <= DateTime.Now && x.Value.Last < DateTime.Now.AddMinutes(-15)).Select(x => x.Key).ToList())
+                        fails.Remove(k);
+            }
+            var rows = db.Query("SELECT * FROM users WHERE username=? AND active=1", un);
+            // Tên không có vẫn băm mật khẩu: thời gian trả lời như nhau, không dò được tên nào có thật
+            if (!VerifyPw(pw, rows.Count > 0 ? (string)rows[0]["salt"] : muoiGia, rows.Count > 0 ? (string)rows[0]["pwhash"] : ""))
+            {
+                int lan, lanMay;
+                lock (fails) { lan = DemSai(key, MAX_LOGIN_FAIL); lanMay = DemSai(may, MAX_LOGIN_FAIL_MAY); }
+                Console.WriteLine("[" + LogNow() + "] Đăng nhập sai: " + un + " từ " + r.Ip + " (lần " + lan + ")");
+                Log(new Dictionary<string, object> { { "username", Short(un) } }, "Đăng nhập sai", null,
+                    "Từ máy " + r.Ip + " (lần " + lan + "/" + MAX_LOGIN_FAIL + (lan >= MAX_LOGIN_FAIL ? ", tạm khóa 5 phút" : "") + ")" + (lanMay >= MAX_LOGIN_FAIL_MAY ? "; máy này đã sai " + lanMay + " lần: tạm khóa đăng nhập từ máy này 5 phút" : ""));
+                throw new HttpError(401, "Sai tên đăng nhập hoặc mật khẩu (sai lần " + lan + "/" + MAX_LOGIN_FAIL + "). " +
+                    (lan >= MAX_LOGIN_FAIL ? "Đăng nhập tạm khóa 5 phút."
+                        : "Còn " + (MAX_LOGIN_FAIL - lan) + " lần thử, sai " + MAX_LOGIN_FAIL + " lần sẽ tạm khóa đăng nhập 5 phút."));
+            }
+            lock (fails) { fails.Remove(key); }
+            return StartSession(rows[0], r.Ip);
+        });
     }
 
     static void CheckPassword(string pw)
@@ -1799,7 +1862,7 @@ static class App
             }
             db.Exec("UPDATE users SET " + string.Join(", ", sets) + " WHERE id=?", args.ToArray());
             if ((string)old["role"] == "lanhdao" && !(role == "lanhdao" && active == 1))
-                db.Exec("UPDATE docs SET trinhCho='' WHERE trinhCho=? COLLATE NOCASE AND IFNULL(trinhLuc,'')<>'' AND IFNULL(ykLuc,'')='' AND IFNULL(trangThai,'') NOT IN ('Đã xử lý','Lưu hồ sơ')", un);
+                db.Exec("UPDATE docs SET trinhCho='', trinhLuc=? WHERE trinhCho=? COLLATE NOCASE AND IFNULL(trinhLuc,'')<>'' AND IFNULL(ykLuc,'')='' AND IFNULL(trangThai,'') NOT IN ('Đã xử lý','Lưu hồ sơ')", Now(), un);
             if (fn != (string)old["fullname"])
             {
                 changes.Insert(0, "họ tên → " + fn);
@@ -1848,7 +1911,7 @@ static class App
             db.Exec("UPDATE gia_han SET username=? WHERE username=? COLLATE NOCASE", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
             db.Exec("UPDATE files SET uploadedBy=? WHERE uploadedBy=?", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
             db.Exec("DELETE FROM xin_gia_han WHERE duyetLuc IS NULL AND username=? COLLATE NOCASE", u["username"]);   // không còn ai chờ trả lời
-            db.Exec("UPDATE docs SET trinhCho='' WHERE trinhCho=? COLLATE NOCASE AND IFNULL(trinhLuc,'')<>'' AND IFNULL(ykLuc,'')='' AND IFNULL(trangThai,'') NOT IN ('Đã xử lý','Lưu hồ sơ')", u["username"]);
+            db.Exec("UPDATE docs SET trinhCho='', trinhLuc=? WHERE trinhCho=? COLLATE NOCASE AND IFNULL(trinhLuc,'')<>'' AND IFNULL(ykLuc,'')='' AND IFNULL(trangThai,'') NOT IN ('Đã xử lý','Lưu hồ sơ')", Now(), u["username"]);
             foreach (var c in COT_TAI_KHOAN)
                 db.Exec("UPDATE " + c[0] + " SET " + c[1] + "=? WHERE " + c[1] + "=? COLLATE NOCASE", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
             foreach (var c in new[] { "taoBoi", "capNhatBoi", "xoaBoi" })
@@ -1866,16 +1929,23 @@ static class App
     {
         var b = r.Json();
         var row = db.Query("SELECT * FROM users WHERE id=?", u["id"])[0];
-        // Như đăng nhập: máy quên đăng xuất cũng không dò được mật khẩu. Đếm trước khi thử, đúng thì xóa bộ đếm
+        // Như đăng nhập: máy quên đăng xuất cũng không dò được mật khẩu. Tuần tự hóa theo tài khoản, chỉ đếm khi sai
         string khoa = "mk|" + u["id"];
-        lock (fails)
+        VoiKhoaThu(khoa, () =>
         {
-            Fail f;
-            if (DangKhoaDn(khoa, out f)) throw new HttpError(429, "Nhập sai mật khẩu hiện tại quá nhiều lần. Vui lòng thử lại sau " + Math.Ceiling((f.Until - DateTime.Now).TotalMinutes) + " phút.");
-            DemSai(khoa, MAX_LOGIN_FAIL);
-        }
-        if (!VerifyPw(S(b, "old"), (string)row["salt"], (string)row["pwhash"])) throw new HttpError(400, "Mật khẩu hiện tại không đúng (sai " + MAX_LOGIN_FAIL + " lần liên tiếp sẽ tạm khóa đổi mật khẩu 5 phút)");
-        lock (fails) fails.Remove(khoa);
+            lock (fails)
+            {
+                Fail f;
+                if (DangKhoaDn(khoa, out f)) throw new HttpError(429, "Nhập sai mật khẩu hiện tại quá nhiều lần. Vui lòng thử lại sau " + Math.Ceiling((f.Until - DateTime.Now).TotalMinutes) + " phút.");
+            }
+            if (!VerifyPw(S(b, "old"), (string)row["salt"], (string)row["pwhash"]))
+            {
+                lock (fails) { DemSai(khoa, MAX_LOGIN_FAIL); }
+                throw new HttpError(400, "Mật khẩu hiện tại không đúng (sai " + MAX_LOGIN_FAIL + " lần liên tiếp sẽ tạm khóa đổi mật khẩu 5 phút)");
+            }
+            lock (fails) { fails.Remove(khoa); }
+            return true;
+        });
         string pw = S(b, "new");
         CheckPassword(pw);
         if (PhaiDoiMk(u) && VerifyPw(pw, (string)row["salt"], (string)row["pwhash"]))
@@ -1913,7 +1983,8 @@ static class App
             db.Exec("UPDATE docs SET nguoiXL=?, capNhat=?, capNhatBoi=? WHERE id=?", string.Join(", ", parts), LucSua(), boi, d["id"]);
             foreach (var bang in new[] { "phoi_hop", "giao_viec" })   // so tên ở đây: SQLite không so được hoa/thường của chữ có dấu
                 foreach (var g in db.Query("SELECT fullname FROM " + bang + " WHERE docId=?", d["id"]))
-                    if (CungTen(S(g["fullname"]), o)) db.Exec("UPDATE OR IGNORE " + bang + " SET fullname=? WHERE docId=? AND fullname=?", nw, d["id"], g["fullname"]);
+                    if (CungTen(S(g["fullname"]), o) && db.Exec("UPDATE OR IGNORE " + bang + " SET fullname=? WHERE docId=? AND fullname=?", nw, d["id"], g["fullname"]) == 0)
+                        db.Exec("DELETE FROM " + bang + " WHERE docId=? AND fullname=?", d["id"], g["fullname"]);
             n++;
         }
         return n;
@@ -2247,21 +2318,24 @@ static class App
         return J(DsLienKet(u, docId));
     }
 
-    static Resp XoaLienKet(Dictionary<string, object> u, long lkId)
+    static Resp XoaLienKet(Req r, Dictionary<string, object> u, long lkId)
     {
         var rows = db.Query("SELECT * FROM lien_ket WHERE id=?", lkId);
         if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy liên kết (có thể đã bị xóa)");
         var lk = rows[0];
-        long docId = Convert.ToInt64(lk["docId"]);
+        long docId = Convert.ToInt64(lk["docId"]), lqId = Convert.ToInt64(lk["lienQuanId"]);
         EnsureDocAccess(u, docId);
         if (DaXoa(docId)) throw new HttpError(400, "Văn bản này đang ở Thùng rác: hãy khôi phục trước khi sửa");
+        EnsureDocAccess(u, lqId);
+        if (DaXoa(lqId)) throw new HttpError(400, "Văn bản này đang ở Thùng rác: hãy khôi phục trước khi sửa");
         string role = (string)u["role"];
         if (role != "admin" && role != "vanthu" && role != "lanhdao" &&
             !string.Equals(S(lk["taoBoi"]), S(u["username"]), StringComparison.OrdinalIgnoreCase))
             throw new HttpError(403, "Chỉ người tạo liên kết hoặc văn thư, lãnh đạo, quản trị viên được xóa liên kết này");
         db.ExecPhu("DELETE FROM lien_ket WHERE id=?", lkId);
-        Log(u, "Xóa liên kết văn bản", docId, S(lk["loai"]) + " → #" + lk["lienQuanId"]);
-        return J(DsLienKet(u, docId));
+        Log(u, "Xóa liên kết văn bản", docId, S(lk["loai"]) + " → #" + lqId);
+        long tu = ParseId(r.Q("tu"));
+        return J(DsLienKet(u, tu == lqId ? lqId : docId));
     }
 
     static List<long> DsGhim(Dictionary<string, object> u)
@@ -2370,7 +2444,7 @@ static class App
     // "Báo cáo" không phân biệt hoa/thường và dấu (giống laBaoCao trong www\index.html: "bao cao" cũng tính)
     static bool IsBaoCao(string loai)
     {
-        return string.Compare(Nfc(loai.Trim()), "Báo cáo", CultureInfo.InvariantCulture,
+        return string.Compare(Regex.Replace(Nfc(loai.Trim()), @"\s+", " "), "Báo cáo", CultureInfo.InvariantCulture,
             CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) == 0;
     }
 
@@ -2398,14 +2472,18 @@ static class App
     static bool ChoYKien(Dictionary<string, object> d) { return S(d["trinhLuc"]).Length > 0 && S(d["ykLuc"]).Length == 0 && !DA_XONG.Contains(S(d["trangThai"])); }
     static void KiemTraKhoa(Dictionary<string, object> b, Dictionary<string, object> old, string role, bool choYK)
     {
-        string[] khoa = role == "canbo" ? new[] { "hanXL", "yKien" } : choYK ? new[] { "nguoiXL", "yKien", "trangThai" }
+        string[] khoa = role == "canbo" ? (choYK ? new[] { "hanXL", "yKien", "trangThai" } : new[] { "hanXL", "yKien" })
+            : choYK ? new[] { "nguoiXL", "yKien", "trangThai" }
             : S(old["ykLuc"]).Length > 0 ? new[] { "yKien" } : new string[0];
         foreach (var f in khoa)
         {
             if (!b.ContainsKey(f)) continue;
             string moi = S(b[f]).Trim(), cu = old == null ? "" : S(old[f]);
             if (moi == cu || (f == "trangThai" && (moi.Length == 0 || (old == null && moi == "Chờ xử lý")))) continue;
-            throw new HttpError(403, role == "canbo" ? (f == "hanXL" ? "Hạn xử lý do lãnh đạo quyết định: hãy bấm \"Xin gia hạn\" trong Chi tiết văn bản" : "Ý kiến chỉ đạo do lãnh đạo ghi")
+            throw new HttpError(403, role == "canbo"
+                ? (f == "hanXL" ? "Hạn xử lý do lãnh đạo quyết định: hãy bấm \"Xin gia hạn\" trong Chi tiết văn bản"
+                    : f == "trangThai" ? "Văn bản đang chờ lãnh đạo cho ý kiến: không thể đổi trạng thái trước khi lãnh đạo cho ý kiến"
+                    : "Ý kiến chỉ đạo do lãnh đạo ghi")
                 : choYK ? (old == null ? "Phải trình lãnh đạo trước" : "Văn bản đang chờ lãnh đạo cho ý kiến") + ": \"" + LABEL[f] + "\" chỉ sửa được sau khi lãnh đạo cho ý kiến" : "Ý kiến chỉ đạo do lãnh đạo ghi. Cần đổi thì bấm \"Trình lại\" trong Chi tiết văn bản");
         }
     }
@@ -2443,8 +2521,11 @@ static class App
         string han = S(b, "hanMoi").Trim(), lyDo = S(b, "lyDo").Trim();
         if ((string)u["role"] != "canbo") throw new HttpError(403, "Chỉ cán bộ xử lý cần xin gia hạn; vai trò của bạn sửa hạn xử lý trực tiếp");
         if (DA_XONG.Contains(S(d["trangThai"]))) throw new HttpError(400, "Văn bản này đã xử lý xong");
+        if (CoLanhDao() && ChoYKien(d)) throw new HttpError(400, "Văn bản đang chờ lãnh đạo cho ý kiến, chưa thể xin gia hạn");
         if (!IsDate(han) || string.CompareOrdinal(han, "2100") >= 0 || string.CompareOrdinal(han, S(d["hanXL"])) <= 0) throw new HttpError(400, "Hạn mới phải sau hạn xử lý hiện tại");
         if (string.CompareOrdinal(han, Today()) < 0) throw new HttpError(400, "Hạn mới không được trước ngày hôm nay");
+        if (S(d["ngayVB"]).Length > 0 && string.CompareOrdinal(han, S(d["ngayVB"])) < 0)
+            throw new HttpError(400, "Hạn mới không được trước Ngày ban hành văn bản (" + Dmy(S(d["ngayVB"])) + ")");
         if (lyDo.Length == 0) throw new HttpError(400, "Chưa ghi lý do xin gia hạn");
         if (lyDo.Length > 500) throw new HttpError(400, "Lý do gia hạn dài quá 500 ký tự");
         if (db.Scalar("SELECT 1 FROM xin_gia_han WHERE docId=? AND duyetLuc IS NULL", id) != null) throw new HttpError(409, "Văn bản này đang có đề nghị gia hạn chờ duyệt");
@@ -2477,6 +2558,8 @@ static class App
         var ds = db.Query("SELECT * FROM xin_gia_han WHERE id=? AND docId=? AND duyetLuc IS NULL", ParseId(S(b, "id")), id);
         if (ds.Count == 0) throw new HttpError(409, "Đề nghị gia hạn này đã được duyệt hoặc đã tự đóng");
         var x = ds[0]; bool dongY = (bool)dy; string luc = Now(), han = S(x["hanMoi"]), nguoi = FullName(S(x["username"]));
+        if (dongY && S(d["ngayVB"]).Length > 0 && string.CompareOrdinal(han, S(d["ngayVB"])) < 0)
+            throw new HttpError(400, "Hạn mới không được trước Ngày ban hành văn bản (" + Dmy(S(d["ngayVB"])) + ")");
         db.Exec("UPDATE xin_gia_han SET duyetLuc=?, duyetBoi=?, dongY=?, lyDoDuyet=? WHERE id=?", luc, u["username"], dongY ? 1 : 0, lyDo, x["id"]);
         if (dongY && han != S(d["hanXL"]))
         {
@@ -2581,6 +2664,15 @@ static class App
 
     // ---------- Tệp của văn bản mật: chỉ cảnh báo, người đính kèm quyết định ----------
     static readonly string[] MAT_THUONG = { "", "Thường" };
+    static int BacMat(string doMat)
+    {
+        string s = (doMat ?? "").Trim();
+        if (s.Length == 0 || s == "Thường") return 0;
+        if (s == "Mật") return 1;
+        if (s == "Tối mật") return 2;
+        if (s == "Tuyệt mật") return 3;
+        return 1;
+    }
     static string CanhBaoMat(string doMat) { return "Văn bản có độ \"" + doMat + "\": cần xác nhận cảnh báo về bí mật nhà nước trước khi đính kèm tệp. Hãy tải lại trang (F5) rồi làm lại."; }
 
     static Resp SaveDoc(Req r, Dictionary<string, object> u, long id)
@@ -2617,7 +2709,7 @@ static class App
             // Lãnh đạo lưu văn bản đang trình, hoặc đổi ý kiến / người xử lý: tính là cho ý kiến lúc này
             bool chiDao = role == "lanhdao" && (choYK || S(old["yKien"]) != S(v["yKien"]) || S(old["nguoiXL"]) != S(v["nguoiXL"]));
             if (chiDao && S(v["yKien"]).Length == 0 && S(v["nguoiXL"]).Length == 0) throw new HttpError(400, "Chưa ghi ý kiến chỉ đạo và chưa chọn đơn vị/người xử lý");
-            if (old != null && !MAT_THUONG.Contains(S(v["doMat"])) && MAT_THUONG.Contains(S(old["doMat"])) && S(b, "_xacNhanMat") != "True"
+            if (old != null && BacMat(S(v["doMat"])) > BacMat(S(old["doMat"])) && S(b, "_xacNhanMat") != "True"
                 && db.Scalar("SELECT 1 FROM files WHERE docId=? LIMIT 1", id) != null) throw new HttpError(409, CanhBaoMat(S(v["doMat"])));
 
             var dup = db.Query("SELECT soKyHieu, xoaLuc FROM docs WHERE nam=? AND soDen=? AND id<>?", nam, v["soDen"], id);
@@ -2663,7 +2755,7 @@ static class App
                     if (!phMoi.Any(n => CungTen(n, S(p["fullname"])))) db.Exec("DELETE FROM phoi_hop WHERE docId=? AND fullname=?", id, p["fullname"]);
                 args.Add(LucSua()); args.Add(u["username"]); args.Add(id);   // có phần nghìn giây: hai lần lưu trong cùng 1 giây vẫn phân biệt được (chống ghi đè)
                 db.Exec("UPDATE docs SET nam=?," + string.Join(",", FIELDS.Select(f => f + "=?")) + ",capNhat=?,capNhatBoi=? WHERE id=?", args.ToArray());
-                if (doiTrinhCho) db.Exec("UPDATE docs SET trinhCho=? WHERE id=?", trinhCho, id);
+                if (doiTrinhCho) db.Exec("UPDATE docs SET trinhCho=?, trinhLuc=? WHERE id=?", trinhCho, Now(), id);
                 foreach (var n in DsXuLy(S(v["nguoiXL"]))) if (!IsAssigned(S(old["nguoiXL"]), n)) GhiGiao(id, n, Now());   // chỉ người mới thêm; người cũ giữ mốc của mình
                 if (chiDao) db.Exec("UPDATE docs SET ykLuc=?, ykBoi=? WHERE id=?", Now(), u["username"], id);
                 // Đang trình mà không còn lãnh đạo, văn bản đã được giao / xử lý trực tiếp: thôi trình, để có lãnh đạo trở lại không bị khóa ngược
@@ -2758,7 +2850,8 @@ static class App
             if (r.Count > 0 && S(r[0]["path"]) != "")
             {
                 string p = Path.Combine(filesDir, S(r[0]["path"]));
-                if (File.Exists(p)) return p;
+                string full = Path.GetFullPath(p), rootF = Path.GetFullPath(filesDir).TrimEnd('\\') + "\\";
+                if (full.StartsWith(rootF, StringComparison.OrdinalIgnoreCase) && File.Exists(full)) return full;
             }
         }
         catch { }
@@ -2905,8 +2998,9 @@ static class App
     // Tệp chạy được (mở nhầm là chạy chương trình): không nhận làm tệp đính kèm
     static readonly string[] DUOI_CAM = { ".exe", ".com", ".bat", ".cmd", ".msi", ".scr", ".pif", ".vbs", ".vbe", ".js", ".jse",
         ".wsf", ".wsh", ".ps1", ".hta", ".lnk", ".cpl", ".reg", ".jar", ".dll", ".msc", ".chm", ".application", ".msp",
-        ".url", ".appref-ms", ".xll", ".msix", ".msixbundle", ".appx", ".appxbundle", ".appinstaller", ".scf", ".wsc", ".sct", ".mst", ".inf", ".settingcontent-ms", ".library-ms" };
-    static long SaveFile(Dictionary<string, object> u, long docId, string soDen, string name, byte[] data, string ghiThem)
+        ".url", ".appref-ms", ".xll", ".msix", ".msixbundle", ".appx", ".appxbundle", ".appinstaller", ".scf", ".wsc", ".sct", ".mst", ".inf", ".settingcontent-ms", ".library-ms",
+        ".docm", ".xlsm", ".pptm", ".iso", ".img", ".vhd", ".vhdx", ".jnlp", ".search-ms", ".psm1", ".psd1", ".ps1xml" };
+    static long SaveFile(Dictionary<string, object> u, long docId, string soDen, string name, byte[] data, string ghiThem, bool xacNhanMat)
     {
         if (DUOI_CAM.Contains(Path.GetExtension(name).ToLowerInvariant()))
             throw new HttpError(400, "Không nhận tệp \"" + name + "\": tệp chương trình (" + Path.GetExtension(name).ToLowerInvariant() +
@@ -2924,8 +3018,12 @@ static class App
             File.WriteAllBytes(full, data);
             return db.Tran(() =>   // dòng tệp và nhật ký cùng có hoặc cùng không
             {
-                if (db.Scalar("SELECT 1 FROM docs WHERE id=? AND xoaLuc IS NULL", docId) == null)
+                var dRows = db.Query("SELECT doMat FROM docs WHERE id=? AND xoaLuc IS NULL", docId);
+                if (dRows.Count == 0)
                     throw new HttpError(404, "Không tìm thấy văn bản (có thể vừa bị xóa)");
+                string matHien = S(dRows[0]["doMat"]);
+                if (BacMat(matHien) > 0 && !xacNhanMat)
+                    throw new HttpError(409, CanhBaoMat(matHien));
                 long id = MaMoi("files");
                 db.Exec("INSERT INTO files(id,docId,name,size,uploadedBy,uploadedAt,path) VALUES(?,?,?,?,?,?,?)",
                         id, docId, name, data.Length, u["username"], now.ToString("yyyy-MM-dd HH:mm:ss"), rel);
@@ -2947,9 +3045,9 @@ static class App
         if (d.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản");
         if (r.Body.Length == 0) throw new HttpError(400, "Tệp rỗng");
         string name = CleanName(r.Q("name"));
-        string mat = S(d[0]["doMat"]); bool laMat = !MAT_THUONG.Contains(mat);
-        if (laMat && r.Q("xacNhan") != "1") throw new HttpError(409, CanhBaoMat(mat));
-        long fid = SaveFile(u, docId, d[0]["soDen"] + "/" + d[0]["nam"], name, r.Body, laMat ? " (độ mật: " + mat + "; đã xác nhận cảnh báo; Internet máy chủ: " + MangMay.Ten() + ")" : "");
+        string mat = S(d[0]["doMat"]); bool laMat = BacMat(mat) > 0, xacNhanMat = r.Q("xacNhan") == "1";
+        if (laMat && !xacNhanMat) throw new HttpError(409, CanhBaoMat(mat));
+        long fid = SaveFile(u, docId, d[0]["soDen"] + "/" + d[0]["nam"], name, r.Body, laMat ? " (độ mật: " + mat + "; đã xác nhận cảnh báo; Internet máy chủ: " + MangMay.Ten() + ")" : "", xacNhanMat);
         if (name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) ThreadPool.QueueUserWorkItem(_ => DocChuTep());
         return J(new Dictionary<string, object> { { "id", fid }, { "name", name } });
     }
@@ -3242,7 +3340,7 @@ static class App
     const string NOI_THEM_THU_MUC = "QLVB_Sao_luu";
     static readonly object tepLock = new object();
     static DateTime tepLuc = DateTime.MinValue; static int tepChep, tepLoi, tepThieu;
-    static DateTime themLuc = DateTime.MinValue; static string themLoi; static bool themDangChep;
+    static DateTime themLuc = DateTime.MinValue; static volatile string themLoi; static volatile bool themDangChep;
 
     // Chép các tệp mới / đã đổi từ nguon sang dich; trả về {số tệp đã chép, số tệp lỗi}. Phần mềm không bao giờ sửa tệp đính kèm:
     // tệp gốc khác bản sao là do bị sửa / hỏng ngoài phần mềm, nên giữ cả bản sao cũ (<tên>.cu-<ngày giờ>)
@@ -3386,7 +3484,7 @@ static class App
         }
         catch (Exception e) { throw new HttpError(400, "Không ghi được vào thư mục " + full + ": " + e.Message); }
         File.WriteAllText(NoiThemFile(), full, Encoding.UTF8);
-        themLoi = null; themLuc = DateTime.MinValue;
+        lock (tepLock) { themLoi = null; themLuc = DateTime.MinValue; }
         return dich;
     }
 
@@ -3425,7 +3523,7 @@ static class App
     }
 
     // Cảnh báo cho quản trị viên trên trang chủ: quá 48 giờ chưa có bản sao lưu mới, sao lưu tự động lỗi, nơi sao lưu thêm lỗi
-    static string saoLuuLoi;
+    static volatile string saoLuuLoi;
     static List<string> CanhBaoSaoLuu()
     {
         var ds = new List<string>();
@@ -3444,10 +3542,11 @@ static class App
 
     static Dictionary<string, object> TinhTrangNoiThem()
     {
-        string p = NoiThem();
+        string p = NoiThem(), loi; bool dang; DateTime luc;
+        lock (tepLock) { dang = themDangChep; luc = themLuc; loi = themLoi; }
         return new Dictionary<string, object> { { "path", p == null ? null : Path.Combine(p, NOI_THEM_THU_MUC) },
-            { "coSan", p != null && Directory.Exists(p) }, { "dangChep", themDangChep },
-            { "luc", themLuc == DateTime.MinValue ? null : themLuc.ToString("dd/MM/yyyy HH:mm:ss") }, { "loi", themLoi } };
+            { "coSan", p != null && Directory.Exists(p) }, { "dangChep", dang },
+            { "luc", luc == DateTime.MinValue ? null : luc.ToString("dd/MM/yyyy HH:mm:ss") }, { "loi", loi } };
     }
 
     // ---- Đưa cửa sổ lên trên cùng (Windows chặn tiến trình nền tự giành tiêu điểm nên phải "mượn" luồng đang có tiêu điểm) ----

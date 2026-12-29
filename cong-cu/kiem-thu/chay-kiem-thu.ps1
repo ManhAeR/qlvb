@@ -1128,6 +1128,142 @@ try {
   $dsGh2 = Api $gh2 GET '/api/ghim'
   Check ($dsGh2.code -eq 200 -and @($dsGh2.json | Where-Object { $null -ne $_ }).Count -eq 0) 'tạo lại cùng username -> GET /api/ghim rỗng (không kế thừa ghim cũ)'
   [void](Api $ad DELETE "/api/users/$gh2Id")
+
+  Nhom 'QA Fix Wave A: bảo mật LAN, đồng thời đăng nhập, RBAC H7 và toàn vẹn dữ liệu'
+  function GuiTho($raw) {
+    $c = New-Object Net.Sockets.TcpClient('127.0.0.1', $port); $c.ReceiveTimeout = 5000; $s = $c.GetStream()
+    $b = [Text.Encoding]::ASCII.GetBytes($raw); $s.Write($b, 0, $b.Length)
+    $dong = (New-Object IO.StreamReader($s)).ReadLine(); $c.Close()
+    if ($dong -match '^HTTP/\S+\s+(\d{3})') { return [int]$matches[1] } else { return 0 }
+  }
+  function LayCk($sess) { return $sess.Cookies.GetCookies($B)['vbd'].Value }
+  function DemCsdl($sql) {
+    $x = [Activator]::CreateInstance($tDb, [object[]]@([string](Join-Path $tmp 'data\vanban.db')))
+    $kq = $tDb.GetMethod('Scalar').Invoke($x, @($sql, [object[]]@()))
+    [void]$tDb.GetMethod('Close').Invoke($x, @())
+    return [int64]$kq
+  }
+  # L1: Content-Length âm, trùng lặp, Transfer-Encoding
+  Check ((GuiTho "POST /api/login HTTP/1.1`r`nHost: localhost`r`nX-VBD: 1`r`nContent-Length: -5`r`n`r`n") -eq 400) 'L1: Content-Length âm -> 400'
+  Check ((GuiTho "POST /api/login HTTP/1.1`r`nHost: localhost`r`nX-VBD: 1`r`nContent-Length: 2`r`nContent-Length: 2`r`n`r`n{}") -eq 400) 'L1: Content-Length trùng lặp -> 400'
+  Check ((GuiTho "POST /api/login HTTP/1.1`r`nHost: localhost`r`nX-VBD: 1`r`nTransfer-Encoding: chunked`r`n`r`n0`r`n`r`n") -eq 400) 'L1: Transfer-Encoding -> 400'
+
+  # C1: 8 đăng nhập đúng đồng thời từ cùng IP đều 200
+  [void](Api $ad POST '/api/users' @{ username = 'tst_wac_1'; fullname = 'Thử Wave A C1'; password = $pw; role = 'canbo' })
+  $waC1Id = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_wac_1' }).id
+  $hcWa = New-Object Net.Http.HttpClient; $hcWa.DefaultRequestHeaders.Add('X-VBD', '1')
+  $viecC1 = @(1..8 | ForEach-Object { $hcWa.PostAsync("$B/api/login", (New-Object Net.Http.StringContent("{""username"":""tst_wac_1"",""password"":""$pw""}", [Text.Encoding]::UTF8, 'application/json'))) })
+  [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]$viecC1)
+  $okC1 = @($viecC1 | Where-Object { [int]$_.Result.StatusCode -eq 200 }).Count; $hcWa.Dispose()
+  Check ($okC1 -eq 8) "C1: 8 đăng nhập đúng đồng thời cùng tài khoản/IP đều 200 ($okC1/8)"
+  [void](Api $ad DELETE "/api/users/$waC1Id")
+
+  # C2: Chặn upload >2MB trước khi cấp phát RAM với chưa đăng nhập / thiếu X-VBD / doiMk=1 / canbo
+  $ckCb = LayCk $cbLk; $ckAd = LayCk $ad
+  Check ((GuiTho "POST /api/cap-nhat/tep HTTP/1.1`r`nHost: localhost`r`nContent-Length: 3000000`r`nCookie: vbd=$ckAd`r`n`r`n") -eq 403) 'C2: upload >2MB thiếu X-VBD -> 403'
+  Check ((GuiTho "POST /api/cap-nhat/tep HTTP/1.1`r`nHost: localhost`r`nX-VBD: 1`r`nContent-Length: 3000000`r`n`r`n") -eq 401) 'C2: upload >2MB chưa đăng nhập -> 401'
+  Check ((GuiTho "POST /api/cap-nhat/tep HTTP/1.1`r`nHost: localhost`r`nX-VBD: 1`r`nContent-Length: 3000000`r`nCookie: vbd=$ckCb`r`n`r`n") -eq 403) 'C2: canbo upload >2MB vào /api/cap-nhat/tep -> 403'
+  Check ((GuiTho "POST /api/cap-nhat/tep HTTP/1.1`r`nHost: localhost`r`nX-VBD: 1`r`nContent-Length: 70000000`r`nCookie: vbd=$ckAd`r`n`r`n") -eq 413) 'C2: gói cập nhật >60MB -> 413'
+  [void](Api $ad POST '/api/users' @{ username = 'tst_wadmk_1'; fullname = 'Thử Đổi MK'; password = $pw; role = 'admin' })
+  $waDmkId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_wadmk_1' }).id
+  $waDmk = Phien; [void](Api $waDmk POST '/api/login' @{ username = 'tst_wadmk_1'; password = $pw })
+  SuaCsdl "UPDATE users SET doiMk=1 WHERE id=$waDmkId"
+  $ckDmk = LayCk $waDmk
+  Check ((GuiTho "POST /api/cap-nhat/tep HTTP/1.1`r`nHost: localhost`r`nX-VBD: 1`r`nContent-Length: 3000000`r`nCookie: vbd=$ckDmk`r`n`r`n") -eq 403) 'C2: tài khoản doiMk=1 upload >2MB -> 403'
+  [void](Api $ad DELETE "/api/users/$waDmkId")
+
+  # H1 + H7: Siết CANBO_FIELDS và khóa trangThai khi ChoYKien
+  $idH7 = (Api $ad POST '/api/docs' @{ soDen = 1001; ngayDen = $nay; soKyHieu = '1001/H7'; coQuan = 'CQ Gốc'; trichYeu = 'Nội dung gốc'; doMat = 'Thường'; nguoiXL = 'Cán Bộ Thử' }).json.id
+  $rH7 = Api $cbLk PUT "/api/docs/$idH7" @{ soDen = 1999; soKyHieu = 'GIA/999'; trichYeu = 'Bị sửa'; doMat = 'Mật'; coQuan = 'CQ Giả'; trangThai = 'Đang xử lý'; ketQua = 'Đã soạn dự thảo'; soTraLoi = '1001/TL'; hoSo = 'HS-01'; ghiChu = 'GC CB' }
+  Check ($rH7.code -eq 200 -and $rH7.json.soDen -eq 1001 -and $rH7.json.soKyHieu -eq '1001/H7' -and $rH7.json.trichYeu -eq 'Nội dung gốc' -and $rH7.json.doMat -eq 'Thường' -and $rH7.json.coQuan -eq 'CQ Gốc' -and $rH7.json.trangThai -eq 'Đang xử lý' -and $rH7.json.ketQua -eq 'Đã soạn dự thảo' -and $rH7.json.soTraLoi -eq '1001/TL' -and $rH7.json.hoSo -eq 'HS-01' -and $rH7.json.ghiChu -eq 'GC CB') 'H7: canbo không sửa được trường đăng ký gốc, vẫn sửa được trường xử lý'
+
+  # M2 + H1 + L2: Có lãnh đạo -> trình lại / khóa lãnh đạo / xóa lãnh đạo làm mới trinhLuc, khóa trangThai và xin gia hạn
+  [void](Api $ad POST '/api/users' @{ username = 'tst_wald_1'; fullname = 'LD Wave A 1'; password = $pw; role = 'lanhdao' })
+  [void](Api $ad POST '/api/users' @{ username = 'tst_wald_2'; fullname = 'LD Wave A 2'; password = $pw; role = 'lanhdao' })
+  [void](Api $ad POST '/api/users' @{ username = 'tst_wald_3'; fullname = 'LD Wave A 3'; password = $pw; role = 'lanhdao' })
+  $waLd1Id = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_wald_1' }).id
+  $waLd2Id = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_wald_2' }).id
+  $waLd3Id = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_wald_3' }).id
+  $waLd1 = Phien; [void](Api $waLd1 POST '/api/login' @{ username = 'tst_wald_1'; password = $pw })
+  $waLd2 = Phien; [void](Api $waLd2 POST '/api/login' @{ username = 'tst_wald_2'; password = $pw })
+  $rTrH7 = Api $ad POST "/api/docs/$idH7/trinh" @{ trinhCho = 'tst_wald_1' }
+  Check ($rTrH7.code -eq 200) 'trình lại văn bản đã giao để thử H1 và M2'
+  $rH1 = Api $cbLk PUT "/api/docs/$idH7" @{ trangThai = 'Đã xử lý' }
+  Check ($rH1.code -eq 403 -and $rH1.json.error -like '*chờ lãnh đạo*') 'H1: canbo đổi trangThai khi đang ChoYKien -> 403'
+  Check ((Api $cbLk POST "/api/docs/$idH7/xin-gia-han" @{ hanMoi = $han2; lyDo = 'Xin sớm' }).code -eq 400) 'L2: xin gia hạn khi đang ChoYKien -> 400'
+  [void](Api $waLd2 POST '/api/thong-bao/da-doc')
+  Start-Sleep -Milliseconds 1100
+  [void](Api $ad PUT "/api/docs/$idH7" @{ trinhCho = 'tst_wald_2' })
+  Check ((Api $waLd2 GET '/api/thong-bao').json.soMoi -ge 1) 'M2: chuyển trinhCho làm mới trinhLuc -> lãnh đạo mới thấy soMoi >= 1'
+  [void](Api $waLd1 POST '/api/thong-bao/da-doc')
+  Start-Sleep -Milliseconds 1100
+  [void](Api $ad PUT "/api/users/$waLd2Id" @{ active = $false })
+  Check ((Api $waLd1 GET '/api/thong-bao').json.soMoi -ge 1) 'M2: khóa lãnh đạo đang được trình làm mới trinhLuc -> lãnh đạo còn lại thấy soMoi >= 1'
+  [void](Api $ad PUT "/api/docs/$idH7" @{ trinhCho = 'tst_wald_3' })
+  [void](Api $waLd1 POST '/api/thong-bao/da-doc')
+  Start-Sleep -Milliseconds 1100
+  [void](Api $ad DELETE "/api/users/$waLd3Id")
+  Check ((Api $waLd1 GET '/api/thong-bao').json.soMoi -ge 1) 'M2: xóa lãnh đạo đang được trình làm mới trinhLuc -> lãnh đạo còn lại thấy soMoi >= 1'
+  # L2: xin gia hạn trước ngayVB -> 400
+  $ngayVbSau = (Get-Date).AddDays(10).ToString('yyyy-MM-dd')
+  $hanTruocVb = (Get-Date).AddDays(2).ToString('yyyy-MM-dd')
+  [void](Api $waLd1 PUT "/api/docs/$idH7" @{ yKien = 'Đã xem'; nguoiXL = 'Cán Bộ Thử' })
+  [void](Api $ad PUT "/api/docs/$idH7" @{ ngayVB = $ngayVbSau; hanXL = '' })
+  $rL2 = Api $cbLk POST "/api/docs/$idH7/xin-gia-han" @{ hanMoi = $hanTruocVb; lyDo = 'Trước ngày BH' }
+  Check ($rL2.code -eq 400 -and $rL2.json.error -like '*Ngày ban hành*') 'L2: xin gia hạn trước ngayVB -> 400'
+  [void](Api $ad DELETE "/api/users/$waLd1Id")
+  [void](Api $ad DELETE "/api/users/$waLd2Id")
+
+  # M1: XoaLienKet kiểm tra cả 2 đầu + tham số ?tu=
+  $idM1A = (Api $ad POST '/api/docs' @{ soDen = 1002; ngayDen = $nay; soKyHieu = '1002/M1'; coQuan = 'X'; trichYeu = 'M1 A'; nguoiXL = 'Cán Bộ Thử' }).json.id
+  $idM1B = (Api $ad POST '/api/docs' @{ soDen = 1003; ngayDen = $nay; soKyHieu = '1003/M1'; coQuan = 'X'; trichYeu = 'M1 B'; nguoiXL = 'Cán Bộ Thử' }).json.id
+  $idM1C = (Api $ad POST '/api/docs' @{ soDen = 1004; ngayDen = $nay; soKyHieu = '1004/M1'; coQuan = 'X'; trichYeu = 'M1 C' }).json.id
+  $rM1Cb = Api $cbLk POST "/api/docs/$idM1A/lien-ket" @{ lienQuanId = $idM1B; loai = 'Liên quan' }
+  $lkM1Cb = @($rM1Cb.json | Where-Object { $_.docId -eq $idM1B })[0].id
+  [void](Api $ad PUT "/api/docs/$idM1B" @{ nguoiXL = '' })
+  Check ((Api $cbLk DELETE "/api/lien-ket/$lkM1Cb").code -eq 403) 'M1: canbo xóa liên kết có đầu lienQuanId không còn được giao -> 403'
+  [void](Api $ad DELETE "/api/docs/$idM1B")
+  Check ((Api $ad DELETE "/api/lien-ket/$lkM1Cb").code -eq 400) 'M1: xóa liên kết có đầu lienQuanId trong Thùng rác -> 400'
+  [void](Api $ad POST "/api/docs/$idM1B/khoi-phuc")
+  [void](Api $ad POST "/api/docs/$idM1B/lien-ket" @{ lienQuanId = $idM1C; loai = 'Liên quan' })
+  $rM1Tu = Api $ad DELETE "/api/lien-ket/${lkM1Cb}?tu=$idM1B"
+  Check ($rM1Tu.code -eq 200 -and @($rM1Tu.json | Where-Object { $_.docId -eq $idM1C }).Count -eq 1 -and @($rM1Tu.json | Where-Object { $_.docId -eq $idM1B }).Count -eq 0) 'M1: DELETE /api/lien-ket/{id}?tu=idM1B trả về danh sách liên kết theo góc nhìn idM1B'
+
+  # M3: IsBaoCao gộp khoảng trắng giữa
+  $rM3 = Api $ad POST '/api/docs' @{ soDen = 1005; ngayDen = $nay; soKyHieu = '1005/M3'; loai = 'Báo  cáo'; coQuan = 'X'; trichYeu = 'M3'; bcThang = 'Ngày 5'; nhacThang = '2' }
+  Check ($rM3.code -eq 200 -and $rM3.json.bcThang -eq 'Ngày 5' -and $rM3.json.nhacThang -eq '2') 'M3: loại "Báo  cáo" có 2 khoảng trắng vẫn giữ bcThang/nhacThang'
+
+  # M5: Nâng độ mật Mật -> Tối mật khi đã có tệp cần _xacNhanMat
+  $idM5 = (Api $ad POST '/api/docs' @{ soDen = 1006; ngayDen = $nay; soKyHieu = '1006/M5'; coQuan = 'X'; trichYeu = 'M5'; doMat = 'Mật' }).json.id
+  [void](Invoke-WebRequest "$B/api/docs/$idM5/files?name=m5.txt&xacNhan=1" -Method POST -WebSession $ad -Headers @{ 'X-VBD' = '1' } -Body 'abc' -UseBasicParsing)
+  Check ((Api $ad PUT "/api/docs/$idM5" @{ doMat = 'Tối mật' }).code -eq 409) 'M5: nâng Mật -> Tối mật khi đã có tệp, chưa xác nhận -> 409'
+  Check ((Api $ad PUT "/api/docs/$idM5" @{ doMat = 'Tối mật'; _xacNhanMat = $true }).code -eq 200) 'M5: nâng Mật -> Tối mật có _xacNhanMat -> 200'
+
+  # M7: RenameAssignee không để lại dòng mồ côi trong phoi_hop/giao_viec
+  [void](Api $ad POST '/api/users' @{ username = 'tst_wam_7'; fullname = 'Tên Cũ M7'; password = $pw; role = 'canbo' })
+  $waM7Id = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_wam_7' }).id
+  $idM7 = (Api $ad POST '/api/docs' @{ soDen = 1007; ngayDen = $nay; soKyHieu = '1007/M7'; coQuan = 'X'; trichYeu = 'M7'; nguoiXL = 'Cán Bộ Thử, Tên Cũ M7, Tên Mới M7' }).json.id
+  [void](Api $ad PUT "/api/users/$waM7Id" @{ fullname = 'Tên Mới M7' })
+  $orphanPh = DemCsdl "SELECT COUNT(*) FROM phoi_hop WHERE docId=$idM7 AND fullname='Tên Cũ M7'"
+  $orphanGv = DemCsdl "SELECT COUNT(*) FROM giao_viec WHERE docId=$idM7 AND fullname='Tên Cũ M7'"
+  Check ($orphanPh -eq 0 -and $orphanGv -eq 0) "M7: RenameAssignee không để lại dòng mồ côi (phoi_hop=$orphanPh, giao_viec=$orphanGv)"
+  [void](Api $ad DELETE "/api/users/$waM7Id")
+
+  # L3: ket-qua.json thiếu khóa không gây 500 ở /api/phien-ban
+  $kqDir = Join-Path $tmp 'data\cap-nhat'; New-Item -ItemType Directory $kqDir -Force | Out-Null
+  $kqFile = Join-Path $kqDir 'ket-qua.json'
+  [IO.File]::WriteAllText($kqFile, '{}', [Text.Encoding]::UTF8)
+  $rL3 = Api $ad GET '/api/phien-ban'
+  Remove-Item $kqFile -Force -ErrorAction SilentlyContinue
+  Check ($rL3.code -eq 200 -and $rL3.json.phienBan) 'L3: ket-qua.json dạng {} vẫn trả /api/phien-ban 200'
+
+  # L5: chặn phần mở rộng mới (.docm, .iso)
+  foreach ($ext in 'macro.docm', 'disk.iso') {
+    $maL5 = 0
+    try { $maL5 = [int](Invoke-WebRequest "$B/api/docs/$idH7/files?name=$ext" -Method POST -WebSession $ad -Headers @{ 'X-VBD' = '1' } -Body 'abc' -UseBasicParsing).StatusCode }
+    catch { $maL5 = [int]$_.Exception.Response.StatusCode }
+    Check ($maL5 -eq 400) "L5: chặn tệp $ext -> 400"
+  }
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}
