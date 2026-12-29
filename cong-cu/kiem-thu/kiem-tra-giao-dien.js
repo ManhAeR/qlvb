@@ -31,7 +31,7 @@ const trangO = Object.fromEntries([['Trang chính', 'index.html'], ['Đăng nh�
 const khungHtml = docWww('khung', 'index.html');
 const maRoiForm = khungHtml.match(/^ *async function roiForm\(.*$/m)[0];
 const maLocKhung = khungHtml.match(/let dich = null, hopLe = false;[\s\S]*?fr\.src = dich && hopLe \? dich\.href : '\/';/)[0];
-const maKhungDlg = (khungHtml.match(/const TRONG_KHUNG = (.*);/) || ['', ''])[1] + '\n' + (khungHtml.match(/const MENU_KHAC_DLG = (.*);/) || ['', ''])[1];
+const maKhungDlg = (khungHtml.match(/const TRONG_KHUNG = (.*);/) || ['', ''])[1] + '\n' + (khungHtml.match(/const NOI_HEP = (.*);/) || ['', ''])[1] + '\n' + (khungHtml.match(/const MENU_KHAC_DLG = (.*);/) || ['', ''])[1];
 
 // Lấy một khai báo cấp ngoài cùng (bắt đầu ở đầu dòng): "function ten(…){…}" hoặc "const ten = …;"
 function lay(ten) {
@@ -44,7 +44,7 @@ function lay(ten) {
 }
 const HAM = ['LOAI_MAC_DINH', 'dsLoaiVb', 'boDau', 'today', 'fmt', 'esc', 'done', 'xe', 'khoaTen', 'soChu', 'MUC', 'hanInfo', 'DL_WARN', 'deadlineInfo', 'deadlineState',
   'year', 'nhoChuTim', 'chuTim', 'soSanh', 'filtered', 'xlList', 'chuaGiao', 'refreshLists', 'tenNguoi', 'DatePick',
-  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_NGAY', 'tenCot', 'ngayNhap', 'MAU_VB', 'NHAP_COT', 'kiemCotMau', 'phanTichNhap', 'USERNAME_RULE', 'NHAP_TK_MK', 'MAU_TK', 'MAU_TK_VD', 'MAU_TK_VD_CU', 'NHAP_TK_COT', 'phanTichNhapTk', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'cnTrangThai', 'nhapMot', 'daVaoSo', 'doiChieu', 'chayNhap', 'dangDo', 'logDmy', 'chuLichSu', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'dangNhapTep', 'hoiBoForm', 'choRoiTrang', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo', 'tkKy', 'NHAC', 'laMat', 'bacMat', 'laVanThu', 'coLanhDao', 'choYK', 'truongKhoa', 'tachNhac', 'chuNhac', 'chuCanhBaoMat', 'datNhac', 'oNhac', 'thangNhac', 'gomHoSo', 'DUOI_CAM', 'nhanTep', 'loaiTrich', 'SO_DK', 'SO_TD', 'FILTERS', 'inSo',
+  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_NGAY', 'tenCot', 'ngayNhap', 'MAU_VB', 'NHAP_COT', 'kiemCotMau', 'phanTichNhap', 'USERNAME_RULE', 'NHAP_TK_MK', 'MAU_TK', 'MAU_TK_VD', 'MAU_TK_VD_CU', 'NHAP_TK_COT', 'phanTichNhapTk', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'cnTrangThai', 'nhapMot', 'daVaoSo', 'doiChieu', 'chayNhap', 'dangDo', 'logDmy', 'chuLichSu', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'dangNhapTep', 'hoiBoForm', 'choRoiTrang', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo', 'tkPct', 'thongKeTheoTo', 'taoHtmlPhieuBanGiao', 'tkKy', 'NHAC', 'laMat', 'bacMat', 'laVanThu', 'coLanhDao', 'choYK', 'truongKhoa', 'tachNhac', 'chuNhac', 'chuCanhBaoMat', 'datNhac', 'oNhac', 'thangNhac', 'gomHoSo', 'DUOI_CAM', 'nhanTep', 'loaiTrich', 'SO_DK', 'SO_TD', 'FILTERS', 'inSo',
   'DL_XF', 'BOOK_TITLE', 'BOOK_COLS', 'bookWidths', 'xlWidth', 'crc32', 'zipStore', 'XML_DAU', 'XL_NS', 'goiXlsx', 'buildXlsx'];
 
 const thu = String.raw`
@@ -555,6 +555,72 @@ async function chay(){
     && /dpTxt\.checkValidity\(\)/.test(INDEX_HTML)
     && /bgOpenSeq/.test(INDEX_HTML) && /seq\s*!==\s*bgOpenSeq/.test(INDEX_HTML);
   kt('Đợt 2A Fix Round 1: ưu tiên CSS dòng chọn trên nền cảnh báo hạn, kiểm tra .dp-text, guard bgOpenSeq', coFixV1, { coFixV1 });
+
+  // --- Đợt 2B: Tổ công tác & In Phiếu bàn giao văn bản giấy ---
+  const mucInBG = MENU_KHAC.find(m => m[0] === 'inbangiao');
+  const quyenInBG = ['admin', 'vanthu', 'lanhdao', 'canbo'].map(v => !!mucInBG && DUOC_THAY(mucInBG, v));
+  kt('Menu Khác Đợt 2B: "In phiếu bàn giao" mức 3 hiện với admin/vanthu/lanhdao, ẩn với canbo',
+    !!mucInBG && mucInBG[1] === 'In phiếu bàn giao' && mucInBG[4] === 3 && bang(quyenInBG, [true, true, true, false]),
+    { mucInBG, quyenInBG });
+  const inbgTrongKhung = (KHUNG_DLG.match(/#dlgInBG/g) || []).length >= 2;
+  kt('Khung ngoài Đợt 2B: #dlgInBG nằm trong NOI_HEP và MENU_KHAC_DLG', inbgTrongKhung, KHUNG_DLG);
+
+  const dsTenTo = [
+    { fullname: 'An 1', toCongTac: 'Tổ A', active: 1 },
+    { fullname: 'An 2', toCongTac: 'Tổ A', active: 1 },
+    { fullname: 'An 3', toCongTac: 'Tổ A', active: 1 },
+    { fullname: 'Bình 1', toCongTac: 'Tổ B', active: 1 },
+    { fullname: 'Cường Cũ', toCongTac: 'Tổ C', active: 0 },
+    { fullname: 'Dũng', toCongTac: '', active: 1 }
+  ];
+  const dsDocsTo = [
+    vb(1, { nguoiXL: 'An 1, An 2, An 3', trangThai: 'Đã xử lý', hanXL: '2026-05-10', ngayXong: '2026-05-09' }),
+    vb(2, { nguoiXL: 'An 1, Bình 1', hanXL: '2020-01-01' }),
+    vb(3, { nguoiXL: 'Cường Cũ', trangThai: 'Lưu hồ sơ', hanXL: '2026-05-10', ngayXong: '2026-05-12' }),
+    vb(4, { nguoiXL: '' }),
+    vb(5, { nguoiXL: 'Đơn vị ngoài' }),
+    vb(6, { nguoiXL: 'Dũng', hanXL: '2026-05-10', ngayXong: '2026-05-08', trangThai: 'Đã xử lý' })
+  ];
+  const kqTo = typeof thongKeTheoTo === 'function' ? thongKeTheoTo(dsDocsTo, dsTenTo) : [];
+  const rowTo = t => kqTo.find(x => x.to === t);
+  const toOk = kqTo.length === 4
+    && rowTo('Tổ A')?.tong === 2 && rowTo('Tổ A')?.xong === 1 && rowTo('Tổ A')?.dang === 1 && rowTo('Tổ A')?.dungHan === 1 && rowTo('Tổ A')?.quaHan === 1 && rowTo('Tổ A')?.tyLe === '100%'
+    && rowTo('Tổ B')?.tong === 1 && rowTo('Tổ B')?.quaHan === 1 && rowTo('Tổ B')?.tyLe === '—'
+    && rowTo('Tổ C')?.tong === 1 && rowTo('Tổ C')?.xong === 1 && rowTo('Tổ C')?.dungHan === 0 && rowTo('Tổ C')?.tyLe === '0%'
+    && kqTo[kqTo.length - 1]?.to === 'Chưa phân tổ' && rowTo('Chưa phân tổ')?.tong === 3 && rowTo('Chưa phân tổ')?.xong === 1;
+  kt('thongKeTheoTo: đếm không lặp trong cùng tổ, cộng cả hai tổ phối hợp, giữ user khóa, "Chưa phân tổ" cuối cùng', toOk, kqTo);
+
+  const htmlPbg = typeof taoHtmlPhieuBanGiao === 'function'
+    ? taoHtmlPhieuBanGiao([vb(7, { soKyHieu: '12/CV-UBND', ngayVB: '2026-05-01', coQuan: 'Sở Nội vụ', trichYeu: '<script>alert(1)<\/script> V/v kiểm tra', doKhan: 'Khẩn', doMat: 'Mật', soTo: '3 tờ', hanXL: '2026-05-20' })],
+        { nguoiNhan: 'Tổ <script>x<\/script>', nguoiGiao: 'Văn Thư', coQuan: 'UBND Xã' })
+    : '';
+  const cot9 = ['STT', 'Số đến', 'Số, ký hiệu &amp; ngày VB', 'Cơ quan ban hành', 'Trích yếu', 'Độ khẩn / mật', 'Số tờ / bản', 'Hạn xử lý', 'Ký nhận'];
+  const pbgOk = htmlPbg.includes('PHIẾU BÀN GIAO VĂN BẢN ĐẾN')
+    && cot9.every(c => htmlPbg.includes(c) || htmlPbg.includes(c.replace('&amp;', '&')))
+    && !htmlPbg.includes('<script>') && htmlPbg.includes('&lt;script&gt;alert(1)&lt;/script&gt;') && htmlPbg.includes('&lt;script&gt;x&lt;/script&gt;');
+  kt('taoHtmlPhieuBanGiao: đủ 9 cột, tiêu đề phiếu, thoát XSS cho trichYeu và nguoiNhan', pbgOk, htmlPbg.slice(0, 300));
+
+  // Kiểm tra lọc #fToCongTac trong filtered() (và an toàn khi phần tử vắng mặt)
+  names = dsTenTo.filter(u => u.active);
+  data = [vb(1, { nguoiXL: 'An 1' }), vb(2, { nguoiXL: 'Bình 1' }), vb(3, { nguoiXL: 'Dũng' })];
+  loc();
+  const ftNullSafe = filtered().length === 3;
+  const fToEl = document.createElement('select');
+  fToEl.id = 'fToCongTac';
+  fToEl.innerHTML = '<option value="">Tất cả tổ công tác</option><option value="Tổ A">Tổ A</option><option value="Tổ B">Tổ B</option>';
+  document.body.append(fToEl);
+  fToEl.value = 'Tổ A';
+  const locToA = filtered().map(r => r.id);
+  fToEl.value = '';
+  const locToAll = filtered().length;
+  fToEl.remove();
+  kt('Lọc #fToCongTac: lọc đúng văn bản theo tổ và an toàn khi thiếu phần tử', ftNullSafe && bang(locToA, [1]) && locToAll === 3, { ftNullSafe, locToA, locToAll });
+
+  const coKhungDot2B = !!docIdx.querySelector('#fToCongTac') && !!docIdx.querySelector('#xlToChips')
+    && !!docIdx.querySelector('#hlXlToChips') && !!docIdx.querySelector('#hlBtnInBG') && !!docIdx.querySelector('#dlgInBG');
+  const coTkSeq = /let\s+tkSeq\s*=/.test(INDEX_HTML) && /\+\+tkSeq/.test(INDEX_HTML) && /seq\s*!==\s*tkSeq/.test(INDEX_HTML);
+  kt('Trang chính Đợt 2B: giữ 13 cột #docTable, đủ khung #fToCongTac/#xlToChips/#hlXlToChips/#hlBtnInBG/#dlgInBG và tkSeq',
+    soCot === 13 && coKhungDot2B && coTkSeq, { soCot, coKhungDot2B, coTkSeq });
 }
 chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
 `;

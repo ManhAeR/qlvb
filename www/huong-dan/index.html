@@ -215,7 +215,7 @@ details.faq li{margin:3px 0}
       <summary>Tìm và lọc văn bản</summary>
       <ul>
         <li>Ô tìm kiếm không phân biệt dấu và chữ hoa, thường: gõ “bao cao” vẫn ra “Báo cáo”. Tìm được cả chữ trong tệp PDF, trừ bản scan ảnh và PDF có mật khẩu.</li>
-        <li>Lọc theo năm, loại văn bản, trạng thái, độ khẩn, khoảng ngày nhận.<span data-vai="admin lanhdao vanthu"> Tích “Việc của tôi” để chỉ xem văn bản giao cho mình.</span><span data-vai="lanhdao"> Khi có từ 2 lãnh đạo trở lên, có thêm ô “Trình đích danh tôi”.</span> Tích “Đã ghim” để chỉ xem các văn bản bạn đã bấm ngôi sao ghim theo dõi.</li>
+        <li>Lọc theo năm, loại văn bản, trạng thái, độ khẩn, khoảng ngày nhận.<span data-vai="admin lanhdao vanthu"> Khi có tài khoản được gán Tổ công tác, có thêm ô lọc theo tổ công tác. Tích “Việc của tôi” để chỉ xem văn bản giao cho mình.</span><span data-vai="lanhdao"> Khi có từ 2 lãnh đạo trở lên, có thêm ô “Trình đích danh tôi”.</span> Tích “Đã ghim” để chỉ xem các văn bản bạn đã bấm ngôi sao ghim theo dõi.</li>
         <li>Chuyển giữa hai chế độ xem <b>Sổ văn bản</b> và <b>Lịch hạn</b> (xem hạn xử lý và hạn báo cáo định kỳ theo Tháng hoặc Tuần bắt đầu Thứ Hai; mỗi ngày tối đa 4 thẻ, bấm “+N văn bản nữa” để xem hết).</li>
         <li>Bấm một ô thống kê ở đầu trang để lọc nhanh, bấm tiêu đề cột để sắp xếp. Bấm “Xóa lọc” để xem lại tất cả.</li>
       </ul>
@@ -254,6 +254,7 @@ details.faq li{margin:3px 0}
         <li>Lọc đúng các văn bản cần lấy trên Trang chính trước. Muốn lấy cả sổ thì bấm “Xóa lọc”.</li>
         <li><b>Khác → In sổ văn bản đến</b>: sổ đăng ký theo mẫu Nghị định 30/2020/NĐ-CP.</li>
         <li><b>Khác → In sổ theo dõi giải quyết</b>: thời hạn, tiến độ, văn bản trả lời.</li>
+        <li data-vai="admin lanhdao vanthu"><b>Khác → In phiếu bàn giao</b>: in phiếu bàn giao văn bản giấy khổ A4 (9 cột, có cột ký nhận) theo các văn bản đã chọn hoặc theo khoảng ngày nhận, tổ công tác, người nhận.</li>
         <li><b>Khác → Xuất danh sách Excel</b>: lưu danh sách thành tệp .xlsx.</li>
       </ul>
     </details>
@@ -262,14 +263,14 @@ details.faq li{margin:3px 0}
       <ul>
         <li><b>Khác → Danh mục hồ sơ</b>: bấm “Văn bản” để xem các văn bản trong hồ sơ, rồi “In mục lục văn bản” nếu cần.</li>
         <li data-vai="admin lanhdao vanthu"><b>Khác → Bàn giao công việc</b>: chuyển nhanh các văn bản chưa xử lý xong từ một cán bộ (kể cả tài khoản đã khóa) sang cán bộ khác, có xem trước danh sách và ghi chú bàn giao.</li>
-        <li><b>Khác → Thống kê</b>: chọn năm, tháng, quý, 6 tháng hoặc khoảng ngày để xem số văn bản, tỷ lệ đúng hạn, số quá hạn; in hoặc xuất Excel được.</li>
+        <li><b>Khác → Thống kê</b>: chọn năm, tháng, quý, 6 tháng hoặc khoảng ngày để xem số văn bản, tỷ lệ đúng hạn, số quá hạn theo người xử lý và theo tổ công tác; in hoặc xuất Excel được.</li>
       </ul>
     </details>
     <details class="faq" data-vai="admin lanhdao vanthu">
       <summary>Chọn nhiều và thao tác hàng loạt</summary>
       <ul>
         <li>Trên Trang chính, bấm nút <b>Chọn nhiều</b> cạnh nút chuyển chế độ xem để hiện ô đánh dấu ở cột STT (đang xem <i>Lịch hạn</i> thì nút này tạm ẩn).</li>
-        <li>Tích chọn các văn bản cần xử lý (hoặc ô đầu cột STT để chọn cả trang hiện tại), rồi dùng thanh hành động phía trên bảng để <b>Giao việc / đặt hạn</b>, <b>Gán hồ sơ</b>, <b>Lưu hồ sơ</b> hoặc <b>Trình lãnh đạo</b> (khi đơn vị có tài khoản Lãnh đạo).</li>
+        <li>Tích chọn các văn bản cần xử lý (hoặc ô đầu cột STT để chọn cả trang hiện tại), rồi dùng thanh hành động phía trên bảng để <b>Giao việc / đặt hạn</b>, <b>Gán hồ sơ</b>, <b>Lưu hồ sơ</b>, <b>Trình lãnh đạo</b> (khi đơn vị có tài khoản Lãnh đạo) hoặc <b>In phiếu bàn giao</b>. Khi giao việc, có thể bấm nhãn <b>Tổ công tác</b> để chọn nhanh cả tổ.</li>
       </ul>
     </details>
   </section>

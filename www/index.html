@@ -568,6 +568,7 @@
     <input placeholder="Tìm theo số, ký hiệu, trích yếu…" type="search" id="q">
     <select id="fYear"></select>
     <select id="fLoai"></select>
+    <select id="fToCongTac" hidden><option value="">Tất cả tổ công tác</option></select>
     <select id="fTT">
       <option value="">— Trạng thái —</option>
       <option>Chờ xử lý</option><option>Đang xử lý</option><option>Đã xử lý</option><option>Lưu hồ sơ</option>
@@ -604,6 +605,7 @@
       <button type="button" data-hl="hoSo">Gán hồ sơ</button>
       <button type="button" data-hl="luuHoSo">Lưu hồ sơ</button>
       <button type="button" id="hlBtnTrinh" data-hl="trinh" hidden>Trình lãnh đạo</button>
+      <button type="button" id="hlBtnInBG">In phiếu bàn giao</button>
       <button type="button" id="hlBoChon">Bỏ chọn</button>
     </div>
   </div>
@@ -675,6 +677,7 @@
         <label>Độ khẩn:<select name="doKhan"><option>Thường</option><option>Khẩn</option><option>Thượng khẩn</option><option>Hỏa tốc</option></select></label>
         <label>Số tờ/số bản:<input name="soTo" placeholder="Ví dụ: 2 tờ, 1 bản"></label>
         <div class="two lbl">Đơn vị/người xử lý:
+          <div class="to-chips" id="xlToChips" hidden></div>
           <div class="picker" id="xlPicker">
             <div class="picker-box">
               <span class="picker-chips"></span>
@@ -1009,6 +1012,7 @@
           <label><input type="radio" name="cheDoNguoiXL" value="them">Thêm người phối hợp</label>
         </div>
         <div class="lbl"><span>Đơn vị/người xử lý:</span>
+          <div class="to-chips" id="hlXlToChips" hidden></div>
           <div class="picker" id="hlXlPicker">
             <div class="picker-box">
               <div class="picker-chips"></div>
@@ -1061,6 +1065,26 @@
     </div>
   </div>
   <div class="dlg-f"><button type="button" class="pri" id="bgSubmit" disabled>Thực hiện bàn giao</button><button type="button" data-close>Đóng</button></div>
+</dialog>
+
+<!-- In phiếu bàn giao văn bản giấy (quản trị viên, văn thư, lãnh đạo) -->
+<dialog id="dlgInBG">
+  <div class="dlg-h"><span><img class="ico" src="/assets/icons/printer.svg" alt="">In phiếu bàn giao văn bản đến</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
+  <div class="dlg-b stack">
+    <div id="inbgCheDoWrap" class="inbg-chedo" hidden>
+      <span id="inbgCheDoTxt">Đang in <b id="inbgDemChon">0</b> văn bản đã chọn.</span>
+      <button type="button" id="inbgDoiCheDo">Lọc theo ngày / người nhận</button>
+    </div>
+    <div id="inbgLocWrap" class="grid bg-top">
+      <label>Từ ngày nhận:<input type="date" id="inbgTu"></label>
+      <label>Đến ngày nhận:<input type="date" id="inbgDen"></label>
+      <label>Tổ công tác:<select id="inbgTo"><option value="">Tất cả tổ công tác</option></select></label>
+      <label>Người nhận:<select id="inbgNguoi"><option value="">Tất cả cán bộ</option></select></label>
+    </div>
+    <label>Đơn vị / người nhận:<input id="inbgNhan" maxlength="200" placeholder="Ví dụ: Tổ Tổng hợp hoặc Nguyễn Văn A"></label>
+    <p class="muted" id="inbgSummary" style="margin:0"></p>
+  </div>
+  <div class="dlg-f"><button type="button" class="pri" id="inbgPrint" data-ico="printer">In phiếu bàn giao</button><button type="button" data-close>Đóng</button></div>
 </dialog>
 
 <!-- Nhập văn bản từ Excel (quản trị viên, văn thư) -->
@@ -1146,6 +1170,8 @@ let viewBackStack = [], curViewId = null, viewSeq = 0;
 let cheDoXem = 'so', lichCheDo = 'thang', lichMoc = new Date();
 let chonNhieu = false; const chonIds = new Set(); const chonNhieuIds = chonIds; window.chonNhieuIds = chonIds;
 let bgSeq = 0, bgOpenSeq = 0;
+let tkSeq = 0, tkNamesAll = null;
+let inbgOpenSeq = 0, inbgDungChon = false;
 let hlHanhDong = '', bgNames = [], bgDs = [];
 const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
 const dsLanhDao = () => names.filter(n => n.role === 'lanhdao');
@@ -1421,6 +1447,7 @@ async function enter(user){
     nhapDs = nhapTk = []; ghimIds = new Set(); ghimSeq++; ghimDangGui.clear(); viewBackStack = [];
     cheDoXem = 'so'; lichCheDo = 'thang'; lichMoc = new Date();
     chonNhieu = false; chonIds.clear(); bgSeq++; bgOpenSeq++; bgDs = [];
+    tkSeq++; tkNamesAll = null; inbgOpenSeq++; inbgDungChon = false;
     if (window.VbdLichHan && typeof VbdLichHan.reset === 'function') VbdLichHan.reset();
     timSeq++; timTep.clear(); timTepQ = ''; clearTimeout(timTepHen);
   }   // bảng nhập Excel dở, ghim, lịch sử xem, lịch hạn, kết quả tìm tệp của người trước
@@ -1600,6 +1627,18 @@ function refreshLists(){
   const fl = $('#fLoai'), cl = fl.value;
   fl.innerHTML = '<option value="">— Loại văn bản —</option>' + uniq('loai').map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
   fl.value = cl; if (fl.selectedIndex < 0) fl.value = '';
+  const ft = $('#fToCongTac');
+  if (ft) {
+    const dsTen = (typeof names !== 'undefined' && Array.isArray(names)) ? names : [];
+    const tos = [...new Set(dsTen.map(u => String(u && u.toCongTac || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
+    const ct = ft.value;
+    ft.innerHTML = '<option value="">Tất cả tổ công tác</option>' + tos.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    ft.value = ct; if (ft.selectedIndex < 0) ft.value = '';
+    const hien = tos.length > 0 && !(me && me.role === 'canbo');
+    if (!hien) ft.value = '';
+    const wrap = ft.nextElementSibling && ft.nextElementSibling.classList.contains('isel') ? ft.nextElementSibling : ft;
+    wrap.hidden = !hien;
+  }
 }
 // Chữ để tìm của một văn bản (không dấu, chữ thường); tính một lần cho mỗi dòng dữ liệu, tải lại sổ thì tính lại
 const nhoChuTim = new WeakMap();
@@ -1621,6 +1660,10 @@ function filtered(){
   const y = $('#fYear').value, l = $('#fLoai').value, t = $('#fTT').value, k = $('#fKhan').value;
   const from = $('#fFrom').value, to = $('#fTo').value, mine = $('#fMine').checked && me.fullname.trim().toLowerCase();
   const fg = $('#fGhim'), ft = $('#fTrinhToi');
+  const ftCt = $('#fToCongTac'), fToCt = ftCt ? ftCt.value : '';
+  const thuocTo = fToCt ? new Set((typeof names !== 'undefined' && Array.isArray(names) ? names : [])
+    .filter(u => u && String(u.toCongTac || '').trim() === fToCt)
+    .map(u => khoaTen(u.fullname)).filter(Boolean)) : null;
   const ghimOnly = fg && fg.checked && typeof ghimIds !== 'undefined';
   const trinhToi = ft && ft.checked;
   const myUn = (me && me.username || '').toLowerCase();
@@ -1629,6 +1672,7 @@ function filtered(){
     (!t || (t === '__done' ? done(r) : t === '__chuaGiao' ? chuaGiao(r) : t === '__choYK' ? choYK(r) : t === '__baoCao' ? (r.baoCao || []).length > 0 : t.startsWith('__') ? deadlineState(r) === t.slice(2) : r.trangThai === t)) &&
     (!from || r.ngayDen >= from) && (!to || r.ngayDen <= to) &&
     (!mine || xlList(r.nguoiXL).some(p => p.toLowerCase() === mine)) &&
+    (!thuocTo || xlList(r.nguoiXL).some(p => thuocTo.has(khoaTen(p)))) &&
     (!ghimOnly || ghimIds.has(r.id)) &&
     (!trinhToi || (choYK(r) && !!r.trinhCho && r.trinhCho.toLowerCase() === myUn)) &&
     (!q || chuTim(r).includes(q)
@@ -1993,8 +2037,43 @@ function tenNguoi(chu){
     return gan.length === 1 ? gan[0].fullname : s;
   });
 }
+function dsToCongTac(ds = names){
+  const m = new Map();
+  (Array.isArray(ds) ? ds : []).forEach(u => {
+    if (!u || Number(u.active) === 0 || u.active === false) return;
+    const to = String(u.toCongTac || '').trim();
+    if (!to || !u.fullname) return;
+    if (!m.has(to)) m.set(to, []);
+    m.get(to).push(u.fullname);
+  });
+  return [...m].sort((a, b) => a[0].localeCompare(b[0], 'vi')).map(([to, members]) => ({ to, members }));
+}
+function veToChips(el, sel, off){
+  if (!el) return;
+  const groups = dsToCongTac(names);
+  if (!groups.length) { el.hidden = true; el.innerHTML = ''; return; }
+  const daChon = new Set(sel.map(khoaTen));
+  el.innerHTML = '<span class="to-lbl">Chọn nhanh theo tổ:</span>' + groups.map(({ to, members }) => {
+    const daDu = members.every(n => daChon.has(khoaTen(n)));
+    return `<button type="button" class="to-chip${daDu ? ' on' : ''}" data-to="${esc(to)}"${off ? ' disabled' : ''} aria-pressed="${daDu}">${esc(to)} (${members.length})</button>`;
+  }).join('');
+  el.hidden = false;
+}
+function toggleToChips(to, sel){
+  const g = dsToCongTac(names).find(x => x.to === to);
+  if (!g) return false;
+  const keys = new Set(g.members.map(khoaTen));
+  const daDu = g.members.every(n => sel.some(s => khoaTen(s) === khoaTen(n)));
+  if (daDu) {
+    for (let i = sel.length - 1; i >= 0; i--) if (keys.has(khoaTen(sel[i]))) sel.splice(i, 1);
+  } else {
+    for (const n of g.members) if (!sel.some(s => khoaTen(s) === khoaTen(n))) sel.push(n);
+  }
+  return true;
+}
 const picker = (() => {
   const root = $('#xlPicker'), box = root.querySelector('.picker-box'), chips = root.querySelector('.picker-chips');
+  const toChips = $('#xlToChips');
   const inp = root.querySelector('.picker-input'), list = root.querySelector('.picker-list'), hidden = frm.elements.nguoiXL;
   let sel = [], items = [], active = 0, off = false;
   // bỏ dấu để tìm "nguyen van a" vẫn ra "Nguyễn Văn A"
@@ -2008,6 +2087,7 @@ const picker = (() => {
       const u = userOf(n);
       return `<span class="pchip ${u ? '' : 'other'}" title="${u ? esc(u.username ? '@' + u.username + ' · ' + ROLE_NAME[u.role] : 'Cán bộ có tài khoản') : 'Đơn vị/Người không có tài khoản'}">${u ? (roleIco(u.role) || '<img class="ico" src="/assets/icons/user.svg" alt="">') : '<img class="ico" src="/assets/icons/building-2.svg" alt="">'}${esc(n)}${sel.length > 1 ? `<em class="pvai">${i ? 'phối hợp' : 'chủ trì'}</em>` : ''}${off || !i ? '' : `<button type="button" class="pct" data-ct="${i}" title="Đặt làm người chủ trì">Chủ trì</button>`}${off ? '' : `<button type="button" data-rm="${i}" title="Bỏ chọn" aria-label="Bỏ chọn">${ICO_BO}</button>`}</span>`;
     }).join('');
+    veToChips(toChips, sel, off);
   }
   function add(ds){
     for (const n of ds) if (!sel.some(s => s.toLowerCase() === n.toLowerCase())) sel.push(n);
@@ -2044,6 +2124,11 @@ const picker = (() => {
     if (ct && !off) { sel.unshift(...sel.splice(+ct.dataset.ct, 1)); sync(); return; }   // đưa lên đầu = chủ trì
     const i = e.target.dataset.rm;
     if (i != null && !off) { sel.splice(+i, 1); sync(); inp.focus(); render(); }
+  });
+  toChips?.addEventListener('click', e => {
+    const b = e.target.closest('[data-to]');
+    if (!b || off) return;
+    if (toggleToChips(b.dataset.to, sel)) { sync(); if (!list.hidden) render(); }
   });
   inp.addEventListener('focus', () => {
     render();
@@ -3254,7 +3339,7 @@ async function inSo(ten = 'Sổ đăng ký văn bản đến', cot = SO_DK){
   if (!rows.length) return thongBao('Không có văn bản nào để in.\nHãy kiểm tra lại ô tìm kiếm và các ô lọc trên trang chính.', 'loi', ten);
   const org = await tenCoQuan(), nams = [...new Set(rows.map(r => r.nam))];
   const so = r => nams.length > 1 ? r.soDen + '/' + r.nam : r.soDen;   // số đến đánh lại từ 1 mỗi năm
-  const coLoc = FILTERS.some(s => { const el = $(s); return el.type === 'checkbox' ? el.checked : el.value; });
+  const coLoc = FILTERS.some(s => { const el = $(s); return el && (el.type === 'checkbox' ? el.checked : el.value); });
   const td = (v, c) => `<td${c ? ' class="c"' : ''}>${esc(v)}</td>`;
   inHtml(ten, (org ? `<div class="org">${esc(org)}</div>` : '')
     + `<h1>${ten.toUpperCase()}</h1><p class="sub">Năm ${nams.join(', ')} · Từ số ${so(rows[0])} đến số ${so(rows[rows.length - 1])} · ${rows.length} văn bản${coLoc ? ' (theo bộ lọc đang chọn)' : ''}</p>`
@@ -3278,6 +3363,126 @@ async function inPhieu(r){
     <h3>2. Ý kiến của lãnh đạo đơn vị:</h3>${cham(4)}${ngay('')}
     <h3>3. Ý kiến đề xuất của người giải quyết:</h3>${r.ketQua ? chu(r.ketQua) + dong('Văn bản trả lời', r.soTraLoi) : cham(4)}${ngay(done(r) ? r.ngayXong : '')}`, IN_DOC);
 }
+
+/* ---------- In phiếu bàn giao văn bản giấy (A4 ngang, 9 cột có ký nhận) ---------- */
+const PBG_CSS = '.pbg-k td{border:0;text-align:center;padding:2px 6px;vertical-align:top}'
+  + '.pbg-info{margin:8px 0 10px;line-height:1.5}.pbg-tb td{padding:5px 6px;vertical-align:top}'
+  + '.pbg-tb th.ky-nhan,.pbg-tb td.ky-nhan{width:115px;min-width:95px}.pbg-tb td.ky-nhan{height:36px}'
+  + '.pbg-sum{margin:6px 0 10px}.pbg-ky{margin-top:14px;page-break-inside:avoid}.pbg-ky td{border:0;text-align:center;width:50%;padding:4px 8px;vertical-align:top}'
+  + '.pbg-space{height:64px}';
+function taoHtmlPhieuBanGiao(docs, opts){
+  const ds = Array.isArray(docs) ? docs : [];
+  const o = opts || {};
+  const org = String(o.coQuan || '').trim();
+  const nguoiGiao = String(o.nguoiGiao || '').trim();
+  const nguoiNhan = String(o.nguoiNhan || '').trim();
+  const [y, m, d] = today().split('-');
+  const nams = [...new Set(ds.map(r => r.nam).filter(Boolean))];
+  const so = r => nams.length > 1 && r.nam ? `${r.soDen}/${r.nam}` : r.soDen;
+  const rows = ds.map((r, i) => `<tr>`
+    + `<td class="c">${i + 1}</td>`
+    + `<td class="c">${esc(so(r))}</td>`
+    + `<td>${esc(r.soKyHieu || '')}${r.ngayVB ? '<br>' + esc(fmt(r.ngayVB)) : ''}</td>`
+    + `<td>${esc(r.coQuan || '')}</td>`
+    + `<td>${esc(r.trichYeu || '')}</td>`
+    + `<td class="c">${esc(r.doKhan || 'Thường')} / ${esc(r.doMat || 'Thường')}</td>`
+    + `<td class="c">${esc(r.soTo || '')}</td>`
+    + `<td class="c">${esc(fmt(r.hanXL) || '')}</td>`
+    + `<td class="ky-nhan">&nbsp;</td>`
+    + `</tr>`).join('');
+  return `<table class="pbg-k"><tr><td style="width:42%"><b>${esc(org.toUpperCase()) || '………………………'}</b><br>———</td><td><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><b>Độc lập - Tự do - Hạnh phúc</b><br>———————</td></tr>`
+    + `<tr><td></td><td><i>Ngày ${d} tháng ${m} năm ${y}</i></td></tr></table>`
+    + `<h1 style="margin:12px 0 6px">PHIẾU BÀN GIAO VĂN BẢN ĐẾN</h1>`
+    + `<div class="pbg-info">`
+    + `<div><b>Người giao:</b> ${esc(nguoiGiao) || '……………………………………'}</div>`
+    + `<div><b>Đơn vị / người nhận:</b> ${esc(nguoiNhan) || '……………………………………'}</div>`
+    + `</div>`
+    + `<table class="pbg-tb"><thead><tr>`
+    + `<th class="c">STT</th><th class="c">Số đến</th><th>Số, ký hiệu &amp; ngày VB</th><th>Cơ quan ban hành</th><th>Trích yếu</th><th class="c">Độ khẩn / mật</th><th class="c">Số tờ / bản</th><th class="c">Hạn xử lý</th><th class="c ky-nhan">Ký nhận</th>`
+    + `</tr></thead><tbody>${rows}</tbody></table>`
+    + `<p class="pbg-sum"><b>Tổng số:</b> ${ds.length} văn bản.</p>`
+    + `<table class="pbg-ky"><tr><td><b>BÊN GIAO</b><br><i>(Ký, ghi rõ họ tên)</i><div class="pbg-space"></div><b>${esc(nguoiGiao)}</b></td>`
+    + `<td><b>BÊN NHẬN</b><br><i>(Ký, ghi rõ họ tên)</i><div class="pbg-space"></div><b>${esc(nguoiNhan)}</b></td></tr></table>`;
+}
+function inPhieuBanGiao(docs, opts){
+  inHtml('Phiếu bàn giao văn bản đến', taoHtmlPhieuBanGiao(docs, opts), PBG_CSS);
+}
+function inbgCapNhatNguoi(giu = ''){
+  const selTo = $('#inbgTo'), selNg = $('#inbgNguoi'); if (!selNg) return;
+  const chonTo = selTo ? selTo.value : '';
+  const ds = names.filter(u => u && u.fullname && (!chonTo || String(u.toCongTac || '').trim() === chonTo))
+    .sort((a, b) => a.fullname.localeCompare(b.fullname, 'vi'));
+  selNg.innerHTML = '<option value="">Tất cả cán bộ</option>' + ds.map(u => `<option value="${esc(u.fullname)}">${esc(u.fullname)}${u.username ? ` (@${esc(u.username)})` : ''}</option>`).join('');
+  if (giu && ds.some(u => u.fullname === giu)) selNg.value = giu; else selNg.value = '';
+}
+function inbgDocs(){
+  if (inbgDungChon && chonIds.size > 0) {
+    return data.filter(r => chonIds.has(r.id)).sort((a, b) => (a.nam - b.nam) || (a.soDen - b.soDen));
+  }
+  const tu = $('#inbgTu')?.value || '', den = $('#inbgDen')?.value || '';
+  const to = $('#inbgTo')?.value || '', nguoi = $('#inbgNguoi')?.value || '';
+  const thuocTo = to && !nguoi ? new Set(names.filter(u => u && String(u.toCongTac || '').trim() === to).map(u => khoaTen(u.fullname))) : null;
+  return data.filter(r => {
+    if (tu && r.ngayDen < tu) return false;
+    if (den && r.ngayDen > den) return false;
+    if (nguoi && !xlList(r.nguoiXL).some(p => khoaTen(p) === khoaTen(nguoi))) return false;
+    if (thuocTo && !xlList(r.nguoiXL).some(p => thuocTo.has(khoaTen(p)))) return false;
+    return true;
+  }).sort((a, b) => (a.nam - b.nam) || (a.soDen - b.soDen));
+}
+function veInBanGiao(){
+  const coChon = chonIds.size > 0;
+  const cw = $('#inbgCheDoWrap'), lw = $('#inbgLocWrap'), btnDoi = $('#inbgDoiCheDo');
+  if (!coChon) inbgDungChon = false;
+  if (cw) cw.hidden = !coChon;
+  if (lw) lw.hidden = inbgDungChon;
+  const txt = $('#inbgCheDoTxt');
+  if (txt) txt.innerHTML = inbgDungChon
+    ? `Đang in <b>${chonIds.size}</b> văn bản đã chọn.`
+    : `Đang lọc theo ngày / người nhận (có <b>${chonIds.size}</b> văn bản đang tích chọn).`;
+  if (btnDoi) btnDoi.textContent = inbgDungChon ? 'Lọc theo ngày / người nhận' : `Dùng ${chonIds.size} văn bản đã chọn`;
+  const ds = inbgDocs();
+  const sum = $('#inbgSummary');
+  if (sum) sum.textContent = ds.length ? `Sẽ in ${ds.length} văn bản vào phiếu bàn giao.` : 'Không có văn bản nào khớp điều kiện.';
+  const btn = $('#inbgPrint'); if (btn) btn.disabled = !ds.length;
+}
+async function openInBanGiao(dungChon){
+  if (!me || me.role === 'canbo') return toast('Bạn không có quyền in phiếu bàn giao.', true);
+  const seq = ++inbgOpenSeq, curUser = me.username;
+  await loadNames().catch(() => {});
+  if (seq !== inbgOpenSeq || !me || me.username !== curUser) return;
+  const selTo = $('#inbgTo');
+  if (selTo) {
+    const tos = [...new Set(names.map(u => String(u && u.toCongTac || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
+    selTo.innerHTML = '<option value="">Tất cả tổ công tác</option>' + tos.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    selTo.value = '';
+  }
+  inbgCapNhatNguoi('');
+  if ($('#inbgTu')) $('#inbgTu').value = today();
+  if ($('#inbgDen')) $('#inbgDen').value = today();
+  if ($('#inbgNhan')) $('#inbgNhan').value = '';
+  inbgDungChon = !!(dungChon && chonIds.size > 0);
+  veInBanGiao();
+  if (!$('#dlgInBG').open) $('#dlgInBG').showModal();
+}
+$('#hlBtnInBG')?.addEventListener('click', () => openInBanGiao(true));
+$('#inbgDoiCheDo')?.addEventListener('click', () => { inbgDungChon = !inbgDungChon; veInBanGiao(); });
+['#inbgTu', '#inbgDen'].forEach(s => $(s)?.addEventListener('change', veInBanGiao));
+$('#inbgTo')?.addEventListener('change', () => {
+  inbgCapNhatNguoi('');
+  if ($('#inbgNhan')) $('#inbgNhan').value = $('#inbgTo').value || '';
+  veInBanGiao();
+});
+$('#inbgNguoi')?.addEventListener('change', () => {
+  if ($('#inbgNhan')) $('#inbgNhan').value = $('#inbgNguoi').value || $('#inbgTo')?.value || '';
+  veInBanGiao();
+});
+$('#inbgPrint')?.addEventListener('click', async () => {
+  const ds = inbgDocs();
+  if (!ds.length) return thongBao('Không có văn bản nào để in phiếu bàn giao.', 'loi', 'In phiếu bàn giao');
+  const org = await tenCoQuan();
+  inPhieuBanGiao(ds, { nguoiNhan: $('#inbgNhan')?.value.trim() || '', nguoiGiao: (me && me.fullname) || '', coQuan: org });
+});
 
 /* ---------- Danh mục hồ sơ ---------- */
 let hoSo = [], hsXem = null;   // hsXem: khóa của hồ sơ đang xem danh sách văn bản
@@ -3353,6 +3558,32 @@ function tkSo(rows){
     qua: rows.filter(r => deadlineState(r) === 'overdue').length };
 }
 const tkPct = (a, b) => b ? Math.round(a * 100 / b) + '%' : '—';
+function thongKeTheoTo(docs, namesAll){
+  const CHUA = 'Chưa phân tổ', mapTo = new Map();
+  (Array.isArray(namesAll) ? namesAll : []).forEach(u => {
+    if (!u) return;
+    const k = khoaTen(u.fullname);
+    if (!k) return;
+    mapTo.set(k, String(u.toCongTac || '').trim() || CHUA);
+  });
+  const nhom = new Map();
+  (Array.isArray(docs) ? docs : []).forEach(d => {
+    const ds = xlList(d.nguoiXL), cacTo = new Set();
+    if (!ds.length) cacTo.add(CHUA);
+    else ds.forEach(p => cacTo.add(mapTo.get(khoaTen(p)) || CHUA));
+    for (const to of cacTo) {
+      if (!nhom.has(to)) nhom.set(to, []);
+      nhom.get(to).push(d);
+    }
+  });
+  return [...nhom].map(([to, ds]) => {
+    const k = tkSo(ds);
+    return { to, tong: k.tong, xong: k.xong, dang: k.chua, dungHan: k.dung, quaHan: k.qua, tyLe: tkPct(k.dung, k.dung + k.tre), _k: k };
+  }).sort((a, b) => {
+    if ((a.to === CHUA) !== (b.to === CHUA)) return a.to === CHUA ? 1 : -1;
+    return (b.tong - a.tong) || a.to.localeCompare(b.to, 'vi');
+  });
+}
 function tkBang(dau, ds, maxTong){
   return `<div class="tk-wrap"><table class="tk-t co-bang"><thead><tr><th>${dau}</th><th>Văn bản đến</th><th>Đã xử lý</th><th>Đúng hạn</th><th>Trễ hạn</th><th>Chưa xong</th><th>Đang quá hạn</th><th>Tỷ lệ đúng hạn</th></tr></thead><tbody>`
     + ds.map(([ten, k]) => `<tr><td>${esc(ten)}</td><td class="l"><div class="tk-bar"><i style="width:${k.tong && maxTong ? Math.max(2, Math.round(k.tong * 120 / maxTong)) : 0}px"></i>${k.tong}</div></td>`
@@ -3381,21 +3612,35 @@ function veThongKe(){
   const theoNguoi = new Map();
   rows.forEach(r => { const ds = xlList(r.nguoiXL); (ds.length ? ds : ['(Chưa giao)']).forEach(p => { if (!theoNguoi.has(p)) theoNguoi.set(p, []); theoNguoi.get(p).push(r); }); });
   const nguoi = [...theoNguoi].map(([p, ds]) => [p, tkSo(ds)]).sort((a, b) => b[1].tong - a[1].tong || a[0].localeCompare(b[0], 'vi'));
+  const toDs = thongKeTheoTo(rows, tkNamesAll || names);
   $('#tkBody').innerHTML = `<div class="tk-cards"><div class="tk-card"><b>${t.tong}</b>Văn bản đến</div><div class="tk-card"><b>${t.xong}</b>Đã xử lý xong (${tkPct(t.xong, t.tong)})</div>`
     + `<div class="tk-card ok"><b>${tkPct(t.dung, t.dung + t.tre)}</b>Xử lý đúng hạn (${t.dung}/${t.dung + t.tre})</div><div class="tk-card${t.qua ? ' bad' : ''}"><b>${t.qua}</b>Đang quá hạn</div></div>`
     + `<h4 class="tk-h">${y || khoang ? 'Theo tháng nhận (' + esc(ky.ten[0].toLowerCase() + ky.ten.slice(1)) + ')' : 'Theo năm'}</h4>` + tkBang(y || khoang ? 'Tháng' : 'Năm', nhom, Math.max(...nhom.map(n => n[1].tong)))
     + `<h4 class="tk-h">Theo đơn vị/người xử lý</h4>` + tkBang('Đơn vị/người xử lý', nguoi, Math.max(...nguoi.map(n => n[1].tong)))
+    + `<h4 class="tk-h">Theo tổ công tác</h4>` + tkBang('Tổ công tác', toDs.map(x => [x.to, x._k]), Math.max(0, ...toDs.map(x => x.tong)))
+    + `<p class="tk-note muted">Văn bản nhiều tổ cùng phối hợp được tính ở mỗi tổ tham gia.</p>`
     + `<p class="muted" style="font-size:calc(var(--fs,15px)*0.893)">Đúng hạn: đã xử lý xong và ngày hoàn thành không sau hạn xử lý (văn bản không có hạn tính là đúng hạn). Đang quá hạn: chưa xử lý xong và đã qua hạn xử lý.${t.thieuNgay ? ` <b>${t.thieuNgay} văn bản đã xử lý nhưng thiếu Ngày hoàn thành</b>: không tính vào tỷ lệ đúng hạn; mở văn bản, bấm Sửa để bổ sung.` : ''}</p>`;
   $('#tkBody').querySelectorAll('table.co-bang').forEach(coBang);
 }
 coBangTheoDoi.observe($('#tkBody'));
-function moThongKe(){
+async function moThongKe(){
+  const seq = ++tkSeq, curUser = me && me.username;
   const nams = [...new Set(data.map(year))].filter(Boolean).sort().reverse(), cur = today().slice(0, 4);
   $('#tkNam').innerHTML = nams.map(n => `<option>${n}</option>`).join('') + '<option value="">Tất cả các năm</option>';
   $('#tkNam').value = nams.includes(cur) ? cur : (nams[0] || '');
   $('#tkKyChon').value = ''; $('#tkTu').value = $('#tkDen').value = '';
+  tkNamesAll = null;
   veThongKe();
   $('#dlgTK').showModal();
+  try {
+    const list = await api('GET', '/api/names?tatCa=1');
+    if (seq !== tkSeq || !me || me.username !== curUser || !$('#dlgTK').open) return;
+    tkNamesAll = (Array.isArray(list) ? list : []).map(n => typeof n === 'string' ? { fullname: n, toCongTac: '', active: 1 } : n);
+    veThongKe();
+  } catch {
+    if (seq !== tkSeq || !me || me.username !== curUser || !$('#dlgTK').open) return;
+    tkNamesAll = null;
+  }
 }
 $('#tkKyChon optgroup').innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="t${i + 1}">Tháng ${i + 1}</option>`).join('');
 ['#tkNam', '#tkKyChon', '#tkTu', '#tkDen'].forEach(s => $(s).addEventListener('change', veThongKe));
@@ -3879,10 +4124,11 @@ async function chayMenu(m){
     if (m === 'nhap') moNhap();
     if (m === 'inso') await inSo();
     if (m === 'intheodoi') await inSo('Sổ theo dõi giải quyết văn bản đến', SO_TD);
+    if (m === 'inbangiao') await openInBanGiao(false);
     if (m === 'hoso') await moHoSo();
     if (m === 'bangiao') await openBanGiao();
     if (m === 'thongke') moThongKe();
-    if (m === 'logout') { await VbdTheme.luuNgay(); await api('POST', '/api/logout'); me = null; data = []; chonNhieu = false; chonIds.clear(); bgSeq++; bgOpenSeq++; bgDs = []; xoaLoc(); showView('vLogin'); }   // người đăng nhập sau không thấy ô tìm kiếm / bộ lọc của người trước
+    if (m === 'logout') { await VbdTheme.luuNgay(); await api('POST', '/api/logout'); me = null; data = []; chonNhieu = false; chonIds.clear(); bgSeq++; bgOpenSeq++; bgDs = []; tkSeq++; tkNamesAll = null; inbgOpenSeq++; inbgDungChon = false; xoaLoc(); showView('vLogin'); }   // người đăng nhập sau không thấy ô tìm kiếm / bộ lọc của người trước
   } catch(err) { toast(err.message, true); }
 }
 // Trang Giới thiệu / Liên hệ chuyển về đây kèm ?mo=<mục> (menu Khác, nút Vào sổ văn bản): mở đúng chức năng sau khi đăng nhập.
@@ -3930,7 +4176,8 @@ document.addEventListener('click', async e => {
   if (th && !t.closest('#chkAll,.chk-row')) { sortDir = sortKey === th.dataset.k ? -sortDir : 1; sortKey = th.dataset.k; render(); }
 });
 const hlPicker = (() => {
-  const root = $('#hlXlPicker'); if (!root) return { set(){}, commit(){} };
+  const root = $('#hlXlPicker'); if (!root) return { set(){}, commit(){}, refreshTo(){} };
+  const toChips = $('#hlXlToChips');
   const box = root.querySelector('.picker-box'), chips = root.querySelector('.picker-chips');
   const inp = root.querySelector('.picker-input'), list = root.querySelector('.picker-list'), hidden = root.querySelector('[name=nguoiXL]');
   let sel = [], items = [], active = 0;
@@ -3943,6 +4190,7 @@ const hlPicker = (() => {
       const vai = i === 0 && sel.length > 1 ? ' <em class="pvai">Chủ trì</em>' : sel.length > 1 ? ' <em class="pvai">Phối hợp</em>' : '';
       return `<span class="pchip${u ? '' : ' other'}">${u ? roleIco(u.role) : ''}${esc(n)}${vai}<button type="button" data-rm="${i}" title="Bỏ">${ICO_BO}</button></span>`;
     }).join('');
+    veToChips(toChips, sel, false);
   }
   function add(ds){
     for (const n of ds) if (n && !sel.some(s => khoaTen(s) === khoaTen(n))) sel.push(n);
@@ -3962,6 +4210,11 @@ const hlPicker = (() => {
   const close = () => { list.hidden = true; };
   box.addEventListener('mousedown', e => { if (e.target === box) { e.preventDefault(); inp.focus(); } });
   chips.addEventListener('click', e => { const rm = e.target.closest('[data-rm]'); if (rm) { sel.splice(+rm.dataset.rm, 1); sync(); inp.focus(); renderList(); } });
+  toChips?.addEventListener('click', e => {
+    const b = e.target.closest('[data-to]');
+    if (!b) return;
+    if (toggleToChips(b.dataset.to, sel)) { sync(); if (!list.hidden) renderList(); }
+  });
   inp.addEventListener('focus', renderList);
   inp.addEventListener('input', () => { active = 0; renderList(); });
   inp.addEventListener('blur', () => setTimeout(close, 120));
@@ -3973,7 +4226,7 @@ const hlPicker = (() => {
     else if (e.key === 'Escape' && !list.hidden) { e.preventDefault(); close(); }
   });
   list.addEventListener('mousedown', e => { e.preventDefault(); const o = e.target.closest('.popt'); if (o) { add([items[+o.dataset.i].name]); inp.focus(); } });
-  return { set(v){ sel = [...new Set(splitTen(v))]; inp.value = ''; close(); sync(); }, commit(){ if (inp.value.trim()) add(splitTen(inp.value)); close(); } };
+  return { set(v){ sel = [...new Set(splitTen(v))]; inp.value = ''; close(); sync(); }, commit(){ if (inp.value.trim()) add(splitTen(inp.value)); close(); }, refreshTo: sync };
 })();
 $('#btnChonNhieu')?.addEventListener('click', () => {
   chonNhieu = !chonNhieu;
@@ -4024,6 +4277,7 @@ async function openHangLoat(hanhDong){
     : `Trình ${n} văn bản đã chọn cho lãnh đạo cho ý kiến.`;
   if (hanhDong === 'giao') {
     await loadNames().catch(() => {});
+    hlPicker.refreshTo();
     const khoaYk = coLanhDao() && me.role !== 'lanhdao';
     $('#hlYKienWrap').hidden = khoaYk;
     f.elements.yKien.disabled = khoaYk;
@@ -4186,7 +4440,7 @@ $('#bgSubmit')?.addEventListener('click', async () => {
     capNhatBgNut();
   }
 });
-const FILTERS = ['#q','#fYear','#fLoai','#fTT','#fKhan','#fFrom','#fTo','#fMine','#fGhim','#fTrinhToi'];
+const FILTERS = ['#q','#fYear','#fLoai','#fToCongTac','#fTT','#fKhan','#fFrom','#fTo','#fMine','#fGhim','#fTrinhToi'];
 FILTERS.forEach(s => { const el = $(s); if (el) el.addEventListener('input', () => { page = 1; render(); }); });
 $('#btnCheDoSo')?.addEventListener('click', () => { if (cheDoXem !== 'so') { cheDoXem = 'so'; render(); } });
 $('#btnCheDoLich')?.addEventListener('click', () => { if (cheDoXem !== 'lich') { cheDoXem = 'lich'; render(); } });
@@ -4264,6 +4518,7 @@ const ICO_MAT = { 'Thường': 'unlock', 'Mật': 'lock', 'Tối mật': 'lock-k
 const ICO_HT = { 'Trực tiếp': 'handshake', 'Phần mềm QLVB': 'monitor', 'Qua Email': 'mail' };
 iconSelect($('#fYear'), v => v ? 'calendar-days' : 'calendar');
 iconSelect($('#fLoai'), v => v ? 'file-text' : 'files');
+iconSelect($('#fToCongTac'), () => 'users');
 iconSelect($('#fTT'), v => ICO_TT[v], v => v === '__done' || v === '__ok' || v === '__chuaGiao');
 iconSelect($('#fKhan'), v => ICO_KHAN[v]);
 iconSelect($('#pageSize'), () => 'list-ordered');

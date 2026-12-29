@@ -562,6 +562,7 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     ['excel', 'Xuất danh sách Excel', 'file-spreadsheet', '#15803d', 0],
     ['inso', 'In sổ văn bản đến', 'printer', '#2563eb', 0],
     ['intheodoi', 'In sổ theo dõi giải quyết', 'printer', '#0d9488', 0],
+    ['inbangiao', 'In phiếu bàn giao', 'printer', '#0284c7', 3],
     ['hoso', 'Danh mục hồ sơ', 'archive', '#b45309', 0],
     ['bangiao', 'Bàn giao công việc', 'users', '#0284c7', 3],
     ['thongke', 'Thống kê', 'bar-chart', '#7c3aed', 0],

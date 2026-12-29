@@ -107,7 +107,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    Menu "☰ Khác":
      Menu chia 2 cột: cột trái là tên nhóm (chỉ là nhãn, không bấm được), cột phải là các mục:
        Văn bản  : Nhập văn bản từ Excel (quản trị viên, văn thư), Xuất danh sách Excel, In sổ văn bản đến,
-                  In sổ theo dõi giải quyết, Danh mục hồ sơ, Thống kê.
+                  In sổ theo dõi giải quyết, In phiếu bàn giao (quản trị viên, văn thư, lãnh đạo),
+                  Danh mục hồ sơ, Bàn giao công việc (quản trị viên, văn thư, lãnh đạo), Thống kê.
        Cá nhân  : Sửa thông tin cá nhân, Đổi mật khẩu.
        Quản trị (chỉ quản trị viên): Quản lý tài khoản, Sửa thông tin liên hệ, Sửa giao diện mặc định,
                   Sao lưu và Khôi phục, Thùng rác, Nhật ký hệ thống, Cập nhật phần mềm.
@@ -195,7 +196,9 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Số thứ tự đến: phần mềm tự điền số tiếp theo của năm, sửa được. Đã tự sửa số thì đổi Ngày nhận không
      làm mất số đã sửa.
    - Ô "Đơn vị/người xử lý": gõ họ tên không dấu hoặc tên đăng nhập rồi bấm Lưu luôn cũng nhận đúng cán bộ (khi
-     chỉ khớp một tài khoản); dán nhiều tên ngăn cách bằng dấu phẩy được.
+     chỉ khớp một tài khoản); dán nhiều tên ngăn cách bằng dấu phẩy được. Khi có tài khoản được gán Tổ công tác,
+     phía trên ô chọn hiện hàng nút "Chọn nhanh theo tổ" để thêm hoặc bỏ nhanh cả tổ (không trùng người, giữ
+     nguyên thứ tự chủ trì).
    - LOẠI VĂN BẢN: bấm vào ô để mở danh sách chọn (Báo cáo, Bản ghi nhớ, Bản thỏa thuận, Biên bản,
      Chỉ thị, Chương trình, Công điện, Công văn, Dự án, Đề án, Giấy giới thiệu, Giấy mời, Giấy nghỉ
      phép, Giấy ủy quyền, Hợp đồng, Hướng dẫn, Kế hoạch, Nghị quyết, Phiếu báo, Phiếu chuyển, Phiếu
@@ -346,9 +349,10 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
        Còn hạn (trên 72 giờ)            : ô Hạn xử lý màu xanh, vạch xanh
      Rê chuột vào dòng thì nền đậm hơn một chút. Tệp Excel xuất ra cũng đánh dấu theo màu như trên.
    - Các dòng cao bằng nhau, nội dung căn giữa ô. Chữ dài bị cắt có "…" và "Xem thêm" để mở rộng.
-   - Ô lọc ở trên bảng: theo năm (ô "— Theo năm —", để trống là mọi năm), loại văn bản, trạng thái / mức hạn xử lý / chưa có người xử lý, độ khẩn, khoảng ngày,
-     "Việc của tôi" (chỉ hiện văn bản có tên bạn; tài khoản cán bộ không có ô này vì chỉ thấy văn bản của mình),
-     "Trình đích danh tôi" (chỉ hiện với lãnh đạo khi đơn vị có từ 2 lãnh đạo trở lên) và "Đã ghim".
+   - Ô lọc ở trên bảng: theo năm (ô "— Theo năm —", để trống là mọi năm), loại văn bản, tổ công tác (tự hiện khi
+     có tài khoản được gán Tổ công tác; ẩn với cán bộ), trạng thái / mức hạn xử lý / chưa có người xử lý, độ khẩn,
+     khoảng ngày, "Việc của tôi" (chỉ hiện văn bản có tên bạn; tài khoản cán bộ không có ô này vì chỉ thấy văn bản
+     của mình), "Trình đích danh tôi" (chỉ hiện với lãnh đạo khi đơn vị có từ 2 lãnh đạo trở lên) và "Đã ghim".
    - GHIM VĂN BẢN THEO DÕI: bấm nút ngôi sao ở cột Thao tác (hoặc trong trang chi tiết) để ghim/bỏ ghim
      riêng cho tài khoản của bạn. Ô lọc "Đã ghim" hiển thị số lượng văn bản đang ghim và lọc nhanh danh sách.
    - CHẾ ĐỘ XEM LỊCH HẠN: dùng bộ nút "Sổ văn bản" | "Lịch hạn" trên Trang chính để xem hạn xử lý và hạn
@@ -380,14 +384,28 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - IN SỔ THEO DÕI GIẢI QUYẾT (Khác → In sổ theo dõi giải quyết; mọi tài khoản): mẫu 7 cột của Nghị định 30/2020/
      NĐ-CP (thời hạn, tiến độ giải quyết, số, ký hiệu văn bản trả lời…), cũng theo bộ lọc đang chọn.
      In cả hai loại sổ gồm nhiều năm thì số đến ghi kèm năm (VD: từ số 900/2025 đến số 5/2026).
+   - IN PHIẾU BÀN GIAO VĂN BẢN ĐẾN (Khác → In phiếu bàn giao hoặc nút trên thanh thao tác hàng loạt; quản trị viên,
+     văn thư, lãnh đạo): in phiếu bàn giao văn bản giấy khổ A4 ngang gồm 9 cột (STT, Số đến, Số ký hiệu & ngày VB,
+     Cơ quan ban hành, Trích yếu, Độ khẩn/mật, Số tờ/bản, Hạn xử lý, Ký nhận). Chọn in từ các văn bản đang tích
+     chọn trên bảng hoặc lọc theo khoảng ngày nhận, tổ công tác, người nhận; có chỗ ghi đơn vị/người nhận và khung
+     ký tên Bên giao / Bên nhận.
+   - CHỌN NHIỀU & THAO TÁC HÀNG LOẠT (quản trị viên, văn thư, lãnh đạo): bấm nút "Chọn nhiều" trên Trang chính
+     để hiện ô tích ở cột STT (tích ô đầu cột để chọn cả trang hiện tại), rồi dùng thanh hành động phía trên bảng
+     để Giao việc/đặt hạn (thay người xử lý hoặc thêm người phối hợp, có chọn nhanh theo tổ công tác), Gán hồ sơ,
+     Lưu hồ sơ, Trình lãnh đạo (khi đơn vị có Lãnh đạo) hoặc In phiếu bàn giao.
+   - BÀN GIAO CÔNG VIỆC (Khác → Bàn giao công việc; quản trị viên, văn thư, lãnh đạo): chuyển nhanh các văn bản
+     chưa xử lý xong từ một cán bộ (kể cả tài khoản đã khóa) sang cán bộ khác, có xem trước vai trò Chủ trì/Phối
+     hợp và ghi chú bàn giao. Văn bản đang chờ lãnh đạo cho ý kiến được tách riêng để lưu ý.
    - DANH MỤC HỒ SƠ (Khác → Danh mục hồ sơ; mọi tài khoản xem, quản trị viên và văn thư thêm, sửa, xóa): ghi số, tiêu
      đề, thời hạn bảo quản, người lập. Bấm "Văn bản" để xem các văn bản trong hồ sơ và "In mục lục văn bản".
      Số hồ sơ đã ghi ở văn bản mà chưa có trong danh mục cũng hiện ra để thêm vào. Đổi số hồ sơ thì văn bản
      trong hồ sơ đổi theo; xóa hồ sơ khỏi danh mục thì văn bản vẫn giữ số đó. Tài khoản cán bộ chỉ thấy
      văn bản của mình trong hồ sơ.
    - THỐNG KÊ (Khác → Thống kê; mọi tài khoản, cán bộ chỉ thấy văn bản của mình): chọn năm và kỳ
-     (cả năm, từng tháng, quý, 6 tháng hoặc khoảng ngày tùy chọn, tính theo Ngày nhận) để xem tổng số, đã xử lý, tỷ lệ đúng hạn, đang quá hạn; bảng theo tháng và theo đơn vị/người xử lý
-     (văn bản giao nhiều người tính cho từng người). Bấm "In thống kê" để in, "Xuất Excel" để lưu
+     (cả năm, từng tháng, quý, 6 tháng hoặc khoảng ngày tùy chọn, tính theo Ngày nhận) để xem tổng số, đã xử lý,
+     tỷ lệ đúng hạn, đang quá hạn; bảng theo tháng, theo đơn vị/người xử lý (văn bản giao nhiều người tính cho từng
+     người) và theo tổ công tác (tính cả cán bộ đã khóa; văn bản có nhiều người cùng tổ chỉ tính 1 lần cho tổ đó,
+     văn bản nhiều tổ cùng phối hợp được tính ở mỗi tổ tham gia). Bấm "In thống kê" để in, "Xuất Excel" để lưu
      các bảng thống kê thành tệp .xlsx. Văn bản đã xử lý, có hạn nhưng thiếu "Ngày hoàn thành" không
      tính vào tỷ lệ đúng hạn; số văn bản này ghi ở cuối bảng.
    - TỰ LÀM MỚI: khi đang ở trang chính (không mở bảng nào), cứ 60 giây phần mềm tự kiểm tra
