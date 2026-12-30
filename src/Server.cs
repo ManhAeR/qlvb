@@ -942,20 +942,22 @@ static class App
                 using (res.Luong) Write(s, res);
                 if (req == null)
                 {
-                    // Từ chối khi máy khách chưa gửi hết: phiên đã đăng nhập gặp 413 được xả hết (tối đa 30s) để trình duyệt đọc được lỗi
-                    // thay vì nhận TCP RST; yêu cầu chưa đăng nhập / 400 / 401 / 403 chỉ xả tối đa 2 giây / 256 KB.
+                    // Từ chối khi máy khách chưa gửi hết: 413 xả phần đang đẩy (đã đăng nhập tối đa 30s; chưa đăng nhập tối đa 3s / 16 MB)
+                    // để trình duyệt đọc được lý do thay vì TCP RST; các lỗi 400/401/403 khác xả tối đa 2s / 256 KB.
                     client.Client.Shutdown(SocketShutdown.Send);
                     var bo = new byte[65536];
-                    if (choXaLon)
+                    if (choXaLon && res.Status == 413)
                     {
                         var han = DateTime.UtcNow.AddSeconds(30);
                         while (DateTime.UtcNow < han && s.Read(bo, 0, bo.Length) > 0) { }
                     }
                     else
                     {
-                        client.ReceiveTimeout = 2000;
-                        var han = DateTime.UtcNow.AddSeconds(2); int daBo = 0;
-                        while (DateTime.UtcNow < han && daBo < 256 * 1024)
+                        int maxBytes = res.Status == 413 ? 16 * 1024 * 1024 : 256 * 1024;
+                        int maxSec = res.Status == 413 ? 3 : 2;
+                        client.ReceiveTimeout = maxSec * 1000;
+                        var han = DateTime.UtcNow.AddSeconds(maxSec); int daBo = 0;
+                        while (DateTime.UtcNow < han && daBo < maxBytes)
                         {
                             int n = s.Read(bo, 0, bo.Length);
                             if (n <= 0) break;
@@ -1050,10 +1052,10 @@ static class App
         // Chỉ yêu cầu tải tệp đính kèm, gói cập nhật (đã đăng nhập, đúng quyền) được gửi dữ liệu lớn; yêu cầu khác tối đa 2 MB (chưa đăng nhập tối đa 64 KB)
         bool upload = r.Method == "POST" && Regex.IsMatch(r.Path, @"^/api/(docs/\d+/files|cap-nhat/tep)/?$");
         bool goiYPdf = r.Method == "POST" && Regex.IsMatch(r.Path, @"^/api/docs/goi-y-pdf/?$");
-        if (!daDangNhap && !goiYPdf && len > 64 * 1024)
-            throw new HttpError(upload ? 401 : 413, upload ? "Chưa đăng nhập hoặc phiên làm việc đã hết hạn" : "Dữ liệu gửi lên quá lớn");
         long maxBody = goiYPdf ? MAX_PDF_GOI_Y : (upload ? MAX_BODY : (daDangNhap ? MAX_JSON : 64 * 1024));
         if (len > maxBody) throw new HttpError(413, goiYPdf ? "Tệp PDF phân tích gợi ý tối đa 20 MB" : "Dữ liệu gửi lên quá lớn");
+        if (!daDangNhap && upload && len > 64 * 1024)
+            throw new HttpError(401, "Chưa đăng nhập hoặc phiên làm việc đã hết hạn");
         if (goiYPdf || (upload && len > MAX_JSON))
         {
             if (r.H("X-VBD") != "1") throw new HttpError(403, "Yêu cầu không hợp lệ");
