@@ -135,7 +135,8 @@ tbody tr:hover{background:var(--thead)}
 :root[data-mode=dark] .k-khan{background:#78350f;color:#fde68a;border-color:#b45309}
 :root[data-mode=dark] .k-hoatoc{background:#7f1d1d;color:#fecaca;border-color:#b91c1c}
 .overdue{color:var(--bad);font-weight:600}
-.soon{color:#eab308;font-weight:600}
+.soon{color:#a16207;font-weight:600}
+:root[data-mode=dark] .soon{color:#facc15}
 .empty{padding:30px;text-align:center;color:var(--muted)}
 .muted{color:var(--muted)}
 .note{background:var(--pri-soft);border:1px solid var(--pri-line);border-radius:var(--radius);padding:8px 10px;font-size:.93em;color:var(--pri-ink)}
@@ -521,7 +522,7 @@ dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
 @font-face{font-family:"JetBrains Mono";src:url("/assets/fonts/JetBrainsMono/JetBrainsMono.ttf") format("truetype");font-weight:100 800;font-style:normal;font-display:swap}
 :root[data-bento] body{font-family:"Plus Jakarta Sans","Be Vietnam Pro",Roboto,"Segoe UI",Arial,sans-serif}
 :root[data-bento]{
-  --bg:#f8fafc; --card:#fff; --input:#fff; --text:#0f172a; --muted:#64748b;
+  --bg:#f8fafc; --card:#fff; --input:#fff; --text:#0f172a; --muted:#475569;
   --line:rgba(15,23,42,.09); --thead:rgba(15,23,42,.03); --hover:rgba(56,189,248,.09); --chip:#eef2f7;
   --grad:linear-gradient(120deg,#0270aa,#4f46e5);   /* nền dưới chữ trắng: tương phản ≥ 4,5:1, kể cả khi rê chuột (sáng thêm 8%) */
   --grad-chu:var(--grad);   /* chữ và biểu tượng tô chuyển màu; nền tối dùng dải sáng hơn (bên dưới) */

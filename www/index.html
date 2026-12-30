@@ -491,7 +491,7 @@
   .clip-more.xt{display:block;padding:2px 0 0;margin:0 0 0 auto}
   .detail dd.mo, .ls.mo{overflow:visible;overflow-wrap:anywhere}
   /* Cảnh báo hạn xử lý: xanh (> 72 giờ) · vàng (≤ 72 giờ) · đỏ (≤ 24 giờ hoặc quá hạn) */
-  :root{--dl-green:#16a34a;--dl-yellow:#eab308;--dl-red:#dc2626}
+  :root{--dl-green:#15803d;--dl-yellow:#a16207;--dl-red:#dc2626;--st-tong:#0e7490;--st-cho:#c2410c;--st-thang:#4b5563}
   td.han{white-space:nowrap}
   .dl{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.9em;font-weight:600;white-space:nowrap;border:1px solid transparent}
   .dl-green{background:#dcfce7;color:#166534;border-color:#86efac}
@@ -503,7 +503,7 @@
   :root[data-mode=dark] .dl-green{background:#14532d;color:#bbf7d0;border-color:#166534}
   :root[data-mode=dark] .dl-yellow{background:#facc15;color:#1c1917;border-color:#fde047}
   :root[data-mode=dark] .dl-red{background:#7f1d1d;color:#fecaca;border-color:#b91c1c}
-  :root[data-mode=dark]{--dl-green:#4ade80;--dl-yellow:#facc15;--dl-red:#f87171}
+  :root[data-mode=dark]{--dl-green:#4ade80;--dl-yellow:#facc15;--dl-red:#f87171;--st-tong:#22d3ee;--st-cho:#fb923c;--st-thang:#94a3b8}
   /* Vạch màu hạn xử lý ở đầu dòng (cạnh cột STT) */
   #docTable tr.row-red td:first-child{box-shadow:inset 4px 0 0 var(--dl-red)}
   /* Văn bản đến hạn (≤ 24 giờ) hoặc quá hạn: nền cả dòng cùng màu nền ô "Hạn xử lý" quá hạn (.dl-red),
@@ -1919,8 +1919,9 @@ function render(){
   // Xếp màu sao cho 2 ô liền nhau (ngang và dọc, ở cả 3 cách xếp 8×1, 4×2, 2×4) không cùng hoặc gần màu:
   // Tổng xanh lơ · Chờ cam · Đang tím · Đã xử lý xanh lá · Sắp đến hạn vàng · Đến hạn xanh dương · Quá hạn đỏ · Trong tháng xám
   const stVien = ['#0891b2', '#f97316', '#7c3aed', '#16a34a', '#eab308', '#2563eb', '#dc2626', '#71717a'];
+  const stText = ['var(--st-tong)', 'var(--st-cho)', '#7c3aed', 'var(--dl-green)', 'var(--dl-yellow)', '#2563eb', 'var(--dl-red)', 'var(--st-thang)'];
   const stColor = { __soon: 'var(--dl-yellow)', __due: 'var(--dl-red)', __overdue: 'var(--dl-red)' };
-  $('#stats').innerHTML = st.map(([t,n,f], i) => `<div class="stat${stColor[f] ? ' stat-dl' : ''}" data-f="${f??''}" ${f===null?'data-month':''} style="border-top-color:${stVien[i]}"><b style="color:${stColor[f] || stVien[i]}">${n}</b><span>${t}</span></div>`).join('');
+  $('#stats').innerHTML = st.map(([t,n,f], i) => `<div class="stat${stColor[f] ? ' stat-dl' : ''}" data-f="${f??''}" ${f===null?'data-month':''} style="border-top-color:${stVien[i]}"><b style="color:${stColor[f] || stText[i]}">${n}</b><span>${t}</span></div>`).join('');
 
   const rows = filtered();
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
