@@ -872,7 +872,18 @@ static class App
             catch { db.Exec("ROLLBACK"); throw; }
         }
     }
-    static void GhiGiao(long docId, string ten, string luc) { db.Exec("INSERT OR REPLACE INTO giao_viec(docId, fullname, luc) VALUES(?,?,?)", docId, ten, luc); }
+    static void GhiGiao(long docId, string ten, string luc)
+    {
+        foreach (var g in db.Query("SELECT fullname FROM giao_viec WHERE docId=?", docId))
+            if (CungTen(S(g["fullname"]), ten)) db.Exec("DELETE FROM giao_viec WHERE docId=? AND fullname=?", docId, g["fullname"]);
+        db.Exec("INSERT INTO giao_viec(docId, fullname, luc) VALUES(?,?,?)", docId, ten, luc);
+    }
+    static void DonGiao(long docId, string nguoiXL)
+    {
+        var ds = DsXuLy(nguoiXL);
+        foreach (var g in db.Query("SELECT fullname FROM giao_viec WHERE docId=?", docId))
+            if (!ds.Any(n => CungTen(n, S(g["fullname"])))) db.Exec("DELETE FROM giao_viec WHERE docId=? AND fullname=?", docId, g["fullname"]);
+    }
 
     // ---------- Khóa khi cập nhật ----------
     public static volatile bool dangKhoa;   // đang cập nhật: từ chối mọi yêu cầu mới
@@ -3162,6 +3173,7 @@ static class App
                 args.Add(LucSua()); args.Add(u["username"]); args.Add(id);   // có phần nghìn giây: hai lần lưu trong cùng 1 giây vẫn phân biệt được (chống ghi đè)
                 db.Exec("UPDATE docs SET nam=?," + string.Join(",", FIELDS.Select(f => f + "=?")) + ",capNhat=?,capNhatBoi=? WHERE id=?", args.ToArray());
                 if (doiTrinhCho) db.Exec("UPDATE docs SET trinhCho=?, trinhLuc=? WHERE id=?", trinhCho, Now(), id);
+                DonGiao(id, S(v["nguoiXL"]));
                 foreach (var n in DsXuLy(S(v["nguoiXL"]))) if (!IsAssigned(S(old["nguoiXL"]), n)) GhiGiao(id, n, Now());   // chỉ người mới thêm; người cũ giữ mốc của mình
                 if (chiDao) db.Exec("UPDATE docs SET ykLuc=?, ykBoi=? WHERE id=?", Now(), u["username"], id);
                 // Đang trình mà không còn lãnh đạo, văn bản đã được giao / xử lý trực tiếp: thôi trình, để có lãnh đạo trở lại không bị khóa ngược
@@ -3334,6 +3346,7 @@ static class App
 
                 db.Exec("UPDATE docs SET nguoiXL=?, hanXL=?, yKien=?, capNhat=?, capNhatBoi=? WHERE id=?",
                     newNguoiXL, newHanXL, newYKien, LucSua(), u["username"], id);
+                DonGiao(id, newNguoiXL);
                 foreach (var n in DsXuLy(newNguoiXL)) if (!IsAssigned(oldNguoiXL, n)) GhiGiao(id, n, Now());
                 if (chiDao) db.Exec("UPDATE docs SET ykLuc=?, ykBoi=? WHERE id=?", Now(), u["username"], id);
                 else if (!coLD && ChoYKien(old) && (oldNguoiXL != newNguoiXL || S(old["yKien"]) != newYKien))
@@ -3470,6 +3483,7 @@ static class App
             bool sangLaChuTriCu = dsCu.Count > 0 && CungTen(dsCu[0], sang);
             bool sangLaChuTri = parts.Count > 0 && CungTen(parts[0], sang);
             db.Exec("UPDATE docs SET nguoiXL=?, capNhat=?, capNhatBoi=? WHERE id=?", moiXL, lucSua, u["username"], docId);
+            DonGiao(docId, moiXL);
             if (!sangDaCo || (!sangLaChuTriCu && sangLaChuTri)) GhiGiao(docId, sang, now);
             foreach (var p in db.Query("SELECT fullname FROM phoi_hop WHERE docId=?", docId))
             {
