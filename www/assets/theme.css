@@ -144,6 +144,8 @@ tbody tr:hover{background:var(--thead)}
 /* ---------- Hộp thoại & biểu mẫu ---------- */
 /* Khung thao tác: rộng theo cửa sổ (96%), tối đa 1230px, tối thiểu 769px (= khung nội dung khi cửa sổ ở bề ngang nhỏ nhất 800px) */
 dialog{border:none;border-radius:var(--radius-lg);padding:0;width:clamp(min(769px,96vw),96vw,1230px);max-width:none;box-shadow:0 20px 50px rgba(0,0,0,.3);background:var(--card);color:var(--text)}
+dialog[open]:not(.fileview):not(#dlgCho):not(#dlgLogin){display:flex;flex-direction:column;max-height:calc(100vh - 24px);overflow:hidden}
+dialog[open]:not(.fileview):not(#dlgCho):not(#dlgLogin) > form{display:flex;flex-direction:column;flex:1;min-height:0}
 dialog.small{width:min(420px,96vw);max-width:calc(100% - 6px - 2em)}
 dialog::backdrop{background:rgba(0,0,0,.4)}
 .notice-dlg .dlg-b{display:flex;align-items:center;gap:14px;font-size:calc(var(--fs,15px)*1.071)}
@@ -152,10 +154,10 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .notice-dlg.is-ok .dlg-h{color:#16a34a}.notice-dlg.is-err .dlg-h{color:var(--bad)}
 .notice-dlg .dlg-f{justify-content:center}
 .field-err{border-color:var(--bad)!important;outline:2px solid color-mix(in srgb,var(--bad) 35%,transparent)}
-.dlg-h{padding:12px 18px;border-bottom:1px solid var(--line);font-weight:600;font-size:1.15em;display:flex;justify-content:space-between;align-items:center}
+.dlg-h{flex:none;padding:12px 18px;border-bottom:1px solid var(--line);font-weight:600;font-size:1.15em;display:flex;justify-content:space-between;align-items:center}
 .dlg-h button{border:none;background:none;font-size:1em;color:var(--text)}
-.dlg-b{padding:16px 18px;max-height:72vh;overflow:auto}
-.dlg-f{padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.dlg-b{flex:1 1 auto;min-height:0;padding:16px 18px;overflow:auto}
+.dlg-f{flex:none;padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 /* Cửa sổ hẹp ("Hẹp"): các nút ở chân hộp thoại nằm giữa; ô trạng thái tài khoản (nếu có) lên một hàng riêng, cũng ở giữa */
 @media(max-width:880px){.dlg-f{justify-content:center}.dlg-f .pf-status,.pf-acts .pf-status{margin-right:0;flex-basis:100%;justify-content:center}}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}
