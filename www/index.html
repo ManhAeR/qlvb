@@ -260,6 +260,10 @@
   #pfLanDau{margin:0 0 10px;padding:8px 12px;border:1px solid var(--pri-line);border-left:4px solid var(--pri);border-radius:var(--radius)}
   #dlgForm .dlg-h .frm-nhap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:calc(var(--fs,15px)*1);font-weight:600;
     border:1px solid var(--pri-line,var(--line));background:var(--card);color:var(--pri-ink,var(--text));white-space:nowrap}
+  @media(max-width:720px){
+    #dlgForm .dlg-h{flex-wrap:wrap;gap:6px}
+    #dlgForm .dlg-h .frm-nhap{position:static;transform:none;order:3;margin:2px auto 0}
+  }
   #dlgUsers .ubox h4.uhead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
   #dlgUsers .ubox h4.uhead button{font-size:calc(var(--fs,15px)*0.929);font-weight:400}
   #dlgUsers .ubox h4 .muted{font-weight:400;font-size:calc(var(--fs,15px)*0.929)}
