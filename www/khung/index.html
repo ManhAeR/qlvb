@@ -325,7 +325,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     // (bỏ ?mo= / ?sua=: lệnh mở chức năng chỉ chạy một lần, F5 không mở lại)
     const u = new URL(w.location.href);
     const moContactTuMenu = u.searchParams.has('sua');
-    u.searchParams.delete('mo'); u.searchParams.delete('sua');
+    u.searchParams.delete('mo'); u.searchParams.delete('sua'); u.searchParams.delete('xem');
     const dangXem = u.pathname + u.search + u.hash;
     history.replaceState(null, '', '/khung/' + (dangXem === '/' ? '' : '?p=' + encodeURIComponent(dangXem)));
     // Bấm / nhấn Esc trong khung giữa cũng đóng các danh sách của khung ngoài (sự kiện trong khung không lan ra ngoài)
