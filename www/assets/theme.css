@@ -583,9 +583,9 @@ dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
 :root[data-bento] :is(input,select,textarea,.isel-btn,.picker-box):focus{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.22);outline:0}
 :root[data-bento] dialog{border-radius:calc(var(--radius) + 20px);background:color-mix(in srgb,var(--card) 92%,transparent);
   backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3)}
-/* Hộp thoại có danh sách chọn / lịch ngày: bỏ backdrop-filter để không làm lệch phần tử position:fixed con */
+/* Hộp thoại có danh sách chọn / lịch ngày: bỏ backdrop-filter để không làm lệch phần tử position:fixed con; đặt nền đặc tránh xuyên bảng phía sau */
 :root[data-bento] dialog:has(.isel-list,.isel,.dp,.dp-pop,.picker-box,input[type=date]){
-  backdrop-filter:none;-webkit-backdrop-filter:none}
+  backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--card)}
 :root[data-bento] dialog::backdrop{background:rgba(3,6,12,.55)}
 
 /* Phần đầu trang Giới thiệu / Liên hệ (.hero): ô kính lớn có dải sáng aurora và lưới mờ, tiêu đề chữ chuyển màu */

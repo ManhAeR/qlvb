@@ -134,6 +134,7 @@
   #docTable th{border-bottom:2px solid var(--line);letter-spacing:var(--th-letter)}
   /* Các cột (trừ Trích yếu) co vừa khít nội dung; cột Trích yếu chiếm toàn bộ phần còn lại của bảng */
   #docTable{width:100%}
+  @media(max-width:640px){#docTable{min-width:920px}}
   #docTable th{white-space:normal}
   #docTable td:not(.trich):not(.wrapx){white-space:nowrap}
   /* Nội dung dài hơn cột (đổi độ rộng cột / cỡ chữ lớn): tự thu gọn thêm "…", rê chuột vào để xem đầy đủ (xem ganTipTran) */
