@@ -9,7 +9,7 @@ so() { sed -n 's/.*AssemblyVersion("\([0-9.]*\)").*/\1/p'; }
 cu=$(git show HEAD:./src/PhienBan.cs 2>/dev/null | so); nay=$(so < src/PhienBan.cs)
 [ -n "$nay" ] || { echo "Không đọc được số phiên bản trong src/PhienBan.cs" >&2; exit 1; }
 if [ "$cu" = "$nay" ]; then
-  n=$(echo "$nay" | awk -F. '{ n = $1 * 100 + $2 * 10 + $3 + 1; print int(n / 100) "." int(n / 10) % 10 "." n % 10 }')
+  n=$(echo "$nay" | awk -F. '{ if ($2 + 0 < 10 && $3 + 0 < 10) { n = $1 * 100 + $2 * 10 + $3 + 1; print int(n / 100) "." int(n / 10) % 10 "." n % 10 } else { print $1 "." $2 "." ($3 + 1) } }')
   sed "s/AssemblyVersion(\"$nay\")/AssemblyVersion(\"$n\")/" src/PhienBan.cs > src/PhienBan.tmp && mv src/PhienBan.tmp src/PhienBan.cs || exit 1
   nay=$n
   [ "$1" = --hook ] && echo "Phiên bản tự tăng lên $nay: chạy lại src/build.bat để tệp exe mang số này." >&2

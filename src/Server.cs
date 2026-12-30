@@ -89,7 +89,19 @@ static class Prereq
     }
 
     public static bool NetOk() { return !Sim("net") && NetRelease() >= 378389; }
-    public static bool SqliteOk() { return !Sim("sqlite") && LoadLibrary("winsqlite3.dll") != IntPtr.Zero; }
+    public static bool SqliteVersionOk()
+    {
+        try
+        {
+            string v = SqliteVersion();
+            var m = Regex.Match(v ?? "", @"^(\d+)\.(\d+)");
+            if (!m.Success) return false;
+            int maj = int.Parse(m.Groups[1].Value), min = int.Parse(m.Groups[2].Value);
+            return maj > 3 || (maj == 3 && min >= 27);
+        }
+        catch { return false; }
+    }
+    public static bool SqliteOk() { return !Sim("sqlite") && LoadLibrary("winsqlite3.dll") != IntPtr.Zero && SqliteVersionOk(); }
 
     public static string SqliteVersion()
     {
@@ -524,7 +536,7 @@ static class App
     static string root, www, filesDir, backupDir;
     const long MAX_BODY = 150L * 1024 * 1024;   // giới hạn chung của một yêu cầu (lớn hơn MAX_FILE để tải được tệp đính kèm)
     const int MAX_FILE = 100 * 1024 * 1024;     // giới hạn mỗi tệp đính kèm
-    const long MAX_CAP_NHAT = 60L * 1024 * 1024; // giới hạn gói cập nhật tải tay
+    const long MAX_CAP_NHAT = 150L * 1024 * 1024; // giới hạn gói cập nhật tải tay (khớp CapNhat.MAX_GOI)
     const long MAX_PDF_GOI_Y = 20L * 1024 * 1024; // giới hạn tệp PDF phân tích gợi ý
     const long MAX_JSON = 2L * 1024 * 1024;     // giới hạn yêu cầu không phải tải tệp
     static readonly SemaphoreSlim uploadSem = new SemaphoreSlim(4, 4);
@@ -883,20 +895,37 @@ static class App
     // Cửa sổ chọn tệp / thư mục trên máy chủ có thể bị bỏ quên cả đêm: lúc chờ chọn không tính là đang làm dở, nếu không sẽ chặn cập nhật
     static string ChoChon(Req r, Func<string> mo) { XongXuLy(r); string p = mo(); VaoXuLy(r); return p; }
 
+    static readonly Dictionary<string, int> ketNoiIp = new Dictionary<string, int>();
+    const int MAX_CONN_PER_IP = 64;
+
     // ---------- Vòng đời một kết nối ----------
     static void Handle(object o)
     {
+        string remoteIp = null;
+        bool giuIp = false;
         using (var client = (TcpClient)o)
         {
             try
             {
+                var ep = client.Client.RemoteEndPoint as IPEndPoint;
+                if (ep != null)
+                {
+                    remoteIp = ep.Address.ToString();
+                    int hanIp = IPAddress.IsLoopback(ep.Address) ? 128 : MAX_CONN_PER_IP;
+                    lock (ketNoiIp)
+                    {
+                        int cur; ketNoiIp.TryGetValue(remoteIp, out cur);
+                        if (cur >= hanIp) { try { Write(client.GetStream(), Err(429, "Quá nhiều kết nối đồng thời từ máy này")); } catch { } return; }
+                        ketNoiIp[remoteIp] = cur + 1; giuIp = true;
+                    }
+                }
                 client.ReceiveTimeout = 10000; client.SendTimeout = 60000;
                 NetworkStream s = client.GetStream();
                 Resp res; Req req = null;
                 try {
                 try
                 {
-                    try { req = Read(s, ((IPEndPoint)client.Client.RemoteEndPoint).Address.ToString()); }
+                    try { req = Read(s, remoteIp ?? ((IPEndPoint)client.Client.RemoteEndPoint).Address.ToString()); }
                     catch (IOException) { return; }   // máy khách ngắt kết nối; lỗi đọc / ghi đĩa trong Route thì báo ở dưới
                     if (req == null) return;
                     res = Route(req);
@@ -913,35 +942,62 @@ static class App
                 using (res.Luong) Write(s, res);
                 if (req == null)
                 {
-                    // Từ chối khi máy khách chưa gửi hết (tệp quá lớn): đóng ngay thì Windows ngắt ngang, trình duyệt không đọc được
-                    // lý do. Báo đã gửi xong, nhận nốt rồi bỏ (tối đa 30 giây) mới đóng.
+                    // Từ chối khi máy khách chưa gửi hết: gửi xong phản hồi, nhận bỏ tối đa 2 giây / 256 KB rồi đóng
                     client.Client.Shutdown(SocketShutdown.Send);
-                    var bo = new byte[65536]; var han = DateTime.UtcNow.AddSeconds(30);
-                    while (DateTime.UtcNow < han && s.Read(bo, 0, bo.Length) > 0) { }
+                    client.ReceiveTimeout = 2000;
+                    var bo = new byte[65536]; var han = DateTime.UtcNow.AddSeconds(2); int daBo = 0;
+                    while (DateTime.UtcNow < han && daBo < 256 * 1024)
+                    {
+                        int n = s.Read(bo, 0, bo.Length);
+                        if (n <= 0) break;
+                        daBo += n;
+                    }
                 }
                 } finally { if (req != null) { if (req._giuUpload) { req._giuUpload = false; uploadSem.Release(); } XongXuLy(req); } }
             }
             catch { }
+            finally
+            {
+                if (giuIp)
+                    lock (ketNoiIp)
+                    {
+                        int cur;
+                        if (ketNoiIp.TryGetValue(remoteIp, out cur))
+                        {
+                            if (cur <= 1) ketNoiIp.Remove(remoteIp);
+                            else ketNoiIp[remoteIp] = cur - 1;
+                        }
+                    }
+            }
         }
     }
 
     static Req Read(NetworkStream s, string ip)
     {
         var hdr = new MemoryStream();
-        int state = 0;
+        var buf = new byte[4096];
+        int hdrEnd = -1;
         var han = DateTime.UtcNow.AddSeconds(15);   // tổng thời gian nhận phần đầu: gửi nhỏ giọt không giữ được luồng xử lý
-        while (state < 4)
+        while (hdrEnd < 0)
         {
-            int b = s.ReadByte();
-            if (b < 0) return null;
+            int n = s.Read(buf, 0, buf.Length);
+            if (n <= 0) return null;
             if (DateTime.UtcNow > han) throw new IOException("Gửi quá chậm");
-            hdr.WriteByte((byte)b);
-            if (hdr.Length > 32768) throw new HttpError(400, "Header quá lớn");
-            if (b == '\r' && (state == 0 || state == 2)) state++;
-            else if (b == '\n' && (state == 1 || state == 3)) state++;
-            else state = (b == '\r') ? 1 : 0;
+            int prevLen = (int)hdr.Length;
+            hdr.Write(buf, 0, n);
+            byte[] arr = hdr.GetBuffer();
+            int tot = (int)hdr.Length;
+            int scanFrom = Math.Max(0, prevLen - 3);
+            for (int j = scanFrom; j + 3 < tot; j++)
+            {
+                if (arr[j] == '\r' && arr[j + 1] == '\n' && arr[j + 2] == '\r' && arr[j + 3] == '\n') { hdrEnd = j + 4; break; }
+            }
+            if ((hdrEnd < 0 && tot > 32768) || hdrEnd > 32768) throw new HttpError(400, "Header quá lớn");
         }
-        string[] lines = Encoding.UTF8.GetString(hdr.ToArray()).Split(new[] { "\r\n" }, StringSplitOptions.None);
+        byte[] all = hdr.ToArray();
+        byte[] thua = all.Length > hdrEnd ? new byte[all.Length - hdrEnd] : null;
+        if (thua != null) Buffer.BlockCopy(all, hdrEnd, thua, 0, thua.Length);
+        string[] lines = Encoding.UTF8.GetString(all, 0, hdrEnd).Split(new[] { "\r\n" }, StringSplitOptions.None);
         string[] first = lines[0].Split(' ');
         if (first.Length < 3) throw new HttpError(400, "Yêu cầu không hợp lệ");
         var r = new Req { Method = first[0].ToUpperInvariant(), Ip = ip };
@@ -967,22 +1023,24 @@ static class App
         }
         if (r.H("Transfer-Encoding") != null) throw new HttpError(400, "Không hỗ trợ Transfer-Encoding");
         // Chưa đăng nhập: nhận xong mới tính là đang làm dở, để máy lạ gửi nhỏ giọt không chặn được việc cập nhật
-        if (r.Path.StartsWith("/api/") && r.H("Content-Length") != null && CurrentUser(r) == null) { DocThan(s, r); VaoXuLy(r); return r; }
+        bool daDangNhap = r.H("Content-Length") == null || CurrentUser(r) != null;
+        if (r.Path.StartsWith("/api/") && r.H("Content-Length") != null && !daDangNhap) { DocThan(s, r, thua, false); VaoXuLy(r); return r; }
         VaoXuLy(r);
-        try { DocThan(s, r); } catch { XongXuLy(r); throw; }
+        try { DocThan(s, r, thua, daDangNhap); } catch { XongXuLy(r); throw; }
         return r;
     }
 
-    static void DocThan(NetworkStream s, Req r)
+    static void DocThan(NetworkStream s, Req r, byte[] thua, bool daDangNhap)
     {
         long len = 0;
         string cl = r.H("Content-Length");
         if (cl != null && (!long.TryParse(cl, NumberStyles.None, CultureInfo.InvariantCulture, out len) || len < 0)) throw new HttpError(400, "Content-Length sai");
-        // Chỉ yêu cầu tải tệp đính kèm, gói cập nhật (đã đăng nhập, đúng quyền) được gửi dữ liệu lớn; yêu cầu khác tối đa 2 MB
-        // -> máy lạ hoặc tài khoản không đủ quyền không thể bắt máy chủ cấp bộ nhớ lớn
+        // Chỉ yêu cầu tải tệp đính kèm, gói cập nhật (đã đăng nhập, đúng quyền) được gửi dữ liệu lớn; yêu cầu khác tối đa 2 MB (chưa đăng nhập tối đa 64 KB)
         bool upload = r.Method == "POST" && Regex.IsMatch(r.Path, @"^/api/(docs/\d+/files|cap-nhat/tep)/?$");
         bool goiYPdf = r.Method == "POST" && Regex.IsMatch(r.Path, @"^/api/docs/goi-y-pdf/?$");
-        long maxBody = goiYPdf ? MAX_PDF_GOI_Y : (upload ? MAX_BODY : MAX_JSON);
+        if (!daDangNhap && !goiYPdf && len > 64 * 1024)
+            throw new HttpError(upload ? 401 : 413, upload ? "Chưa đăng nhập hoặc phiên làm việc đã hết hạn" : "Dữ liệu gửi lên quá lớn");
+        long maxBody = goiYPdf ? MAX_PDF_GOI_Y : (upload ? MAX_BODY : (daDangNhap ? MAX_JSON : 64 * 1024));
         if (len > maxBody) throw new HttpError(413, goiYPdf ? "Tệp PDF phân tích gợi ý tối đa 20 MB" : "Dữ liệu gửi lên quá lớn");
         if (goiYPdf || (upload && len > MAX_JSON))
         {
@@ -1019,8 +1077,14 @@ static class App
             try
             {
                 r.Body = new byte[len];
-                var han = DateTime.UtcNow.AddSeconds(60 + len / 20000);   // mạng chậm nhất chấp nhận: 20 KB/giây
                 int off = 0;
+                if (thua != null && thua.Length > 0)
+                {
+                    int copy = (int)Math.Min(len, thua.Length);
+                    Buffer.BlockCopy(thua, 0, r.Body, 0, copy);
+                    off = copy;
+                }
+                var han = DateTime.UtcNow.AddSeconds(Math.Min(600, 60 + len / 20000));   // mạng chậm nhất 20 KB/giây, trần 10 phút
                 while (off < len)
                 {
                     int n = s.Read(r.Body, off, (int)Math.Min(65536, len - off));
@@ -1165,11 +1229,13 @@ static class App
         return u.TryGetValue("doiMk", out v) && v != null && v != DBNull.Value && Convert.ToInt64(v) != 0;
     }
 
-    static Resp StartSession(Dictionary<string, object> u, string ip)
+    static Resp StartSession(Dictionary<string, object> u, string ip, Req r = null)
     {
         var b = new byte[32];
         using (var g = RandomNumberGenerator.Create()) g.GetBytes(b);
         string tok = BitConverter.ToString(b).Replace("-", "").ToLowerInvariant();
+        string oldTok = r == null ? null : r.Cookie("vbd");
+        if (!string.IsNullOrEmpty(oldTok)) db.ExecPhu("DELETE FROM sessions WHERE tokenHash=?", Sha(oldTok));
         db.ExecPhu("DELETE FROM sessions WHERE expires<?", Unix());
         db.ExecPhu("INSERT INTO sessions(tokenHash,userId,expires) VALUES(?,?,?)", Sha(tok), u["id"], Unix() + SESSION_HOURS * 3600);
         Log(u, "Đăng nhập", null, "Từ máy " + ip);
@@ -1643,7 +1709,17 @@ static class App
             if (Convert.ToInt64(db.Scalar("SELECT COUNT(*) FROM users")) > 0) throw new HttpError(403, "Hệ thống đã có tài khoản quản trị");
             return db.Query("SELECT * FROM users WHERE id=?", CreateUser(b, "admin", null))[0];
         });
-        return StartSession(u, r.Ip);
+        return StartSession(u, r.Ip, r);
+    }
+
+    static void DonFails()
+    {
+        if (fails.Count > 200)
+            foreach (var k in fails.Where(x => x.Value.Until <= DateTime.Now && x.Value.Last < DateTime.Now.AddMinutes(-15)).Select(x => x.Key).ToList())
+                fails.Remove(k);
+        if (fails.Count > 5000)
+            foreach (var k in fails.OrderBy(x => x.Value.Last).Take(fails.Count - 4000).Select(x => x.Key).ToList())
+                fails.Remove(k);
     }
 
     static bool DangKhoaDn(string khoa, out Fail f) { return fails.TryGetValue(khoa, out f) && f.Until > DateTime.Now; }
@@ -1696,10 +1772,7 @@ static class App
                 Fail f;
                 if (DangKhoaDn(key, out f) || DangKhoaDn(may, out f))
                     throw new HttpError(429, "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau " + Math.Ceiling((f.Until - DateTime.Now).TotalMinutes) + " phút.");
-                // Dọn các mục cũ (sai lần cuối quá 15 phút, không còn bị khóa) để bộ đếm không phình mãi khi bị dò nhiều tên
-                if (fails.Count > 200)
-                    foreach (var k in fails.Where(x => x.Value.Until <= DateTime.Now && x.Value.Last < DateTime.Now.AddMinutes(-15)).Select(x => x.Key).ToList())
-                        fails.Remove(k);
+                DonFails();
             }
             var rows = db.Query("SELECT * FROM users WHERE username=? AND active=1", un);
             // Tên không có vẫn băm mật khẩu: thời gian trả lời như nhau, không dò được tên nào có thật
@@ -1715,7 +1788,7 @@ static class App
                         : "Còn " + (MAX_LOGIN_FAIL - lan) + " lần thử, sai " + MAX_LOGIN_FAIL + " lần sẽ tạm khóa đăng nhập 5 phút."));
             }
             lock (fails) { fails.Remove(key); }
-            return StartSession(rows[0], r.Ip);
+            return StartSession(rows[0], r.Ip, r);
         });
     }
 
@@ -1735,9 +1808,7 @@ static class App
                 Fail f;
                 if (DangKhoaDn(key, out f) || DangKhoaDn(may, out f))
                     throw new HttpError(429, "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau " + Math.Ceiling((f.Until - DateTime.Now).TotalMinutes) + " phút.");
-                if (fails.Count > 200)
-                    foreach (var k in fails.Where(x => x.Value.Until <= DateTime.Now && x.Value.Last < DateTime.Now.AddMinutes(-15)).Select(x => x.Key).ToList())
-                        fails.Remove(k);
+                DonFails();
             }
             var rows = db.Query("SELECT * FROM users WHERE username=? AND active=1", un);
             if (!VerifyPw(pw, rows.Count > 0 ? (string)rows[0]["salt"] : muoiGia, rows.Count > 0 ? (string)rows[0]["pwhash"] : ""))
@@ -2137,6 +2208,7 @@ static class App
             {
                 Fail f;
                 if (DangKhoaDn(khoa, out f)) throw new HttpError(429, "Nhập sai mật khẩu hiện tại quá nhiều lần. Vui lòng thử lại sau " + Math.Ceiling((f.Until - DateTime.Now).TotalMinutes) + " phút.");
+                DonFails();
             }
             if (!VerifyPw(S(b, "old"), (string)row["salt"], (string)row["pwhash"]))
             {
@@ -2706,6 +2778,23 @@ static class App
         if (S(v["ngayDen"]).Length == 0) throw new HttpError(400, "Chưa nhập ngày nhận");
         foreach (var f in new[] { "soKyHieu", "coQuan", "trichYeu" })
             if (S(v[f]).Length == 0) throw new HttpError(400, "Chưa nhập " + LABEL[f].ToLower());
+        foreach (var f in new[] { "soKyHieu", "coQuan", "nguoiKy", "loai", "hinhThuc", "soTo", "soTraLoi", "hoSo", "doMat", "doKhan", "bcThang", "bcQuy", "bc6Thang", "bcNam" })
+        {
+            string val = S(v[f]);
+            if (val.Length > 200 && (old == null || S(old[f]) != val))
+                throw new HttpError(400, LABEL[f] + " quá dài (tối đa 200 ký tự)");
+        }
+        {
+            string nxl = S(v["nguoiXL"]);
+            if (nxl.Length > 2000 && (old == null || S(old["nguoiXL"]) != nxl))
+                throw new HttpError(400, LABEL["nguoiXL"] + " quá dài (tối đa 2000 ký tự)");
+        }
+        foreach (var f in new[] { "trichYeu", "yKien", "ketQua", "ghiChu" })
+        {
+            string val = S(v[f]);
+            if (val.Length > 4000 && (old == null || S(old[f]) != val))
+                throw new HttpError(400, LABEL[f] + " quá dài (tối đa 4000 ký tự)");
+        }
         // Hạn báo cáo chỉ dành cho văn bản loại "Báo cáo": đổi sang loại khác thì bỏ các hạn báo cáo
         if (!IsBaoCao(S(v["loai"]))) foreach (var f in BAO_CAO_FIELDS.Concat(NHAC_FIELDS)) v[f] = "";
         for (int i = 0; i < NHAC_FIELDS.Length; i++)
@@ -2719,7 +2808,20 @@ static class App
         if (!STATUSES.Contains(tt)) throw new HttpError(400, "Trạng thái không hợp lệ");
         v["trangThai"] = tt;
         // Ngày hoàn thành chỉ có khi Đã xử lý / Lưu hồ sơ: tự điền hôm nay nếu trống; trạng thái khác thì xóa
-        if (DA_XONG.Contains(tt)) { if (S(v["ngayXong"]).Length == 0) v["ngayXong"] = Today(); }
+        if (DA_XONG.Contains(tt))
+        {
+            if (S(v["ngayXong"]).Length == 0)
+            {
+                string homNay = Today(), nd = S(v["ngayDen"]);
+                v["ngayXong"] = string.CompareOrdinal(homNay, nd) < 0 ? nd : homNay;
+            }
+            else
+            {
+                string nx = S(v["ngayXong"]), nd = S(v["ngayDen"]);
+                if (string.CompareOrdinal(nx, nd) < 0 && (old == null || S(old["ngayXong"]) != nx || S(old["ngayDen"]) != nd))
+                    throw new HttpError(400, "Ngày hoàn thành (" + Dmy(nx) + ") không được trước Ngày nhận (" + Dmy(nd) + ").");
+            }
+        }
         else v["ngayXong"] = "";
         return long.Parse(S(v["ngayDen"]).Substring(0, 4));
     }
@@ -2930,7 +3032,7 @@ static class App
         {
             db.Exec("UPDATE ho_so SET so=?, tieuDe=?, thoiHan=?, nguoiLap=?, ghiChu=? WHERE id=?", v["so"], v["tieuDe"], v["thoiHan"], v["nguoiLap"], v["ghiChu"], id);
             if (S(cu[0]["so"]) != v["so"])
-                foreach (var d in db.Query("SELECT id, hoSo FROM docs WHERE IFNULL(hoSo,'')<>''"))
+                foreach (var d in db.Query("SELECT id, hoSo FROM docs WHERE xoaLuc IS NULL AND IFNULL(hoSo,'')<>''"))
                     if (NameKey(S(d["hoSo"])) == NameKey(S(cu[0]["so"]))) { db.Exec("UPDATE docs SET hoSo=?, capNhat=?, capNhatBoi=? WHERE id=?", v["so"], LucSua(), u["username"], d["id"]); n++; }
         }
         Log(u, id == 0 ? "Thêm hồ sơ" : "Sửa hồ sơ", null, (id > 0 && S(cu[0]["so"]) != v["so"] ? cu[0]["so"] + " → " : "") + v["so"] + " – " + Short(v["tieuDe"]) + (n > 0 ? "; đổi số hồ sơ trong " + n + " văn bản" : ""));
@@ -4240,7 +4342,7 @@ static class App
                     { File.Delete(tam); throw new Exception("Bản chép sang " + dich + " không đủ dung lượng (ổ đầy?)"); }
                     File.Move(tam, Path.Combine(dich, banMoi));
                 }
-                foreach (var f in TepSaoLuu(dich).Where(f => Path.GetFileName(f) != banMoi).OrderByDescending(File.GetLastWriteTime).Skip(29))
+                foreach (var f in TepSaoLuu(dich).Concat(Directory.GetFiles(dich, "vanban_*.db")).Distinct(StringComparer.OrdinalIgnoreCase).Where(f => Path.GetFileName(f) != banMoi).OrderByDescending(File.GetLastWriteTime).Skip(29))
                     try { File.Delete(f); } catch { }
                 var k = ChepMoi(filesDir, Path.Combine(dich, TEP_BACKUP));
                 themLoi = k[1] > 0 ? k[1] + " tệp đính kèm không chép được (xem nhật ký máy chủ)" : null;
@@ -4674,6 +4776,7 @@ static class App
         if (Encoding.ASCII.GetString(head, 0, 15) != "SQLite format 3")
             throw new HttpError(400, "Tệp \"" + Path.GetFileName(file) + "\" không phải bản sao lưu CSDL hợp lệ");
         Db src = null;
+        bool daKhoa = false;
         try
         {
             try { src = Db.OpenReadOnly(file); } catch { throw new HttpError(400, "Không mở được tệp \"" + Path.GetFileName(file) + "\""); }
@@ -4688,7 +4791,13 @@ static class App
             try { admins = Convert.ToInt64(src.Scalar("SELECT count(*) FROM users WHERE role='admin' AND active=1")); } catch { }
             if (admins == 0) throw new HttpError(400, "Bản sao lưu không có tài khoản quản trị nào đang hoạt động – khôi phục sẽ không đăng nhập quản trị được");
 
-            string safety = Backup(file);   // giữ lại dữ liệu hiện tại trước khi ghi đè (không dọn chính tệp đang khôi phục)
+            // Khóa tiếp nhận yêu cầu mới và đợi các yêu cầu đang chạy (ngoài chính yêu cầu khôi phục này) hoàn tất
+            dangKhoa = true; daKhoa = true;
+            Thread.MemoryBarrier();
+            var cho = DateTime.UtcNow.AddSeconds(10);
+            while (Thread.VolatileRead(ref dangXuLy) > 1 && DateTime.UtcNow < cho) Thread.Sleep(50);
+
+            string safety = SaoLuuCsdl(file);   // chỉ sao lưu nhanh CSDL trước khi ghi đè; đồng bộ tệp & ổ ngoài chạy nền
             Log(u, "Sao lưu", null, safety + " (tự động trước khi khôi phục)");
             lock (db.Lock)                        // yêu cầu khác chờ tới khi dữ liệu khôi phục đã đủ cột / bảng
             {
@@ -4702,13 +4811,23 @@ static class App
             int[] tep = { 0, 0 };
             try { tep = KhoiPhucTep(); } catch (Exception e) { Log("Lỗi lấy lại tệp đính kèm sau khôi phục: " + e.Message); }
             ThreadPool.QueueUserWorkItem(_ => DocChuTep());   // sau khi đã lấy lại tệp: tệp PDF chưa có trên đĩa sẽ bị coi là không có chữ
+            string safetyBg = safety;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { DongBoTep(); } catch (Exception e) { Log("Lỗi sao lưu tệp sau khôi phục: " + e.Message); }
+                try { DongBoNoiThem(safetyBg); } catch (Exception e) { Log("Lỗi sao lưu thêm sau khôi phục: " + e.Message); }
+            });
             string tepTT = (tep[0] > 0 ? "; lấy lại " + tep[0] + " tệp đính kèm từ bản sao lưu" : "") + (tep[1] > 0 ? "; còn thiếu " + tep[1] + " tệp đính kèm" : "");
             Log(u, "Khôi phục dữ liệu", null, "Từ " + Path.GetFileName(file) + "; dữ liệu trước đó đã lưu tại " + safety + tepTT);
             Log("Đã khôi phục dữ liệu từ " + file + " (bản trước khi khôi phục: " + safety + ")" + tepTT);
             return J(new Dictionary<string, object> { { "file", Path.GetFileName(file) }, { "safety", safety },
                 { "tepKhoiPhuc", tep[0] }, { "tepThieu", tep[1] } });
         }
-        finally { if (src != null) src.Close(); }
+        finally
+        {
+            if (daKhoa) { dangKhoa = false; Thread.MemoryBarrier(); }
+            if (src != null) src.Close();
+        }
     }
 
     static void BackupLoop()

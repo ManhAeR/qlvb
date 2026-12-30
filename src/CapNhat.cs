@@ -59,7 +59,7 @@ static class CapNhat
         }
         var o = (Dictionary<string, object>)App.Json.DeserializeObject(Encoding.UTF8.GetString(nd));
         var b = new BanMoi { PhienBan = (string)o["phienBan"], Ngay = (string)o["ngay"], GhiChu = (string)o["ghiChu"] };
-        if ((string)o["phanMem"] != "quan-ly-van-ban-den" || !Regex.IsMatch(b.PhienBan, @"^\d{1,4}\.\d\.\d$")) throw new Exception("Bản cập nhật không phải của phần mềm này");
+        if ((string)o["phanMem"] != "quan-ly-van-ban-den" || !Regex.IsMatch(b.PhienBan, @"^\d{1,4}\.\d{1,3}\.\d{1,3}$")) throw new Exception("Bản cập nhật không phải của phần mềm này");
         foreach (var kv in (Dictionary<string, object>)o["tep"])
         {
             // chỉ tệp chương trình, hướng dẫn và www: gói không bao giờ ghi được vào data hay ra ngoài thư mục phần mềm
@@ -172,7 +172,7 @@ static class CapNhat
             {
                 if (TuKiem && (DateTime.Now - lucKiem).TotalSeconds >= KhoaCapNhat.CHU_KY) KiemTra();
                 var b = moi; var kq = KetQua(); string nay = DateTime.Now.ToString("yyyyMMdd");
-                bool daLoi = b != null && kq != null && !(bool)kq["ok"] && (string)kq["den"] == b.PhienBan;
+                bool daLoi = b != null && kq != null && kq.ContainsKey("ok") && kq["ok"] is bool && !(bool)kq["ok"] && Str(kq, "den") == b.PhienBan;
                 if (b != null && TuCai && (DateTime.Now.Hour < 5 || KhoaCapNhat.THU) && daThu != nay && !daLoi && Giu()) { daThu = nay; BatDau(null, b, false); }
             }
             catch (Exception e) { App.Log("Lỗi tự kiểm tra bản mới: " + e.Message); }
@@ -311,10 +311,12 @@ static class CapNhat
         using (Process.Start(new ProcessStartInfo(Exe, "cap-nhat-phu " + pid) { UseShellExecute = true, WorkingDirectory = Root })) { }
     }
 
-    static string TenKhoa { get { using (var h = SHA256.Create()) return "Global\\QLVB-CN-" + BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(Root.ToLowerInvariant()))).Replace("-", ""); } }
+    static string KhoaHash { get { using (var h = SHA256.Create()) return BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(Root.ToLowerInvariant()))).Replace("-", ""); } }
+    static string TenKhoaPhu { get { return "Global\\QLVB-CN-PHU-" + KhoaHash; } }
+    static string TenKhoaTram { get { return "Global\\QLVB-CN-TRAM-" + KhoaHash; } }
     static bool PhuDangChay()
     {
-        using (var m = new Mutex(false, TenKhoa))
+        using (var m = new Mutex(false, TenKhoaPhu))
         {
             try { if (!m.WaitOne(0)) return true; } catch (AbandonedMutexException) { }
             m.ReleaseMutex(); return false;
@@ -377,7 +379,7 @@ static class CapNhat
 
     public static void ChayPhu(int pid)
     {
-        using (var m = new Mutex(false, TenKhoa))
+        using (var m = new Mutex(false, TenKhoaPhu))
         {
             try { if (!m.WaitOne(0)) return; } catch (AbandonedMutexException) { }
             try { ChayPhu2(pid); }
@@ -588,7 +590,7 @@ static class CapNhat
         string moiExe = Exe + ".moi", cuExe = Exe + ".cu";
         try
         {
-            using (var m = new Mutex(false, TenKhoa))
+            using (var m = new Mutex(false, TenKhoaTram))
             {
                 try { if (!m.WaitOne(0)) return false; } catch (AbandonedMutexException) { }
                 try

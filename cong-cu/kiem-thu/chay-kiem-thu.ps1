@@ -58,7 +58,7 @@ try {
   $an = Phien
   Check ((Api $an GET '/api/me').json.setup -eq $true) 'CSDL trống: /api/me báo cần khởi tạo'
   $pb = ([version][Diagnostics.FileVersionInfo]::GetVersionInfo($Exe).FileVersion).ToString(3)
-  Check ($pb -match '^[1-9]\d*\.\d\.\d$' -and (Api $an GET '/api/me').json.phienBan -eq $pb) "/api/me trả số phiên bản của tệp exe ($pb)"
+  Check ($pb -match '^[1-9]\d*\.\d+\.\d+$' -and (Api $an GET '/api/me').json.phienBan -eq $pb) "/api/me trả số phiên bản của tệp exe ($pb)"
   # Trang Giới thiệu: lần cập nhật gần nhất (có ghi chú phát hành: xem kiem-tra-cap-nhat.ps1)
   $r = Api $an GET '/api/phien-ban'
   Check ($r.code -eq 200 -and $r.json.phienBan -eq $pb -and -not $r.json.ngay -and -not $r.json.ghiChu) 'chưa đăng nhập xem được phiên bản; không cài từ gói phát hành thì không có ngày, ghi chú'
@@ -342,7 +342,7 @@ try {
 
   Nhom 'Thông tin cá nhân, mật khẩu, giao diện, khôi phục'
   Check ((Api $cb GET '/api/profile').json.username -eq 'tst_canbo_1') 'xem thông tin cá nhân'
-  Check ((Api $cb GET '/api/profile').json.phienBan -match '^\d+\.\d\.\d$') 'có số phiên bản cho tiêu đề cửa sổ'
+  Check ((Api $cb GET '/api/profile').json.phienBan -match '^\d+\.\d+\.\d+$') 'có số phiên bản cho tiêu đề cửa sổ'
   Check ((Api $cb POST '/api/password' @{ old = 'sai'; new = 'abcdef12' }).code -eq 400) 'đổi mật khẩu, sai mật khẩu cũ -> 400'
   Check ((Api $cb POST '/api/password' @{ old = $pw; new = '123' }).code -eq 400) 'mật khẩu mới quá ngắn -> 400'
   $th = @{ pri = '#15803d'; mode = 'light'; fs = '14'; width = 'none'; density = 'normal'; radius = '6'; header = 'color'; sticky = 'off'; footer = 'fixed' }
@@ -1876,6 +1876,14 @@ try {
   $qaOldTone = "SỞ NỘI VỤ`nCỘNG HOÀ XÃ HỘI`nCHỦ NGHĨA VIỆT NAM`nSố: 12/2026/ BC-SNV`nHOẢ TỐC`nBÁO CÁO`nTình hình thực hiện"
   $rOldTone = $mPdfPt.Invoke($null, [object[]]@($qaOldTone))['goiY']
   Check ($rOldTone['coQuan'] -eq 'SỞ NỘI VỤ' -and $rOldTone['soKyHieu'] -eq '12/2026/BC-SNV' -and $rOldTone['doKhan'] -eq 'Hỏa tốc') 'R3-M4: PdfPhanTich nhận diện đúng dấu cũ CỘNG HOÀ/HOẢ TỐC và số có khoảng trắng sau / thứ hai'
+
+  # Hồi quy QA Vòng 3 (Gói 3B): giới hạn độ dài trường SaveDoc (R3-C6), ngayXong < ngayDen (R3-L4), body chưa đăng nhập > 64KB (R3-C5)
+  $rDai = Api $ad POST '/api/docs' @{ soDen = 4910; ngayDen = $nay; soKyHieu = ('A' * 250); coQuan = 'CQ QA'; trichYeu = 'Kiểm tra độ dài' }
+  Check ($rDai.code -eq 400) 'R3-C6: SaveDoc chặn soKyHieu dài quá 200 ký tự -> 400'
+  $rNx = Api $ad POST '/api/docs' @{ soDen = 4911; ngayDen = $nay; soKyHieu = '4911/QA'; coQuan = 'CQ QA'; trichYeu = 'Kiểm tra ngayXong'; trangThai = 'Đã xử lý'; ngayXong = '2020-01-01' }
+  Check ($rNx.code -eq 400) 'R3-L4: SaveDoc chặn ngayXong trước ngayDen -> 400'
+  $rAnBig = Api $an POST '/api/login' @{ username = 'admin'; password = ('x' * 70000) }
+  Check ($rAnBig.code -eq 413) 'R3-C5: Yêu cầu JSON chưa đăng nhập vượt 64 KB bị chặn 413'
 
   [void](Api $ad DELETE "/api/users/$qaCb1Id")
   [void](Api $ad DELETE "/api/users/$qaCb2Id")
