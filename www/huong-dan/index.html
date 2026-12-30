@@ -383,7 +383,7 @@ function locVai(goc, vai) {
 }
 function xem(vai) {
   locVai(document, vai);
-  document.getElementById('hdDanhCho').textContent = VAI[vai] ? 'Dành cho ' + VAI[vai] + '. Bấm vào từng mục để xem cách làm.' : 'Chọn vai trò ở trên để xem hướng dẫn phù hợp.';
+  document.getElementById('hdDanhCho').textContent = VAI[vai] ? 'Dành cho ' + VAI[vai] + '. Bấm vào từng mục để xem cách làm.' : 'Đăng nhập để xem hướng dẫn dành cho vai trò của bạn.';
   document.querySelectorAll('[data-xem]').forEach(b => { b.classList.toggle('on', b.dataset.xem === vai); b.setAttribute('aria-pressed', b.dataset.xem === vai); });
 }
 xem('');
