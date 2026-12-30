@@ -802,7 +802,7 @@
       <b>Quản trị viên</b>: toàn quyền, quản lý tài khoản, xóa văn bản, xem nhật ký.
       <b>Lãnh đạo</b>: xem toàn bộ sổ, cho ý kiến chỉ đạo, giao người xử lý, duyệt gia hạn; không quản lý tài khoản, sao lưu.
       <b>Văn thư</b>: vào sổ, sửa văn bản, giao người xử lý hoặc trình lãnh đạo, duyệt gia hạn; không xóa văn bản.
-      <b>Cán bộ xử lý</b>: xem và sửa văn bản được giao (trừ Đơn vị/người xử lý; có Lãnh đạo thì trừ cả Hạn xử lý, Ý kiến chỉ đạo), đính kèm tệp.<br>
+      <b>Cán bộ xử lý</b>: xem văn bản được giao và cập nhật phần xử lý (trạng thái, ngày hoàn thành, kết quả xử lý, số văn bản trả lời, hồ sơ, ghi chú; và hạn xử lý khi không có Lãnh đạo), đính kèm tệp.<br>
       Khi có ít nhất một tài khoản <b>Lãnh đạo</b> đang hoạt động, văn bản vào sổ được <b>trình lãnh đạo</b> cho ý kiến rồi mới giao xử lý. Không có tài khoản Lãnh đạo thì văn thư giao xử lý trực tiếp.
     </div>
     <section class="ubox">
@@ -1954,6 +1954,8 @@ function render(){
   }).join('') : `<tr><td colspan="13" class="empty">${data.length ? iconHtml('search-x') + 'Không có văn bản phù hợp bộ lọc.' : iconHtml('inbox') + (me.role==='canbo' ? 'Chưa có văn bản nào được giao cho bạn.' : 'Chưa có văn bản nào. Bấm “' + iconHtml('file-plus') + 'Vào sổ văn bản” để bắt đầu.')}</td></tr>`;
   $('#count').textContent = `${rows.length} văn bản`;
   $('#pageInfo').textContent = `Trang ${page}/${pages}`;
+  $('#prev').disabled = page <= 1;
+  $('#next').disabled = page >= pages;
   document.querySelectorAll('#docTable th[data-k]').forEach(th => {
     const lbl = th.dataset.lbl ??= th.textContent.trim();   // mũi tên sắp xếp: icon chevron lên / xuống
     const chk = batChon && th.dataset.k === 'soDen' ? '<input type="checkbox" id="chkAll" title="Chọn tất cả trang hiện tại" aria-label="Chọn tất cả trang hiện tại">' : '';
@@ -2735,6 +2737,7 @@ async function openView(id, opts){
     finally { if (btn.isConnected) btn.disabled = false; }
   };
   if (!$('#dlgView').open) $('#dlgView').showModal();
+  const oYk = $('#ykText'); if (oYk && oYk.value) VbdTheme.gianO(oYk);
   ganXemThem($('#viewBody'));
   return true;
 }
@@ -2788,7 +2791,7 @@ function moGiaHan(r, tuChoi){
     } finally { if (btn) btn.disabled = false; }
     $('#dlgGH').close(); toast(tuChoi ? 'Đã trả lời: không đồng ý gia hạn.' : xin ? 'Đã gửi đề nghị gia hạn, chờ duyệt.' : `Đã gia hạn xử lý đến ${fmt(han)}.`); reload(); if (curViewId === r.id && $('#dlgView').open) openView(r.id, { keepBack: true });
   };
-  $('#dlgGH').showModal(); VbdTheme.gianO(f.lyDo); (tuChoi ? f.lyDo : f.han).focus();
+  $('#dlgGH').showModal(); VbdTheme.gianO(f.lyDo); (tuChoi ? f.lyDo : f.han.parentNode.querySelector('.dp-text') || f.han).focus();
 }
 // ganXemThem: dòng nào trong chi tiết / lịch sử bị cắt "…" thì thêm nút "Xem thêm" ngay dưới (bấm lại: "Thu gọn"); hết bị cắt thì bỏ nút
 function ganXemThem(root){
