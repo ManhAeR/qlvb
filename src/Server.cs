@@ -6028,7 +6028,6 @@ static class PdfText
     // Regex có hạn giờ: dữ liệu độc làm một lần so khớp chạy lâu thì dừng (bị bắt ở DocChuTep, ghi nhật ký)
     static readonly TimeSpan HAN_REGEX = TimeSpan.FromSeconds(2);
     static readonly Regex RE_BFCHAR = new Regex(@"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>", RegexOptions.None, HAN_REGEX);
-    static readonly Regex RE_BFRANGE = new Regex(@"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<[0-9A-Fa-f]*>|\[[^\]]{0,4096}\])", RegexOptions.None, HAN_REGEX);
     const long MAX_DUNG = 64L * 1024 * 1024;   // tổng số ký tự dựng ra từ dữ liệu stream (nội dung trang, object stream)
     const int MAX_CMAP = 4 * 1024 * 1024;
     static void Tieu(long n)
@@ -6053,21 +6052,115 @@ static class PdfText
     static string DocTep(byte[] pdf)
     {
         string s = L1.GetString(pdf);
-        if (!s.StartsWith("%PDF") || Regex.IsMatch(s, @"/Encrypt\s")) return "";
+        if (!s.StartsWith("%PDF")) return "";
         var objs = DocDoiTuong(s, pdf);
+        if (CoMaHoa(s, objs)) return "";
         var sb = new StringBuilder();
-        foreach (var kv in objs.OrderBy(k => k.Key))
+        var trangs = ThuTuTrang(s, objs);
+        if (trangs.Count > 0)
         {
-            if (!Regex.IsMatch(kv.Value.Dict, @"/Type\s*/Page(?![A-Za-z])")) continue;
-            KiemGio();
-            DocTrang(kv.Value.Dict, objs, sb);
-            sb.Append('\n');
-            if (sb.Length > MAX_CHU) break;
+            foreach (var p in trangs)
+            {
+                KiemGio();
+                DocTrang(p, objs, sb);
+                sb.Append('\n');
+                if (sb.Length > MAX_CHU) break;
+            }
+        }
+        else
+        {
+            foreach (var kv in objs.OrderBy(k => k.Key))
+            {
+                if (!Regex.IsMatch(kv.Value.Dict, @"/Type\s*/Page(?![A-Za-z])")) continue;
+                KiemGio();
+                DocTrang(kv.Value.Dict, objs, sb);
+                sb.Append('\n');
+                if (sb.Length > MAX_CHU) break;
+            }
         }
         string t = Regex.Replace(sb.ToString(), @"[\x00-\x08\x0B\x0C\x0E-\x1F�]", " ");
         t = Regex.Replace(App.Nfc(t), @"[ \t]+", " ");
         t = Regex.Replace(t, @"\s*\n\s*", "\n").Trim();
         return t.Length > MAX_CHU ? t.Substring(0, MAX_CHU) : t;
+    }
+
+    static bool CoMaHoa(string s, Dictionary<int, Obj> objs)
+    {
+        var reEnc = new Regex(@"/Encrypt(?=[\s/<\[(])", RegexOptions.None, HAN_REGEX);
+        int p = 0;
+        while (true)
+        {
+            int t = s.IndexOf("trailer", p, StringComparison.Ordinal);
+            if (t < 0) break;
+            int i = t + 7;
+            while (i < s.Length && char.IsWhiteSpace(s[i])) i++;
+            if (i + 1 < s.Length && s[i] == '<' && s[i + 1] == '<')
+            {
+                string d = CanBang(s, i, "<<", ">>");
+                if (reEnc.IsMatch(d)) return true;
+                p = i + d.Length;
+            }
+            else p = t + 7;
+        }
+        foreach (var o in objs.Values)
+            if (o.Dict != null && Regex.IsMatch(o.Dict, @"/Type\s*/XRef(?![A-Za-z])") && reEnc.IsMatch(o.Dict))
+                return true;
+        return false;
+    }
+
+    static List<string> ThuTuTrang(string s, Dictionary<int, Obj> objs)
+    {
+        int rootId = -1, rootVt = -1;
+        int p = 0;
+        while (true)
+        {
+            int t = s.IndexOf("trailer", p, StringComparison.Ordinal);
+            if (t < 0) break;
+            int i = t + 7;
+            while (i < s.Length && char.IsWhiteSpace(s[i])) i++;
+            if (i + 1 < s.Length && s[i] == '<' && s[i + 1] == '<')
+            {
+                string d = CanBang(s, i, "<<", ">>");
+                int r = Ref(GiaTri(d, "Root"));
+                if (r >= 0) { rootId = r; rootVt = i; }
+                p = i + d.Length;
+            }
+            else p = t + 7;
+        }
+        foreach (var o in objs.Values)
+        {
+            if (o.Dict != null && o.Vt >= rootVt && Regex.IsMatch(o.Dict, @"/Type\s*/XRef(?![A-Za-z])"))
+            {
+                int r = Ref(GiaTri(o.Dict, "Root"));
+                if (r >= 0) { rootId = r; rootVt = o.Vt; }
+            }
+        }
+        if (rootId < 0)
+        {
+            foreach (var kv in objs.OrderBy(k => k.Value.Vt))
+                if (kv.Value.Dict != null && Regex.IsMatch(kv.Value.Dict, @"/Type\s*/Catalog(?![A-Za-z])"))
+                    rootId = kv.Key;
+        }
+        var kq = new List<string>();
+        Obj root;
+        if (rootId < 0 || !objs.TryGetValue(rootId, out root) || root.Dict == null) return kq;
+        int pagesId = Ref(GiaTri(root.Dict, "Pages"));
+        if (pagesId < 0) return kq;
+        DuyetCayTrang(pagesId, objs, new HashSet<int>(), 0, kq);
+        return kq;
+    }
+
+    static void DuyetCayTrang(int id, Dictionary<int, Obj> objs, HashSet<int> daTham, int sau, List<string> kq)
+    {
+        if (sau > 50 || kq.Count > 5000 || !daTham.Add(id)) return;
+        KiemGio();
+        Obj o;
+        if (!objs.TryGetValue(id, out o) || o.Dict == null) return;
+        if (Regex.IsMatch(o.Dict, @"/Type\s*/Page(?![A-Za-z])")) { kq.Add(o.Dict); return; }
+        string kids = Giai(GiaTri(o.Dict, "Kids"), objs);
+        if (kids == null) return;
+        foreach (Match m in Regex.Matches(kids, @"(\d{1,9})\s+\d{1,9}\s+R"))
+            DuyetCayTrang(int.Parse(m.Groups[1].Value), objs, daTham, sau + 1, kq);
     }
 
     // Đọc lần lượt "n g obj … endobj" (bỏ qua dữ liệu trong stream), rồi bung các object stream
@@ -6083,7 +6176,18 @@ static class PdfText
             KiemGio();
             int start = m.Index + m.Length, eo = s.IndexOf("endobj", start, StringComparison.Ordinal);
             if (eo < 0) break;
-            int st = s.IndexOf("stream", start, eo - start, StringComparison.Ordinal);
+            int st = -1;
+            int dStart = start;
+            while (dStart < eo && char.IsWhiteSpace(s[dStart])) dStart++;
+            if (dStart + 1 < eo && s[dStart] == '<' && s[dStart + 1] == '<')
+            {
+                string dStr = CanBang(s, dStart, "<<", ">>");
+                int sauDict = dStart + dStr.Length;
+                while (sauDict < eo && char.IsWhiteSpace(s[sauDict])) sauDict++;
+                if (sauDict + 6 <= eo && string.CompareOrdinal(s, sauDict, "stream", 0, 6) == 0
+                    && (sauDict + 6 == s.Length || s[sauDict + 6] == '\r' || s[sauDict + 6] == '\n'))
+                    st = sauDict;
+            }
             var o = new Obj { Vt = m.Index };
             if (st >= 0 && st < eo)
             {
@@ -6130,8 +6234,9 @@ static class PdfText
     static byte[] GiaiMa(string dict, byte[] raw)
     {
         if (!Regex.IsMatch(dict, @"/Filter")) return raw;
-        if (!Regex.IsMatch(dict, @"/Filter\s*\[?\s*/FlateDecode\s*\]?")) return null;   // ảnh JPEG, mã khác: không phải chữ
-        if (raw.Length < 3) return null;
+        if (!Regex.IsMatch(dict, @"/Filter\s*(?:/FlateDecode(?![A-Za-z])|\[\s*/FlateDecode\s*\])")) return null;   // ảnh JPEG, nhiều bộ lọc hoặc mã khác: không phải chữ
+        if (So(dict, "Predictor") > 1) return null;   // PNG/TIFF predictor: tránh đọc sai byte lọc
+        if (raw.Length < 3 || (raw[0] & 0x0F) != 8 || (raw[1] & 0x20) != 0) return null;   // kiểm tra header zlib (deflate, không có FDICT)
         var o = new MemoryStream();
         try
         {
@@ -6240,24 +6345,65 @@ static class PdfText
             foreach (Match m in RE_BFCHAR.Matches(blk))
             { if (++ghi > MAX_MA || ++tongMa > MAX_TONG_MA) return; f.Map[Hex(m.Groups[1].Value)] = U16(m.Groups[2].Value); }
         foreach (string blk in Khoi(t, "beginbfrange", "endbfrange"))
-            foreach (Match m in RE_BFRANGE.Matches(blk))
+        {
+            int pos = 0, bl = blk.Length;
+            while (pos < bl)
             {
-                int lo = Hex(m.Groups[1].Value), hi = Math.Min(Hex(m.Groups[2].Value), lo + 65535);
-                string d = m.Groups[3].Value;
-                if (d[0] == '[')
+                string sLo = DocHexToken(blk, ref pos);
+                string sHi = DocHexToken(blk, ref pos);
+                if (sLo == null || sHi == null) break;
+                int lo = Hex(sLo), hi = Math.Min(Hex(sHi), lo + 65535);
+                while (pos < bl && char.IsWhiteSpace(blk[pos])) pos++;
+                if (pos >= bl) break;
+                if (blk[pos] == '[')
                 {
-                    var ds = Regex.Matches(d, @"<([0-9A-Fa-f]*)>");
-                    for (int c = lo; c <= hi && c - lo < ds.Count; c++) { if (++ghi > MAX_MA || ++tongMa > MAX_TONG_MA) return; f.Map[c] = U16(ds[c - lo].Groups[1].Value); }
+                    pos++;
+                    int c = lo;
+                    while (pos < bl)
+                    {
+                        while (pos < bl && char.IsWhiteSpace(blk[pos])) pos++;
+                        if (pos >= bl || blk[pos] == ']') { if (pos < bl) pos++; break; }
+                        string item = DocHexToken(blk, ref pos);
+                        if (item == null) { pos++; continue; }
+                        if (c <= hi)
+                        {
+                            if (++ghi > MAX_MA || ++tongMa > MAX_TONG_MA) return;
+                            f.Map[c] = U16(item);
+                        }
+                        c++;
+                    }
                     KiemGio();
                 }
                 else
                 {
-                    string b = U16(d.Trim('<', '>'));
+                    string sDst = DocHexToken(blk, ref pos);
+                    if (sDst == null) break;
+                    string b = U16(sDst);
                     if (b.Length == 0) continue;
-                    for (int c = lo; c <= hi; c++) { if (++ghi > MAX_MA || ++tongMa > MAX_TONG_MA) return; f.Map[c] = b.Substring(0, b.Length - 1) + (char)(b[b.Length - 1] + (c - lo)); }
+                    int cuoiGoc = b[b.Length - 1];
+                    string tienTo = b.Substring(0, b.Length - 1);
+                    for (int c = lo; c <= hi; c++)
+                    {
+                        int maMoi = cuoiGoc + (c - lo);
+                        if (maMoi > 0xFFFF) break;
+                        if (++ghi > MAX_MA || ++tongMa > MAX_TONG_MA) return;
+                        f.Map[c] = tienTo + (char)maMoi;
+                    }
                     KiemGio();
                 }
             }
+        }
+    }
+    static string DocHexToken(string s, ref int pos)
+    {
+        int n = s.Length;
+        while (pos < n && char.IsWhiteSpace(s[pos])) pos++;
+        if (pos >= n || s[pos] != '<') return null;
+        int e = s.IndexOf('>', pos + 1);
+        if (e < 0) { pos = n; return null; }
+        string v = s.Substring(pos + 1, e - pos - 1);
+        pos = e + 1;
+        return Regex.Replace(v, @"[^0-9A-Fa-f]", "");
     }
     // Các đoạn nằm giữa "đầu" … "cuối" (tìm tuần tự, không quay lui: tránh regex lười chạy bậc hai khi thiếu dấu kết thúc)
     static IEnumerable<string> Khoi(string t, string dau, string cuoi)
@@ -6284,17 +6430,19 @@ static class PdfText
     // Số hex trong PDF (hỏng / quá dài thì coi như 0, không làm hỏng cả tệp)
     static int Hex(string h)
     {
-        int v;
-        return h.Length <= 7 && int.TryParse(h, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out v) ? v : 0;
+        uint v;
+        return h.Length <= 8 && uint.TryParse(h, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out v) && v <= int.MaxValue ? (int)v : 0;
     }
 
-    // Đọc lệnh vẽ chữ của trang: Tf (chọn phông), Tj ' " TJ (chữ); lệnh chuyển dòng/vị trí thêm khoảng trắng
+    // Đọc lệnh vẽ chữ của trang: Tf (chọn phông), Tj ' " TJ (chữ); lệnh đổi dòng tạo '\n', đổi ngang tạo khoảng trắng
     static void DocNoiDung(string t, Dictionary<string, Font> fonts, StringBuilder sb)
     {
         Font font = null;
         var st = new List<object>();
         int i = 0, n = t.Length;
         Action cach = () => { if (sb.Length > 0 && sb[sb.Length - 1] != ' ' && sb[sb.Length - 1] != '\n') sb.Append(' '); };
+        Action xuongDong = () => { if (sb.Length > 0 && sb[sb.Length - 1] != '\n') sb.Append('\n'); };
+        double tmY = double.NaN;
         int dem = 0;
         while (i < n && sb.Length <= MAX_CHU)
         {
@@ -6337,7 +6485,7 @@ static class PdfText
                     if (st.Count >= 2 && st[st.Count - 2] is string) { Font f; font = fonts.TryGetValue(((string)st[st.Count - 2]).TrimStart('/'), out f) ? f : null; }
                     break;
                 case "Tj": case "'": case "\"":
-                    if (op != "Tj") cach();
+                    if (op != "Tj") xuongDong();
                     if (st.Count > 0 && st[st.Count - 1] is Chuoi) sb.Append(DichChu(((Chuoi)st[st.Count - 1]).B, font));
                     break;
                 case "TJ":
@@ -6349,11 +6497,27 @@ static class PdfText
                             else if (x is double && (double)x < -250) cach();
                         }
                     break;
-                case "Td": case "TD":   // dịch ngang trong cùng dòng (trình duyệt đặt từng chữ một): không thêm khoảng trắng
-                    if (st.Count < 2 || !(st[st.Count - 1] is double) || !(st[st.Count - 2] is double)
-                        || Math.Abs((double)st[st.Count - 1]) > 0.01 || (double)st[st.Count - 2] < 0) cach();
+                case "Td": case "TD":   // dịch dọc -> xuống dòng; dịch ngang ngược chiều -> khoảng trắng
+                    if (st.Count >= 2 && st[st.Count - 1] is double && st[st.Count - 2] is double)
+                    {
+                        double dy = (double)st[st.Count - 1], dx = (double)st[st.Count - 2];
+                        if (Math.Abs(dy) > 0.01) { xuongDong(); if (!double.IsNaN(tmY)) tmY += dy; }
+                        else if (dx < 0) cach();
+                    }
+                    else xuongDong();
                     break;
-                case "T*": case "Tm": case "BT": case "ET": cach(); break;
+                case "T*": xuongDong(); break;
+                case "Tm":
+                    if (st.Count >= 6 && st[st.Count - 1] is double)
+                    {
+                        double y = (double)st[st.Count - 1];
+                        if (!double.IsNaN(tmY) && Math.Abs(y - tmY) > 0.5) xuongDong();
+                        else if (!double.IsNaN(tmY)) cach();
+                        tmY = y;
+                    }
+                    else xuongDong();
+                    break;
+                case "BT": case "ET": xuongDong(); tmY = double.NaN; break;
                 case "BI":   // ảnh nhúng: bỏ qua tới EI
                     { var m = RE_EI.Match(t, i); i = m.Success ? m.Index + m.Length : n; }
                     break;

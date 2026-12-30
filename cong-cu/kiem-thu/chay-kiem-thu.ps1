@@ -1862,6 +1862,21 @@ try {
   Check ($cnBidi -ceq 'baocaofdp.docx') 'R2-L1: CleanName lọc bỏ ký tự đảo chiều Unicode Bidi (U+202E)'
   Check ((Api $ad POST '/api/backup/noi-them' @{ path = 'D:' }).code -eq 400) 'R2-L3: DatNoiThem từ chối đường dẫn tương đối theo ổ đĩa (D:)'
 
+  # Hồi quy QA Vòng 3 (Gói 3A): PDF nhiều dòng thật qua POST /api/docs/goi-y-pdf, thứ tự /Pages /Kids, CMap bfrange > 4096, dấu cũ PdfPhanTich
+  $streamMulti = "BT /F1 12 Tf 50 750 Td (UBND TINH QA) Tj 0 -16 Td (So: 12/2026/ CV-STC) Tj 0 -16 Td (ngay 15 thang 03 nam 2026) Tj 0 -16 Td (V/v trien khai du toan nam 2026) Tj ET"
+  $pdfMulti = [Text.Encoding]::ASCII.GetBytes("%PDF-1.4`n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj`n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj`n3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj`n4 0 obj << /Length $($streamMulti.Length) >>`nstream`n$streamMulti`nendstream endobj`ntrailer << /Root 1 0 R >>`n%%EOF")
+  $rMulti = GuiPdfGoiY $ad $pdfMulti
+  Check ($rMulti.code -eq 200 -and $rMulti.json.coChu -eq $true -and $rMulti.json.goiY.soKyHieu -eq '12/2026/CV-STC' -and $rMulti.json.goiY.loai -eq 'Công văn' -and $rMulti.json.goiY.coQuan -eq 'UBND TINH QA' -and $rMulti.json.goiY.trichYeu -like '*trien khai du toan*') "R3-N1: POST /api/docs/goi-y-pdf giữ xuống dòng Td trong trang thật (so=$($rMulti.json.goiY.soKyHieu), cq=$($rMulti.json.goiY.coQuan), ty=$($rMulti.json.goiY.trichYeu))"
+
+  $mPdfExt = $asmS.GetType('PdfText').GetMethod('Extract', [Reflection.BindingFlags]'Public,Static')
+  $pdfKids = [Text.Encoding]::ASCII.GetBytes("%PDF-1.4`n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj`n2 0 obj << /Type /Pages /Kids [5 0 R 3 0 R] /Count 2 >> endobj`n3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj`n4 0 obj << /Length 28 >>`nstream`nBT (PAGE TWO TEXT) Tj ET`nendstream endobj`n5 0 obj << /Type /Page /Parent 2 0 R /Contents 6 0 R >> endobj`n6 0 obj << /Length 28 >>`nstream`nBT (PAGE ONE TEXT) Tj ET`nendstream endobj`ntrailer << /Root 1 0 R >>`n%%EOF")
+  $txtKids = $mPdfExt.Invoke($null, @(,$pdfKids))
+  Check ($txtKids -eq "PAGE ONE TEXT`nPAGE TWO TEXT") "R3-C4: PdfText.Extract đọc đúng thứ tự /Pages /Kids ($txtKids)"
+
+  $qaOldTone = "SỞ NỘI VỤ`nCỘNG HOÀ XÃ HỘI`nCHỦ NGHĨA VIỆT NAM`nSố: 12/2026/ BC-SNV`nHOẢ TỐC`nBÁO CÁO`nTình hình thực hiện"
+  $rOldTone = $mPdfPt.Invoke($null, [object[]]@($qaOldTone))['goiY']
+  Check ($rOldTone['coQuan'] -eq 'SỞ NỘI VỤ' -and $rOldTone['soKyHieu'] -eq '12/2026/BC-SNV' -and $rOldTone['doKhan'] -eq 'Hỏa tốc') 'R3-M4: PdfPhanTich nhận diện đúng dấu cũ CỘNG HOÀ/HOẢ TỐC và số có khoảng trắng sau / thứ hai'
+
   [void](Api $ad DELETE "/api/users/$qaCb1Id")
   [void](Api $ad DELETE "/api/users/$qaCb2Id")
   [void](Api $ad DELETE "/api/users/$qaLd1Id")

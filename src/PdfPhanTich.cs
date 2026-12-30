@@ -22,7 +22,7 @@ static class PdfPhanTich
 
     static readonly string[] TIEN_TO_CO_QUAN_CAP = new string[]
     {
-        "ỦY BAN NHÂN DÂN", "HỘI ĐỒNG NHÂN DÂN", "BAN CHẤP HÀNH"
+        "ỦY BAN NHÂN DÂN", "UỶ BAN NHÂN DÂN", "HỘI ĐỒNG NHÂN DÂN", "BAN CHẤP HÀNH"
     };
 
     static readonly string[] DON_VI_HANH_CHINH = new string[]
@@ -30,20 +30,30 @@ static class PdfPhanTich
         "TỈNH ", "THÀNH PHỐ ", "HUYỆN ", "QUẬN ", "XÃ ", "PHƯỜNG ", "THỊ XÃ "
     };
 
+    static readonly string[] CO_QUAN_CHU_QUAN = new string[]
+    {
+        "BỘ ", "SỞ ", "CỤC ", "TỔNG CỤC ", "BAN ", "ỦY BAN ", "UỶ BAN ", "UBND "
+    };
+
+    static readonly string[] DON_VI_TRUC_THUOC = new string[]
+    {
+        "PHÒNG ", "CHI CỤC ", "TRUNG TÂM ", "VĂN PHÒNG ", "BAN ", "THANH TRA "
+    };
+
     static readonly string[] TU_QUOC_HIEU = new string[]
     {
-        "CỘNG HÒA XÃ HỘI", "CHỦ NGHĨA VIỆT NAM", "ĐỘC LẬP", "TỰ DO", "HẠNH PHÚC"
+        "CỘNG HÒA XÃ HỘI", "CỘNG HOÀ XÃ HỘI", "CHỦ NGHĨA VIỆT NAM", "ĐỘC LẬP", "TỰ DO", "HẠNH PHÚC"
     };
 
     static readonly string[] DAU_DONG_BO_QUA = new string[]
     {
-        "HỎA TỐC", "THƯỢNG KHẨN", "KHẨN", "TUYỆT MẬT", "TỐI MẬT", "MẬT"
+        "HỎA TỐC", "HOẢ TỐC", "THƯỢNG KHẨN", "KHẨN", "TUYỆT MẬT", "TỐI MẬT", "MẬT"
     };
 
     static readonly Regex RE_KHOANG_TRANG = new Regex(@"[ \t]+", RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_DAU_GACH_SO = new Regex(@"\s*/\s*", RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_SO = new Regex(
-        @"(?i)(?:^|\s)(?:Số\s*[:\.]?|So\s*[:\.])\s*([0-9]{1,6}\s*/\s*[A-Za-zÀ-ỹ0-9\-/._]+)",
+        @"(?i)(?:^|\s)(?:Số\s*[:\.]?|So\s*[:\.])\s*([0-9]{1,6}(?:\s*/\s*[A-Za-zÀ-ỹ0-9\-._]+)+)",
         RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_SO_DONG = new Regex(
         @"(?i)^(?:Số\s*[:\.]?|So\s*[:\.])\s*[0-9]{1,6}\s*/",
@@ -66,7 +76,7 @@ static class PdfPhanTich
         RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_NGAY_SO = new Regex(@"^\d{1,2}/\d{1,2}/\d{2,4}$", RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_PHAN_SO = new Regex(@"^\d+/\d+$", RegexOptions.None, HAN_REGEX);
-    static readonly Regex RE_HOA_TOC = new Regex(@"(?m)^[\[\(\-*]*[ \t]*HỎA\s+TỐC[ \t]*[\]\)\-*!:]*[ \t]*$", RegexOptions.None, HAN_REGEX);
+    static readonly Regex RE_HOA_TOC = new Regex(@"(?m)^[\[\(\-*]*[ \t]*(?:HỎA|HOẢ)\s+TỐC[ \t]*[\]\)\-*!:]*[ \t]*$", RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_THUONG_KHAN = new Regex(@"(?m)^[\[\(\-*]*[ \t]*THƯỢNG\s+KHẨN[ \t]*[\]\)\-*!:]*[ \t]*$", RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_KHAN = new Regex(@"(?m)^[\[\(\-*]*[ \t]*KHẨN[ \t]*[\]\)\-*!:]*[ \t]*$", RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_TUYET_MAT = new Regex(@"(?m)^[\[\(\-*]*[ \t]*TUYỆT\s+MẬT[ \t]*[\]\)\-*!:]*[ \t]*$", RegexOptions.None, HAN_REGEX);
@@ -243,6 +253,13 @@ static class PdfPhanTich
                         return Cat(ungVien[ungVien.Count - 2] + " " + ungVien[ungVien.Count - 1], 200);
                 }
             }
+            bool laChuQuan = false, laTrucThuoc = false;
+            for (int i = 0; i < CO_QUAN_CHU_QUAN.Length; i++)
+                if (truocUp.StartsWith(CO_QUAN_CHU_QUAN[i], StringComparison.Ordinal)) { laChuQuan = true; break; }
+            for (int i = 0; i < DON_VI_TRUC_THUOC.Length; i++)
+                if (cuoiUp.StartsWith(DON_VI_TRUC_THUOC[i], StringComparison.Ordinal)) { laTrucThuoc = true; break; }
+            if (laChuQuan && laTrucThuoc)
+                return Cat(ungVien[ungVien.Count - 2] + " - " + ungVien[ungVien.Count - 1], 200);
         }
         return Cat(ungVien[ungVien.Count - 1], 200);
     }
