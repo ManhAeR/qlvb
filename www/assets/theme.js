@@ -825,6 +825,7 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
   // Ô nhiều dòng (Trích yếu, Ý kiến chỉ đạo, Kết quả xử lý, ý kiến trao đổi…): cao bằng ô một dòng, giãn theo nội dung, xóa bớt thì co lại.
   // Gán chữ bằng mã (mở form, xóa trắng sau khi gửi) không có sự kiện input: nơi gán tự gọi gianO, lúc ô đã hiện mới đo được
   function gianO(t) {
+    if (!t || t.closest('.cc')) return;
     t.style.height = 'auto';
     const cs = getComputedStyle(t);
     t.style.height = (t.scrollHeight + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)) + 'px';

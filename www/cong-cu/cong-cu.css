@@ -70,7 +70,7 @@
 .cc-the.co-anh .cc-tha :is(.ico,small){display:none}
 .cc-the.co-anh .cc-tha b{font-size:.95em;font-weight:500}
 .cc-the .cc-khung canvas{max-height:40vh}
-.cc textarea{width:100%;box-sizing:border-box;resize:vertical}
+.cc textarea{width:100%;box-sizing:border-box;resize:vertical;overflow-y:auto;max-height:45vh}
 .cc-tha.cc-nho{flex-direction:row;padding:6px 12px;border-width:1px!important}
 .cc-tha.cc-nho b{font-size:1em;font-weight:500}
 .cc-kq{white-space:normal;max-height:none}
