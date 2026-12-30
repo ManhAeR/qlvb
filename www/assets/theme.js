@@ -246,6 +246,10 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
   window.capNhatTieuDe = async () => {
     if (titleBusy) return; titleBusy = true;
     try {
+      const m = await fetch('/api/me', { cache: 'no-store', credentials: 'same-origin' });
+      if (!m.ok) return;
+      const mj = await m.json().catch(() => null);
+      if (!mj || !mj.user) { document.title = TITLE_GUEST; return; }
       const r = await fetch('/api/profile', { cache: 'no-store', credentials: 'same-origin' });
       document.title = titleFor(r.ok ? await r.json() : null);
     } catch (e) { /* mất kết nối: giữ tiêu đề cũ */ }
