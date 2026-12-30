@@ -135,6 +135,10 @@
   /* Các cột (trừ Trích yếu) co vừa khít nội dung; cột Trích yếu chiếm toàn bộ phần còn lại của bảng */
   #docTable{width:100%}
   @media(max-width:640px){#docTable{min-width:920px}}
+  /* Phương án B (QA-14): nút Vào sổ văn bản nằm gọn trên thanh công cụ đầu bảng, không bao giờ che nút Xem */
+  .chedo-bar #btnAdd{margin-right:auto;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.14)}
+  .chedo-bar #btnAdd:hover{background:#ffc766}
+  @media(max-width:640px){.chedo-bar #btnAdd{margin-right:0}}
   #docTable th{white-space:normal}
   #docTable td:not(.trich):not(.wrapx){white-space:nowrap}
   /* Nội dung dài hơn cột (đổi độ rộng cột / cỡ chữ lớn): tự thu gọn thêm "…", rê chuột vào để xem đầy đủ (xem ganTipTran) */
@@ -599,6 +603,7 @@
   <div id="boLocBar" class="bl-bar" hidden></div>
 
   <div class="chedo-bar">
+    <button type="button" id="btnAdd" class="light btn-add-bar">Vào sổ văn bản</button>
     <button type="button" id="btnChonNhieu" aria-pressed="false" hidden>Chọn nhiều</button>
     <div class="chedo-seg" role="group" aria-label="Chế độ xem">
       <button type="button" id="btnCheDoSo" class="on" aria-pressed="true">Sổ văn bản</button>
@@ -651,10 +656,6 @@
   </div>
   <div id="lichHanWrap" class="lh-wrap" hidden></div>
 </main>
-<!-- Vào sổ văn bản: góc dưới bên phải, ngay trên chân trang; dính theo màn hình khi cuộn (sticky) -->
-<div class="fab-btns">
-  <button id="btnAdd" class="light">Vào sổ văn bản</button>
-</div>
 </div>
 
 <!-- Form thêm / sửa văn bản -->
