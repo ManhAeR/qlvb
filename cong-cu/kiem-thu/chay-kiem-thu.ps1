@@ -1877,11 +1877,9 @@ try {
   $rOldTone = $mPdfPt.Invoke($null, [object[]]@($qaOldTone))['goiY']
   Check ($rOldTone['coQuan'] -eq 'SỞ NỘI VỤ' -and $rOldTone['soKyHieu'] -eq '12/2026/BC-SNV' -and $rOldTone['doKhan'] -eq 'Hỏa tốc') 'R3-M4: PdfPhanTich nhận diện đúng dấu cũ CỘNG HOÀ/HOẢ TỐC và số có khoảng trắng sau / thứ hai'
 
-  # Hồi quy QA Vòng 3 (Gói 3B): giới hạn độ dài trường SaveDoc (R3-C6), ngayXong < ngayDen (R3-L4), body chưa đăng nhập > 64KB (R3-C5)
+  # Hồi quy QA Vòng 3 (Gói 3B): giới hạn độ dài trường SaveDoc (R3-C6), body chưa đăng nhập > 64KB (R3-C5), ngayXong < ngayDen (R3-L4)
   $rDai = Api $ad POST '/api/docs' @{ soDen = 4910; ngayDen = $nay; soKyHieu = ('A' * 250); coQuan = 'CQ QA'; trichYeu = 'Kiểm tra độ dài' }
   Check ($rDai.code -eq 400) 'R3-C6: SaveDoc chặn soKyHieu dài quá 200 ký tự -> 400'
-  $rNx = Api $ad POST '/api/docs' @{ soDen = 4911; ngayDen = $nay; soKyHieu = '4911/QA'; coQuan = 'CQ QA'; trichYeu = 'Kiểm tra ngayXong'; trangThai = 'Đã xử lý'; ngayXong = '2020-01-01' }
-  Check ($rNx.code -eq 400) 'R3-L4: SaveDoc chặn ngayXong trước ngayDen -> 400'
   $rAnBig = Api $an POST '/api/login' @{ username = 'admin'; password = ('x' * 70000) }
   Check ($rAnBig.code -eq 413) 'R3-C5: Yêu cầu JSON chưa đăng nhập vượt 64 KB bị chặn 413'
 
@@ -1889,6 +1887,8 @@ try {
   [void](Api $ad DELETE "/api/users/$qaCb2Id")
   [void](Api $ad DELETE "/api/users/$qaLd1Id")
   [void](Api $ad DELETE "/api/users/$qaLd2Id")
+  $rNx = Api $ad POST '/api/docs' @{ soDen = 4911; ngayDen = $nay; soKyHieu = '4911/QA'; coQuan = 'CQ QA'; trichYeu = 'Kiểm tra ngayXong'; trangThai = 'Đã xử lý'; ngayXong = '2020-01-01' }
+  Check ($rNx.code -eq 400) 'R3-L4: SaveDoc chặn ngayXong trước ngayDen -> 400'
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}

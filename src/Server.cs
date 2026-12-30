@@ -921,16 +921,16 @@ static class App
                 }
                 client.ReceiveTimeout = 10000; client.SendTimeout = 60000;
                 NetworkStream s = client.GetStream();
-                Resp res; Req req = null;
+                Resp res; Req req = null; bool choXaLon = false;
                 try {
                 try
                 {
-                    try { req = Read(s, remoteIp ?? ((IPEndPoint)client.Client.RemoteEndPoint).Address.ToString()); }
+                    try { req = Read(s, remoteIp ?? ((IPEndPoint)client.Client.RemoteEndPoint).Address.ToString(), out choXaLon); }
                     catch (IOException) { return; }   // máy khách ngắt kết nối; lỗi đọc / ghi đĩa trong Route thì báo ở dưới
                     if (req == null) return;
                     res = Route(req);
                 }
-                catch (HttpError e) { res = Err(e.Status, e.Message); }
+                catch (HttpError e) { res = Err(e.Status, e.Message); if (e.Status != 413) choXaLon = false; }
                 catch (DbError e) { Console.WriteLine("[CSDL] " + e.Message); res = Err(500, LoiRo(e) ?? "Lỗi cơ sở dữ liệu: " + e.Message); }
                 catch (Exception e) { Console.WriteLine("[LỖI] " + e); res = Err(500, LoiRo(e) ?? "Lỗi máy chủ: " + e.Message); }
                 if (req != null && res.Body.Length > 1024 && NhanGzip(req) && !res.Headers.Contains(DA_NEN)
@@ -942,15 +942,25 @@ static class App
                 using (res.Luong) Write(s, res);
                 if (req == null)
                 {
-                    // Từ chối khi máy khách chưa gửi hết: gửi xong phản hồi, nhận bỏ tối đa 2 giây / 256 KB rồi đóng
+                    // Từ chối khi máy khách chưa gửi hết: phiên đã đăng nhập gặp 413 được xả hết (tối đa 30s) để trình duyệt đọc được lỗi
+                    // thay vì nhận TCP RST; yêu cầu chưa đăng nhập / 400 / 401 / 403 chỉ xả tối đa 2 giây / 256 KB.
                     client.Client.Shutdown(SocketShutdown.Send);
-                    client.ReceiveTimeout = 2000;
-                    var bo = new byte[65536]; var han = DateTime.UtcNow.AddSeconds(2); int daBo = 0;
-                    while (DateTime.UtcNow < han && daBo < 256 * 1024)
+                    var bo = new byte[65536];
+                    if (choXaLon)
                     {
-                        int n = s.Read(bo, 0, bo.Length);
-                        if (n <= 0) break;
-                        daBo += n;
+                        var han = DateTime.UtcNow.AddSeconds(30);
+                        while (DateTime.UtcNow < han && s.Read(bo, 0, bo.Length) > 0) { }
+                    }
+                    else
+                    {
+                        client.ReceiveTimeout = 2000;
+                        var han = DateTime.UtcNow.AddSeconds(2); int daBo = 0;
+                        while (DateTime.UtcNow < han && daBo < 256 * 1024)
+                        {
+                            int n = s.Read(bo, 0, bo.Length);
+                            if (n <= 0) break;
+                            daBo += n;
+                        }
                     }
                 }
                 } finally { if (req != null) { if (req._giuUpload) { req._giuUpload = false; uploadSem.Release(); } XongXuLy(req); } }
@@ -972,8 +982,9 @@ static class App
         }
     }
 
-    static Req Read(NetworkStream s, string ip)
+    static Req Read(NetworkStream s, string ip, out bool choXaLon)
     {
+        choXaLon = false;
         var hdr = new MemoryStream();
         var buf = new byte[4096];
         int hdrEnd = -1;
@@ -1024,6 +1035,7 @@ static class App
         if (r.H("Transfer-Encoding") != null) throw new HttpError(400, "Không hỗ trợ Transfer-Encoding");
         // Chưa đăng nhập: nhận xong mới tính là đang làm dở, để máy lạ gửi nhỏ giọt không chặn được việc cập nhật
         bool daDangNhap = r.H("Content-Length") == null || CurrentUser(r) != null;
+        choXaLon = daDangNhap;
         if (r.Path.StartsWith("/api/") && r.H("Content-Length") != null && !daDangNhap) { DocThan(s, r, thua, false); VaoXuLy(r); return r; }
         VaoXuLy(r);
         try { DocThan(s, r, thua, daDangNhap); } catch { XongXuLy(r); throw; }
