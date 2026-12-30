@@ -1735,7 +1735,7 @@ function soSanh(a, b, k){
 function filtered(){
   const q = boDau($('#q').value);
   const y = $('#fYear').value, l = $('#fLoai').value, t = $('#fTT').value, k = $('#fKhan').value;
-  const from = $('#fFrom').value, to = $('#fTo').value, mine = $('#fMine').checked && me.fullname.trim().toLowerCase();
+  const from = $('#fFrom').value, to = $('#fTo').value, mine = $('#fMine').checked && khoaTen(me.fullname);
   const fg = $('#fGhim'), ft = $('#fTrinhToi');
   const ftCt = $('#fToCongTac'), fToCt = ftCt ? ftCt.value : '';
   const thuocTo = fToCt ? new Set((typeof names !== 'undefined' && Array.isArray(names) ? names : [])
@@ -1749,7 +1749,7 @@ function filtered(){
     (!y || year(r) === y) && (!l || r.loai === l) && (!k || (r.doKhan || 'Thường') === k) &&
     (!t || (t === '__done' ? done(r) : t === '__chuaGiao' ? chuaGiao(r) : t === '__choYK' ? choYK(r) : t === '__baoCao' ? (r.baoCao || []).length > 0 : t === '__chuaLuuHS' ? (r.trangThai === 'Đã xử lý' && !!r.ngayXong && r.ngayXong <= moc30 && !String(r.hoSo || '').trim()) : t.startsWith('__') ? deadlineState(r) === t.slice(2) : r.trangThai === t)) &&
     (!from || r.ngayDen >= from) && (!to || r.ngayDen <= to) &&
-    (!mine || xlList(r.nguoiXL).some(p => p.toLowerCase() === mine)) &&
+    (!mine || xlList(r.nguoiXL).some(p => khoaTen(p) === mine)) &&
     (!thuocTo || xlList(r.nguoiXL).some(p => thuocTo.has(khoaTen(p)))) &&
     (!ghimOnly || ghimIds.has(r.id)) &&
     (!trinhToi || (choYK(r) && !!r.trinhCho && r.trinhCho.toLowerCase() === myUn)) &&
@@ -2726,7 +2726,7 @@ async function openView(id, opts){
   return true;
 }
 // Đơn vị/người xử lý: người đầu là chủ trì, người sau phối hợp (kèm lúc báo xong); mình là người phối hợp thì có nút báo xong
-const laPhoiHop = r => (r.phoiHop || []).find(p => p.fullname.trim().toLowerCase() === me.fullname.trim().toLowerCase());
+const laPhoiHop = r => (r.phoiHop || []).find(p => khoaTen(p.fullname) === khoaTen(me.fullname));
 function veXuLy(r){
   const ds = xlList(r.nguoiXL);
   if (ds.length < 2) return esc(r.nguoiXL) || '—';
@@ -3543,8 +3543,8 @@ async function xacNhanTrung(){
 async function nhacHan(){
   const key = 'qlvb-nhac-han:' + me.username + ':' + today();
   try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch {}
-  const ten = me.fullname.trim().toLowerCase();
-  const cuaToi = me.role === 'canbo' ? data : data.filter(r => xlList(r.nguoiXL).some(p => p.toLowerCase() === ten));
+  const ten = khoaTen(me.fullname);
+  const cuaToi = me.role === 'canbo' ? data : data.filter(r => xlList(r.nguoiXL).some(p => khoaTen(p) === ten));
   const qua = cuaToi.filter(r => deadlineState(r) === 'overdue').length, den = cuaToi.filter(r => deadlineState(r) === 'due').length, bc = cuaToi.filter(r => (r.baoCao || []).length).length;
   if (!qua && !den && !bc) return;
   if (!await hoiXacNhan('Văn bản giao cho bạn cần xử lý gấp:\n'
