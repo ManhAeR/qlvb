@@ -1163,7 +1163,7 @@ try {
   Check ((GuiTho "POST /api/cap-nhat/tep HTTP/1.1`r`nHost: localhost`r`nContent-Length: 3000000`r`nCookie: vbd=$ckAd`r`n`r`n") -eq 403) 'C2: upload >2MB thiếu X-VBD -> 403'
   Check ((GuiTho "POST /api/cap-nhat/tep HTTP/1.1`r`nHost: localhost`r`nX-VBD: 1`r`nContent-Length: 3000000`r`n`r`n") -eq 401) 'C2: upload >2MB chưa đăng nhập -> 401'
   Check ((GuiTho "POST /api/cap-nhat/tep HTTP/1.1`r`nHost: localhost`r`nX-VBD: 1`r`nContent-Length: 3000000`r`nCookie: vbd=$ckCb`r`n`r`n") -eq 403) 'C2: canbo upload >2MB vào /api/cap-nhat/tep -> 403'
-  Check ((GuiTho "POST /api/cap-nhat/tep HTTP/1.1`r`nHost: localhost`r`nX-VBD: 1`r`nContent-Length: 70000000`r`nCookie: vbd=$ckAd`r`n`r`n") -eq 413) 'C2: gói cập nhật >60MB -> 413'
+  Check ((GuiTho "POST /api/cap-nhat/tep HTTP/1.1`r`nHost: localhost`r`nX-VBD: 1`r`nContent-Length: 160000000`r`nCookie: vbd=$ckAd`r`n`r`n") -eq 413) 'C2: gói cập nhật >150MB -> 413'
   [void](Api $ad POST '/api/users' @{ username = 'tst_wadmk_1'; fullname = 'Thử Đổi MK'; password = $pw; role = 'admin' })
   $waDmkId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_wadmk_1' }).id
   $waDmk = Phien; [void](Api $waDmk POST '/api/login' @{ username = 'tst_wadmk_1'; password = $pw })
