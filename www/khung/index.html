@@ -95,7 +95,13 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   // Đi tới một trang: chỉ đổi nội dung khung giữa, thanh tiêu đề và chân trang không tải lại
   async function diToi(url) {
     if (user && user.doiMk && url !== '/') return;
-    try { if (cuaSoCon().location.pathname + cuaSoCon().location.search === url) return; } catch (e) {}
+    try {
+      const w = cuaSoCon();
+      if (w.location.pathname + w.location.search === url) {
+        if (url === '/' && typeof w.dongTrangPhu === 'function') await w.dongTrangPhu();
+        return;
+      }
+    } catch (e) {}
     if (!await roiForm()) return;
     moDi(); fr.src = url;
   }
