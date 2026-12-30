@@ -2674,14 +2674,17 @@ async function openView(id, opts){
   capNhatNutGhim($('#viewGhim'), r.id, true);
   if ($('#viewGhim')) $('#viewGhim').onclick = () => doiGhim(r.id);
   $('#btnGiaHan')?.addEventListener('click', () => moGiaHan(r));
-  const xin = choDuyet(r), lam = async (duong, body, bao) => {
+  const xin = choDuyet(r), lam = async (duong, body, bao, nut) => {
+    if (nut) { if (nut.disabled) return; nut.disabled = true; }
     let loi = '';
-    try { await api('POST', `/api/docs/${r.id}/${duong}`, body); } catch(e) { if (!e.status) return toast(e.message, true); loi = e.message; }
+    try { await api('POST', `/api/docs/${r.id}/${duong}`, body); }
+    catch(e) { if (!e.status) { if (nut && nut.isConnected) nut.disabled = false; return toast(e.message, true); } loi = e.message; }
+    if (nut && nut.isConnected) nut.disabled = false;
     toast(loi || bao, !!loi); reload(); if (curViewId === r.id && $('#dlgView').open) openView(r.id, { keepBack: true });   // bị từ chối (VD người khác vừa duyệt): cũng vẽ lại cho đúng hiện trạng
   };
-  $('#btnDuyet')?.addEventListener('click', () => lam('duyet-gia-han', { id: xin.id, dongY: true }, `Đã đồng ý gia hạn đến ${fmt(xin.hanMoi)}.`));
+  $('#btnDuyet')?.addEventListener('click', e => lam('duyet-gia-han', { id: xin.id, dongY: true }, `Đã đồng ý gia hạn đến ${fmt(xin.hanMoi)}.`, e.currentTarget));
   $('#btnTuChoi')?.addEventListener('click', () => moGiaHan(r, xin));
-  $('#viewBody').querySelectorAll('[data-nop]').forEach(b => b.onclick = () => { const k = r.baoCao[b.dataset.nop]; lam('bao-cao', { loai: k.loai, han: k.han }, 'Đã ghi nhận nộp báo cáo. Kỳ sau phần mềm sẽ nhắc tiếp.'); });
+  $('#viewBody').querySelectorAll('[data-nop]').forEach(b => b.onclick = () => { const k = r.baoCao[b.dataset.nop]; lam('bao-cao', { loai: k.loai, han: k.han }, 'Đã ghi nhận nộp báo cáo. Kỳ sau phần mềm sẽ nhắc tiếp.', b); });
   $('#viewPhieu').onclick = () => inPhieu(r);
   $('#viewTrinh').hidden = !laVanThu() || !coLanhDao() || done(r) || choYK(r);
   $('#viewTrinh').textContent = r.trinhLuc ? 'Trình lại' : 'Trình lãnh đạo';
@@ -2699,27 +2702,31 @@ async function openView(id, opts){
         ev.preventDefault();
         const trinhCho = sel.value;
         $('#dlgTrinh').close();
-        await lam('trinh', { trinhCho }, 'Đã trình lãnh đạo.');
+        await lam('trinh', { trinhCho }, 'Đã trình lãnh đạo.', $('#viewTrinh'));
       };
       $('#dlgTrinh').showModal();
       return;
     }
-    if (await hoiXacNhan(`Trình lãnh đạo văn bản đến số ${r.soDen}/${r.nam} (${r.soKyHieu})?\nNgười xử lý, ý kiến chỉ đạo, trạng thái sẽ chờ lãnh đạo cho ý kiến${r.ykLuc ? ' lại' : ''}.`, 'Trình', 'Hủy')) lam('trinh', {}, 'Đã trình lãnh đạo.');
+    if (await hoiXacNhan(`Trình lãnh đạo văn bản đến số ${r.soDen}/${r.nam} (${r.soKyHieu})?\nNgười xử lý, ý kiến chỉ đạo, trạng thái sẽ chờ lãnh đạo cho ý kiến${r.ykLuc ? ' lại' : ''}.`, 'Trình', 'Hủy')) lam('trinh', {}, 'Đã trình lãnh đạo.', $('#viewTrinh'));
   };
-  $('#btnPhoiHop')?.addEventListener('click', async () => {
+  $('#btnPhoiHop')?.addEventListener('click', e => {
     const xong = !laPhoiHop(r).xongLuc;
-    lam('phoi-hop', { xong }, xong ? 'Đã báo xong phần phối hợp.' : 'Đã bỏ báo xong phần phối hợp.');
+    lam('phoi-hop', { xong }, xong ? 'Đã báo xong phần phối hợp.' : 'Đã bỏ báo xong phần phối hợp.', e.currentTarget);
   });
   $('#viewEdit').textContent = me.role === 'lanhdao' && choYK(r) ? 'Cho ý kiến' : 'Sửa';
   $('#viewEdit').onclick = () => { $('#dlgView').close(); openForm(id); };
   $('#viewDel').hidden = me.role !== 'admin';
-  $('#viewDel').onclick = async () => {
+  $('#viewDel').onclick = async e => {
+    const btn = e.currentTarget;
+    if (btn.disabled) return;
     if (!await hoiXacNhan(`Chuyển văn bản đến số ${r.soDen}/${r.nam} (${r.soKyHieu}) vào Thùng rác?\nCó thể khôi phục trong 30 ngày tại menu Khác > Thùng rác; sau đó văn bản tự bị xóa vĩnh viễn.`, 'Chuyển vào Thùng rác', 'Hủy')) return;
+    btn.disabled = true;
     try {
       await api('DELETE', '/api/docs/' + r.id);
       $('#dlgView').close(); reload();
       toast(`Đã chuyển văn bản đến số ${r.soDen}/${r.nam} vào Thùng rác.`);
     } catch(err) { toast(err.message, true); }
+    finally { if (btn.isConnected) btn.disabled = false; }
   };
   if (!$('#dlgView').open) $('#dlgView').showModal();
   ganXemThem($('#viewBody'));
