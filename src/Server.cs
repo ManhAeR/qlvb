@@ -2306,9 +2306,16 @@ static class App
             int vt = ds.FindIndex(n => CungTen(n, (string)u["fullname"]));
             if (vt < 1) throw new HttpError(403, "Chỉ người phối hợp xử lý văn bản này mới báo xong phần phối hợp được");
             object xongO; var b = r.Json();
-            bool xong = !b.TryGetValue("xong", out xongO) || !(xongO is bool) || (bool)xongO;
-            if (xong) db.Exec("INSERT OR REPLACE INTO phoi_hop(docId, fullname, xongLuc) VALUES(?,?,?)", id, ds[vt], Now());
-            else db.Exec("DELETE FROM phoi_hop WHERE docId=? AND fullname=?", id, ds[vt]);
+            bool xong = true;
+            if (b.TryGetValue("xong", out xongO))
+            {
+                if (!(xongO is bool)) throw new HttpError(400, "Trạng thái phối hợp không hợp lệ");
+                xong = (bool)xongO;
+            }
+            // Xóa theo CungTen() để khớp cả khác hoa/thường tiếng Việt (Đ/đ) và NFC/NFD (COLLATE NOCASE của SQLite chỉ gập ASCII)
+            foreach (var p in db.Query("SELECT fullname FROM phoi_hop WHERE docId=?", id))
+                if (CungTen(S(p["fullname"]), ds[vt])) db.Exec("DELETE FROM phoi_hop WHERE docId=? AND fullname=?", id, p["fullname"]);
+            if (xong) db.Exec("INSERT INTO phoi_hop(docId, fullname, xongLuc) VALUES(?,?,?)", id, ds[vt], Now());
             Log(u, xong ? "Báo xong phần phối hợp" : "Bỏ báo xong phần phối hợp", id, MoTaVB(d));
         }
         return GetDoc(id, u);
