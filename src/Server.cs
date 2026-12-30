@@ -1582,13 +1582,23 @@ static class App
             if (viec == "" && m == "PUT")
             {
                 var b = r.Json();
+                var doi = new List<KeyValuePair<string, bool>>();
                 foreach (var k in new[] { "tuKiem", "tuCai" })
                 {
                     object v; if (!b.TryGetValue(k, out v)) continue;
                     if (!(v is bool)) throw new HttpError(400, "Lựa chọn không hợp lệ");
-                    db.Exec("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", "capNhatT" + k.Substring(1), (bool)v ? "1" : "0");
-                    Log(u, "Đổi cài đặt cập nhật", null, (k == "tuKiem" ? "Tự kiểm tra bản mới: " : "Tự cài ban đêm: ") + ((bool)v ? "bật" : "tắt"));
+                    doi.Add(new KeyValuePair<string, bool>(k, (bool)v));
                 }
+                if (doi.Count > 0)
+                    db.Tran(() =>
+                    {
+                        foreach (var kv in doi)
+                        {
+                            db.Exec("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", "capNhatT" + kv.Key.Substring(1), kv.Value ? "1" : "0");
+                            Log(u, "Đổi cài đặt cập nhật", null, (kv.Key == "tuKiem" ? "Tự kiểm tra bản mới: " : "Tự cài ban đêm: ") + (kv.Value ? "bật" : "tắt"));
+                        }
+                        return true;
+                    });
                 return J(CapNhat.TinhTrang());
             }
             if (viec == "kiem-tra" && m == "POST") { CapNhat.KiemTra(); return J(CapNhat.TinhTrang()); }
