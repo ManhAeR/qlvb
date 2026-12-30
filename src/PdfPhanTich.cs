@@ -102,7 +102,7 @@ static class PdfPhanTich
         int chiSoTieuDe;
         string loai = TachLoai(lines, dauNorm, soKyHieu, out chiSoTieuDe);
         string coQuan = TachCoQuan(lines, chiSoTieuDe);
-        string trichYeu = TachTrichYeu(lines, dauNorm, chiSoTieuDe);
+        string trichYeu = TachTrichYeu(lines, dauNorm, chiSoTieuDe, loai);
 
         string dau800 = dauNorm.Length > 800 ? dauNorm.Substring(0, 800) : dauNorm;
         string doKhan = TachDoKhan(dau800);
@@ -298,11 +298,23 @@ static class PdfPhanTich
         return chu >= 2 && hoa * 10 >= chu * 7;
     }
 
-    static string TachTrichYeu(string[] lines, string dau, int chiSoTieuDe)
+    static string TachTrichYeu(string[] lines, string dau, int chiSoTieuDe, string loai)
     {
-        if (chiSoTieuDe >= 0 && chiSoTieuDe + 1 < lines.Length)
+        if (chiSoTieuDe >= 0 && chiSoTieuDe < lines.Length)
         {
             var phan = new List<string>();
+            if (!string.IsNullOrEmpty(loai))
+            {
+                string ln0 = lines[chiSoTieuDe];
+                string loaiUp = loai.ToUpper(VI);
+                if (ln0.Length > loaiUp.Length &&
+                    (ln0.StartsWith(loaiUp + " ", StringComparison.Ordinal) || ln0.StartsWith(loaiUp + ":", StringComparison.Ordinal)))
+                {
+                    string duoi = ln0.Substring(loaiUp.Length).TrimStart(' ', ':', '-', '–');
+                    if (duoi.Length > 0 && !RE_DUNG_TRICH.IsMatch(duoi) && !RE_NGAY.IsMatch(duoi))
+                        phan.Add(duoi);
+                }
+            }
             for (int i = chiSoTieuDe + 1; i < lines.Length && phan.Count < 2; i++)
             {
                 string ln = lines[i];
