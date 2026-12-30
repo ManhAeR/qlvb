@@ -1,4 +1,13 @@
-let ds = [];   // [{ ten, nguon: tên tệp, hang }] – mỗi trang tính có dữ liệu là một dòng
+let ds = [], luot = 0;   // [{ ten, nguon: tên tệp, hang }] – mỗi trang tính có dữ liệu là một dòng
+const chuO = v => {
+  if (v == null || v === '') return '';
+  if (typeof v === 'object' && v.ngay != null) {
+    const d = new Date(Math.round((v.ngay - 25569) * 86400000)), p = n => String(n).padStart(2, '0');
+    const ng = `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`, gio = `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+    return v.kieu === 3 ? gio : v.kieu === 2 ? `${ng} ${gio}` : ng;
+  }
+  return String(v);
+};
 
 function ve() {
   veDs(ds, (x, i) => dongTep(x.ten, `${x.hang.length.toLocaleString('vi-VN')} dòng`, i, nutXep(i, ds.length) + nutBo), true);
@@ -10,7 +19,7 @@ function noiBang(ds, hangDau, themNguon) {
     if (b.hang.length < hangDau) throw new Error(`${b.ten}: không có hàng thứ ${hangDau} để làm tiêu đề cột.`);
     const lan = {}, rong = b.hang.reduce((r, h, i) => i < hangDau - 1 ? r : Math.max(r, h.length), 0);
     const viTri = Array.from({ length: rong }, (_, i) => {
-      const chu = String(b.hang[hangDau - 1][i] ?? '').replace(/\s+/g, ' ').trim() || `Cột ${i + 1}`, goc = chu.toLowerCase().normalize('NFC');
+      const chu = chuO(b.hang[hangDau - 1][i]).replace(/\s+/g, ' ').trim() || `Cột ${i + 1}`, goc = chu.toLowerCase().normalize('NFC');
       const khoa = goc + '\n' + (lan[goc] = (lan[goc] || 0) + 1);   // hai cột trùng tên trong một bảng vẫn là hai cột
       if (!cot.has(khoa)) { cot.set(khoa, dau.length); dau.push(chu); }
       return cot.get(khoa);
@@ -21,7 +30,7 @@ function noiBang(ds, hangDau, themNguon) {
 }
 danhSach($('#ds'), () => ds, ve);
 $('#cach').onchange = () => { $('#oNoi').hidden = $('#cach').value !== 'noi'; };
-$('#xoaHet').onclick = () => { ds = []; baoLoi(''); ve(); };
+$('#xoaHet').onclick = () => { luot++; ds = []; baoLoi(''); ve(); };
 $('#lam').onclick = () => dangLam($('#lam'), 'Đang gộp…', async () => {
   const hang = Math.floor(+$('#hang').value); if (!(hang >= 1)) throw new Error('Hàng tiêu đề phải từ 1 trở lên.');
   const bang = $('#cach').value === 'noi' ? [{ ten: 'Bảng gộp', hang: noiBang(ds, hang, $('#nguon').checked) }] : ds;
@@ -29,11 +38,14 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang gộp…', async () => {
   taiVe(await vietXlsx(bang), 'Bảng gộp.xlsx');
 });
 vungTha(/\.(xlsx|xlsm|xls|csv)$/i, async tep => {
-  const loi = [];
+  const l = ++luot, loi = [];
   for (const f of tep) try {
-    const b = await docBang(f); if (!b.length) loi.push(f.name + ': không có dữ liệu');
+    const b = await docBang(f);
+    if (l !== luot) return;
+    if (!b.length) loi.push(f.name + ': không có dữ liệu');
     ds.push(...b.map(x => ({ ten: b.length > 1 ? boDuoi(f.name) + ' - ' + x.ten : boDuoi(f.name), nguon: f.name, hang: x.hang })));
-  } catch (e) { loi.push(e.message); }
+  } catch (e) { if (l !== luot) return; loi.push(e.message); }
+  if (l !== luot) return;
   if (loi.length) baoLoi(loi.join('\n'));
   ve();
 });

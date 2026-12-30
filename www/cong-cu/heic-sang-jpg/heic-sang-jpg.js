@@ -9,7 +9,7 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang đổi…', async chu => {
   const ra = [], lam = [...ds];
   for (const [i, x] of lam.entries()) {
     chu(`Đang đổi ảnh ${i + 1}/${lam.length}…`); x.loi = null;
-    try { const b = await heic2any({ blob: x.tep, toType: 'image/jpeg', quality: .92 }); ra.push([boDuoi(x.tep.name) + '.jpg', [].concat(b)[0]]); }
+    try { const b = await heic2any({ blob: x.tep, toType: 'image/jpeg', quality: .92 }); ra.push([tenAnToan(boDuoi(x.tep.name)) + '.jpg', [].concat(b)[0]]); }
     catch (e) { console.warn(e); x.loi = 'không đọc được ảnh này'; }
   }
   ve();

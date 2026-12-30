@@ -10,7 +10,11 @@ function laAnhJpg(o) {
   let loc = lay('Filter'); if (loc instanceof PDFArray) loc = loc.size() === 1 ? loc.lookup(0) : null;
   if (lay('Subtype') !== N('Image') || loc !== N('DCTDecode') || d.has(N('Decode')) || d.has(N('ImageMask')) || lay('Mask') instanceof PDFArray) return false;
   let mau = lay('ColorSpace');
-  if (mau instanceof PDFArray && mau.lookup(0) === N('ICCBased')) { const n = mau.lookup(1).dict.lookup(N('N')).asNumber(); mau = n === 3 ? N('DeviceRGB') : n === 1 ? N('DeviceGray') : null; }
+  if (mau instanceof PDFArray && mau.lookup(0) === N('ICCBased')) {
+    const icc = mau.lookup(1), nObj = icc && icc.dict && icc.dict.lookup(N('N'));
+    const n = nObj instanceof PDFNumber ? nObj.asNumber() : 0;
+    mau = n === 3 ? N('DeviceRGB') : n === 1 ? N('DeviceGray') : null;
+  }
   return mau === N('DeviceRGB') || mau === N('DeviceGray');
 }
 async function nenAnhTrong(muc, chu) {
@@ -33,8 +37,15 @@ async function thanhTrangAnh(chu) {
   try {
     for (let i = 0; i < pdf.numPages; i++) {
       chu(`Đang chuyển trang ${i + 1}/${pdf.numPages}…`);
-      const v = (await pdf.getPage(i + 1)).getViewport({ scale: 1 }), a = await nhungJpg(d, await veTrang(pdf, i, () => 130 / 72), .6);
-      d.addPage([v.width, v.height]).drawImage(a, { x: 0, y: 0, width: v.width, height: v.height });
+      const p = await pdf.getPage(i + 1);
+      try {
+        const v = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: 130 / 72 });
+        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(vp.width)); c.height = Math.max(1, Math.round(vp.height));
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        await p.render({ canvasContext: g, viewport: vp }).promise;
+        const a = await nhungJpg(d, c, .6);
+        d.addPage([v.width, v.height]).drawImage(a, { x: 0, y: 0, width: v.width, height: v.height });
+      } finally { p.cleanup(); }
     }
   } finally { pdf.destroy(); }
   return blobPdf(d);

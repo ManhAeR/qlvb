@@ -11,7 +11,7 @@ vungTha(/\.pdf$/i, async (tep, o) => {
       if (!t.length) throw new Error(f.name + ': không có chữ, có thể là bản quét (scan).');
       if (l !== luot[i]) continue;
       ban[i] = t; nhan[i].textContent = f.name;
-    } catch (e) { console.warn(e); loi.push(e.message); if (l === luot[i]) nhan[i].textContent = CHU[i]; }
+    } catch (e) { console.warn(e); if (l === luot[i]) { loi.push(e.message); nhan[i].textContent = CHU[i]; } }
   }
   if (loi.length) baoLoi(loi.join('\n'));
   if (ban.every(Boolean)) try { soSanh(...ban); } catch (e) { baoLoi(e.message); }

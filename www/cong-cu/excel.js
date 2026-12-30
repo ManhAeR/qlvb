@@ -79,9 +79,9 @@ function tenTrang(ten, da) {
 async function vietXlsx(bang) {
   const z = new JSZip(), da = new Set(), ten = bang.map(b => tenTrang(b.ten, da));
   const x = s => chuXml(String(s).slice(0, 32767)), chuCot = i => (i > 25 ? chuCot(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + i % 26);
-  const o = (v, r, dau) => v === '' || v == null ? '' : typeof v === 'number' && isFinite(v) ? `<c r="${r}"${dau ? ' s="1"' : ''}><v>${v}</v></c>` : v.ngay != null ? `<c r="${r}" s="${v.kieu + 1}"><v>${v.ngay}</v></c>` : `<c r="${r}"${dau ? ' s="1"' : ''} t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+  const o = (v, r, dau) => v === '' || v == null ? '' : typeof v === 'number' && isFinite(v) ? `<c r="${r}"${dau ? ' s="1"' : ''}><v>${v}</v></c>` : typeof v === 'object' && v.ngay != null ? `<c r="${r}" s="${v.kieu + 1}"><v>${v.ngay}</v></c>` : `<c r="${r}"${dau ? ' s="1"' : ''} t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
   bang.forEach((b, k) => {
-    const rong = []; b.hang.slice(0, 300).forEach(h => h.forEach((v, i) => rong[i] = Math.max(rong[i] || 8, Math.min(50, v.ngay != null ? 12 : String(v).length + 2))));
+    const rong = []; b.hang.slice(0, 300).forEach(h => h.forEach((v, i) => rong[i] = Math.max(rong[i] || 8, Math.min(50, v == null ? 0 : typeof v === 'object' && v.ngay != null ? 12 : String(v).length + 2))));
     z.file(`xl/worksheets/sheet${k + 1}.xml`, `${XML_DAU}<worksheet xmlns="${XL_NS}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
       + `<cols>${Array.from(rong, (w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w || 8}" customWidth="1"/>`).join('')}</cols><sheetData>${b.hang.map((h, i) => `<row r="${i + 1}">${h.map((v, j) => o(v, chuCot(j) + (i + 1), !i)).join('')}</row>`).join('')}</sheetData></worksheet>`);
   });

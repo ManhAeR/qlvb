@@ -76,9 +76,17 @@ function danhSach(ul, lay, ve, khac) {
   ul.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     const i = +b.closest('li').dataset.i, v = b.dataset.v;
-    if (v === '0') { const [daBo] = lay().splice(i, 1); if (daBo && daBo.url) URL.revokeObjectURL(daBo.url); ve(); } else if (v === '1' || v === '-1') { chuyen(i, i + +v); ul.children[i + +v].querySelector(`[data-v="${v}"]`).focus(); } else khac(v, i);
+    if (v === '0') { const [daBo] = lay().splice(i, 1); if (daBo && daBo.url) URL.revokeObjectURL(daBo.url); ve(); }
+    else if (v === '1' || v === '-1') {
+      chuyen(i, i + +v);
+      const liMoi = ul.children[i + +v];
+      if (liMoi) {
+        const nut = liMoi.querySelector(`[data-v="${v}"]`);
+        ((nut && !nut.disabled ? nut : null) || liMoi.querySelector(`[data-v="${-v}"]:not(:disabled)`) || liMoi.querySelector('button:not(:disabled)'))?.focus();
+      }
+    } else khac(v, i);
   };
-  ul.ondragstart = e => { keo = e.target.closest('li'); keo.classList.add('keo'); e.dataTransfer.setData('text/plain', ''); };
+  ul.ondragstart = e => { keo = e.target.closest('li'); if (!keo) return; keo.classList.add('keo'); e.dataTransfer.setData('text/plain', ''); };
   ul.ondragover = e => { const li = e.target.closest('li'); if (!keo || !li) return; e.preventDefault(); ul.querySelectorAll('.dich').forEach(x => x.classList.remove('dich')); li.classList.add('dich'); };
   ul.ondrop = e => { const li = e.target.closest('li'); if (!keo || !li) return; e.preventDefault(); chuyen(+keo.dataset.i, +li.dataset.i); };
   ul.ondragend = () => { keo = null; bo(); };
@@ -125,7 +133,7 @@ function motTep(xong, doc = docPdf, duoi = /\.pdf$/i) {
     const l = ++luot; let t = null;
     $('#lam').disabled = true; chu.textContent = 'Đang đọc ' + f.name + '…';
     try { t = await doc(f); } catch (e) { console.warn(e); if (l === luot) baoLoi(e.message); }
-    if (l !== luot) return;
+    if (l !== luot) { t?.pdf?.destroy?.(); t?.xem?.destroy?.(); return; }
     chu.textContent = t ? f.name : cu;
     document.body.classList.toggle('cc-co-tep', !!t);
     if ($('#soTrang')) $('#soTrang').textContent = t ? t.trang : 0;

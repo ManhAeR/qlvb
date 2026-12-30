@@ -1,4 +1,4 @@
-const mat = [null, null];   // [{ b: ảnh, xoay, vung }] mặt trước, mặt sau
+const mat = [null, null], luot = [0, 0];   // [{ b: ảnh, xoay, vung }] mặt trước, mặt sau
 
 function ve(i) {
   const o = document.querySelectorAll('.cc-the')[i], m = mat[i], khung = o.querySelector('.cc-khung');
@@ -27,12 +27,13 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang tạo PDF…', async () => {
 });
 vungTha(DUOI_ANH, async (tep, o) => {
   for (const [j, f] of tep.entries()) {
-    const i = (o + j) % 2;
+    const i = (o + j) % 2, l = ++luot[i];
     try {
       const moi = await docAnh(f);
+      if (l !== luot[i]) { moi.close(); continue; }
       if (mat[i]?.b) mat[i].b.close();
       mat[i] = { b: moi, xoay: 0, vung: [0, 0, 1, 1] };
       ve(i);
-    } catch (e) { baoLoi(e.message); }
+    } catch (e) { if (l === luot[i]) baoLoi(e.message); }
   }
 }, i => mat[i]);

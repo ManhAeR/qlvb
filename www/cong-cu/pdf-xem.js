@@ -52,7 +52,9 @@ function thanhDong(items) {
 }
 // Dòng -> đoạn: dòng trước chạy tới gần lề phải và dòng này không thụt đầu dòng thì là cùng một đoạn
 function thanhDoan(dong, rong) {
-  const trai = Math.min(...dong.map(d => d.tu)), phai = Math.max(...dong.map(d => d.den)), doan = [];
+  let trai = Infinity, phai = -Infinity;
+  for (const d of dong) { if (d.tu < trai) trai = d.tu; if (d.den > phai) phai = d.den; }
+  const doan = [];
   let truoc = null;
   for (const d of dong) {
     const giua = !d.tab && d.tu - trai > d.co * 1.5 && [rong / 2, (trai + phai) / 2].some(g => Math.abs((d.tu + d.den) / 2 - g) < rong * .02);

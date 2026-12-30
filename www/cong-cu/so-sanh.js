@@ -22,7 +22,10 @@ function soSanh(cu, moi) {
       cho++;
       if (bo[j] == null) ra.push(`<p>${danh(them[j], 'ins')}</p>`);
       else if (them[j] == null) ra.push(`<p>${danh(bo[j], 'del')}</p>`);
-      else ra.push(`<p>${Diff.diffWordsWithSpace(bo[j], them[j]).map(x => x.added ? danh(x.value, 'ins') : x.removed ? danh(x.value, 'del') : thoat(x.value)).join('')}</p>`);
+      else {
+        const d = Diff.diffWordsWithSpace(bo[j], them[j], { timeout: 3000 });
+        ra.push(`<p>${d ? d.map(x => x.added ? danh(x.value, 'ins') : x.removed ? danh(x.value, 'del') : thoat(x.value)).join('') : danh(bo[j], 'del') + ' ' + danh(them[j], 'ins')}</p>`);
+      }
     }
   }
   xaGiu(true);

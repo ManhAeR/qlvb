@@ -778,7 +778,7 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     const ok = await thuHieuUng();
     if (ok === null) return chayThuHieuUng();   // bị ẩn giữa chừng (thu nhỏ cửa sổ...): thử lại khi hiện
     const v = ok ? 'bat' : 'tat';
-    try { sessionStorage.setItem(HU_KEY, v); if (ok || !TRANG_CONG_CU) localStorage.setItem(HU_KEY, v); } catch (e) {}
+    try { sessionStorage.setItem(HU_KEY, v); localStorage.setItem(HU_KEY, v); } catch (e) {}
     document.documentElement.dataset.hieuUng = v;
     document.querySelectorAll('iframe').forEach(f => { try { f.contentDocument.documentElement.dataset.hieuUng = v; } catch (e) {} });
     if (!ok && !TRANG_CONG_CU) thongBao('Rất tiếc, máy tính bạn đang sử dụng chưa hỗ trợ các hiệu ứng đẹp mắt trên phần mềm này. Đừng lo nhé, các tính năng khác của phần mềm bạn vẫn dùng bình thường!',

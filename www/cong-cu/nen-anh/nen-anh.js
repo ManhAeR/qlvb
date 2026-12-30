@@ -16,7 +16,7 @@ async function nenMot(x, loai, cach, ngang) {
   try { await anh.decode(); } catch (e) { throw new Error('trình duyệt không đọc được ảnh này'); }
   let w = anh.naturalWidth, h = anh.naturalHeight;
   if (ngang && w > ngang) { h = Math.round(h * ngang / w); w = ngang; }
-  const nho = w < anh.naturalWidth, jpg = loai === 'image/jpeg', gioiHan = /^kb/.test(cach) && loai !== 'image/png' ? cach.slice(2) * 1024 : 0;
+  const jpg = loai === 'image/jpeg', gioiHan = /^kb/.test(cach) && loai !== 'image/png' ? cach.slice(2) * 1024 : 0;
   let ra, c;
   if (!gioiHan) { c = veAnh(anh, w, h, jpg); ra = await thanhBlob(c, loai, cach.startsWith('kb') ? undefined : cach / 100); }
   // Dưới N KB: dò mức chất lượng cao nhất còn lọt; mức thấp nhất vẫn quá thì thu nhỏ ảnh rồi dò lại
@@ -27,14 +27,15 @@ async function nenMot(x, loai, cach, ngang) {
     ra = thu;
     for (let i = 0; i < 6; i++) { const q = (thap + cao) / 2; thu = await thanhBlob(c, loai, q); if (thu.size <= gioiHan) { ra = thu; thap = q; } else cao = q; }
   }
+  const nho = c.width < anh.naturalWidth || c.height < anh.naturalHeight;
   // Ảnh gốc đã gọn: nén lại chỉ làm nặng thêm thì giữ nguyên
   if (!nho && ra.size >= x.tep.size && x.tep.type === loai) { x.ra = x.tep; x.chu = 'đã gọn sẵn, giữ nguyên ảnh gốc'; return; }
   x.ra = ra; x.chu = `còn ${co(ra.size)} · ${c.width} × ${c.height}`;
 }
 function ve() {
-  const xong = ds.filter(x => x.ra);
+  const xong = ds.filter(x => x.ra), goc = xong.length ? xong : ds;
   veDs(ds, (x, i) => dongTep(x.tep.name, [co(x.tep.size), x.loi || x.chu].filter(Boolean).join(' · '), i, (x.ra ? nutDong('tai', 'download', 'Tải ảnh này') : '') + nutBo, `<img class="anh" src="${x.url}" alt="">`, x.loi));
-  $('#truoc').textContent = ds.length ? co(ds.reduce((t, x) => t + x.tep.size, 0)) : '0 KB';
+  $('#truoc').textContent = goc.length ? co(goc.reduce((t, x) => t + x.tep.size, 0)) + (xong.length && xong.length < ds.length ? ` (${xong.length}/${ds.length} ảnh)` : '') : '0 KB';
   $('#sau').textContent = xong.length ? co(xong.reduce((t, x) => t + x.ra.size, 0)) : '–';
   $('#tai').hidden = !xong.length;
 }

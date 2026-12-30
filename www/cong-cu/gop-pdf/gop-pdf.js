@@ -1,10 +1,15 @@
-let ds = [];   // tệp PDF đã đọc (docPdf)
+let ds = [], luot = 0;   // tệp PDF đã đọc (docPdf)
 const chu = $('.cc-tha b'), CHU = chu.textContent;
 
 async function them(tep) {
-  const loi = [];
+  const l = ++luot, loi = [];
   chu.textContent = 'Đang đọc tệp…';
-  for (const f of tep) try { ds.push(await docPdf(f)); } catch (e) { console.warn(e); loi.push(e.message); }
+  for (const f of tep) try {
+    const x = await docPdf(f);
+    if (l !== luot) return;
+    ds.push(x);
+  } catch (e) { console.warn(e); if (l !== luot) return; loi.push(e.message); }
+  if (l !== luot) return;
   chu.textContent = CHU;
   if (loi.length) baoLoi('Không thêm được:\n' + loi.join('\n'));
   ve();
@@ -18,7 +23,7 @@ function ve() {
   baoKy(ds.some(x => x.ky));
 }
 danhSach($('#ds'), () => ds, ve);
-$('#xoaHet').onclick = () => { ds = []; $('#ten').value = ''; baoLoi(''); ve(); };
+$('#xoaHet').onclick = () => { luot++; ds = []; chu.textContent = CHU; $('#ten').value = ''; baoLoi(''); ve(); };
 $('#lam').onclick = () => dangLam($('#lam'), 'Đang gộp…', async () => {
   const ra = await PDFLib.PDFDocument.create();
   for (const x of ds) (await ra.copyPages(x.doc, x.doc.getPageIndices())).forEach(p => ra.addPage(p));

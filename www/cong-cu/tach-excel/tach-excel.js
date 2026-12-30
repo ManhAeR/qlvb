@@ -1,11 +1,12 @@
 let tep = null, z = null, so = null;
 const BO_LK = /^(pivotTable|threadedComment|slicer|timeline|queryTable|customXml)/i;   // phần dựa vào dữ liệu chung của cả sổ
 
-// Công thức / tên vùng có dựa vào thứ không còn trong tệp tách ra: trang tính khác, tệp khác, bảng (Table), tên vùng đã bỏ
+// Công thức / tên vùng có dựa vào thứ không còn trong tệp tách ra: trang tính khác, tệp khác, tên vùng đã bỏ
 function dungNgoai(s, ten, tenBo) {
-  if (s.includes('[')) return true;
-  for (const m of s.matchAll(/'((?:[^']|'')+)'!|([^\s'!(),+\-*/&=<>^{};:"]+)!/g)) if ((m[1] ? m[1].replace(/''/g, "'") : m[2]).toLowerCase() !== ten.toLowerCase()) return true;
-  return tenBo.size > 0 && (s.match(/[\p{L}_\\][\p{L}\p{N}_.\\]*/gu) || []).some(t => tenBo.has(t.toLowerCase()));
+  const x = String(s || '').replace(/"(?:[^"]|"")*"/g, '');
+  if (/\[[^\]]+\][^!]*!/.test(x)) return true;
+  for (const m of x.matchAll(/'((?:[^']|'')+)'!|([^\s'!(),+\-*/&=<>^{};:"]+)!/g)) if ((m[1] ? m[1].replace(/''/g, "'") : m[2]).toLowerCase() !== ten.toLowerCase()) return true;
+  return tenBo.size > 0 && (x.match(/[\p{L}_\\][\p{L}\p{N}_.\\]*/gu) || []).some(t => tenBo.has(t.toLowerCase()));
 }
 // Tệp .xlsx chỉ có trang tính thứ k: chép đúng các phần mà trang đó dùng tới
 async function tach(k) {
