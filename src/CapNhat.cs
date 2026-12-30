@@ -250,7 +250,7 @@ static class CapNhat
             catch (Exception e)
             {
                 try { File.Delete(TepDo); } catch (Exception) { }
-                loiCai = App.LoiRo(e) ?? e.Message; buoc = null; App.dangKhoa = false; dangCai = 0;
+                loiCai = App.LoiRo(e) ?? e.Message; buoc = null; dangCai = 0;
                 App.Log("Cập nhật lên " + b.PhienBan + " không thực hiện được: " + e);
             }
         });
@@ -273,7 +273,15 @@ static class CapNhat
             finally { File.Delete(goi); }
         }
         // Từ đây mọi yêu cầu mới bị từ chối; việc đang làm dở (đang tải tệp lên…) được làm nốt
-        buoc = "Đang chờ các thao tác dở"; App.dangKhoa = true; Thread.MemoryBarrier();   // đặt khóa xong mới đếm (xem App.VaoXuLy)
+        buoc = "Đang chờ các thao tác dở";
+        var choKhoa = DateTime.UtcNow.AddSeconds(15);
+        while (!App.BatKhoaHeThong())
+        {
+            if (DateTime.UtcNow > choKhoa) throw new Exception("Máy chủ đang khôi phục dữ liệu, không thể cập nhật lúc này");
+            Thread.Sleep(100);
+        }
+        try
+        {
         var dau = DateTime.UtcNow;
         while (App.dangXuLy > 0)
         {
@@ -293,6 +301,8 @@ static class CapNhat
         ChayTienTrinhPhu(Process.GetCurrentProcess().Id);
         App.Log("Đang cập nhật lên " + b.PhienBan + ": máy chủ tạm tắt.");
         Environment.Exit(0);
+        }
+        catch { App.TatKhoaHeThong(); throw; }
     }
 
     // Ghi hẳn xuống đĩa rồi mới đổi tên: mất điện không để lại tệp dở (dang-thay.json hỏng thì máy chủ không mở được nữa)

@@ -885,8 +885,20 @@ static class App
             if (!ds.Any(n => CungTen(n, S(g["fullname"])))) db.Exec("DELETE FROM giao_viec WHERE docId=? AND fullname=?", docId, g["fullname"]);
     }
 
-    // ---------- Khóa khi cập nhật ----------
-    public static volatile bool dangKhoa;   // đang cập nhật: từ chối mọi yêu cầu mới
+    // ---------- Khóa khi cập nhật / khôi phục ----------
+    public static volatile bool dangKhoa;   // đang cập nhật hoặc khôi phục: từ chối mọi yêu cầu mới
+    static int khoaHeThong;                 // khóa loại trừ lẫn nhau giữa Restore và CapNhat
+    public static bool BatKhoaHeThong()
+    {
+        if (Interlocked.CompareExchange(ref khoaHeThong, 1, 0) != 0) return false;
+        dangKhoa = true; Thread.MemoryBarrier();
+        return true;
+    }
+    public static void TatKhoaHeThong()
+    {
+        dangKhoa = false; Thread.MemoryBarrier();
+        Interlocked.Exchange(ref khoaHeThong, 0);
+    }
     public static int dangXuLy;             // số yêu cầu đang làm (tính cả lúc đang nhận tệp tải lên và đang gửi kết quả)
     public static int congDangMo; public static string[] thamSo;
     static readonly System.Collections.Concurrent.ConcurrentDictionary<long, DateTime> lucDung = new System.Collections.Concurrent.ConcurrentDictionary<long, DateTime>();
@@ -4842,9 +4854,9 @@ static class App
             try { admins = Convert.ToInt64(src.Scalar("SELECT count(*) FROM users WHERE role='admin' AND active=1")); } catch { }
             if (admins == 0) throw new HttpError(400, "Bản sao lưu không có tài khoản quản trị nào đang hoạt động – khôi phục sẽ không đăng nhập quản trị được");
 
-            // Khóa tiếp nhận yêu cầu mới và đợi các yêu cầu đang chạy (ngoài chính yêu cầu khôi phục này) hoàn tất
-            dangKhoa = true; daKhoa = true;
-            Thread.MemoryBarrier();
+            // Khóa loại trừ lẫn nhau với Restore/CapNhat khác và đợi các yêu cầu đang chạy hoàn tất
+            if (!BatKhoaHeThong()) throw new HttpError(409, "Máy chủ đang khôi phục hoặc cập nhật, vui lòng thử lại sau ít giây");
+            daKhoa = true;
             var cho = DateTime.UtcNow.AddSeconds(10);
             while (Thread.VolatileRead(ref dangXuLy) > 1 && DateTime.UtcNow < cho) Thread.Sleep(50);
 
@@ -4876,7 +4888,7 @@ static class App
         }
         finally
         {
-            if (daKhoa) { dangKhoa = false; Thread.MemoryBarrier(); }
+            if (daKhoa) TatKhoaHeThong();
             if (src != null) src.Close();
         }
     }
