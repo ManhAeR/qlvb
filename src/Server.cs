@@ -3835,8 +3835,8 @@ static class App
             try { if (File.Exists(path)) File.Delete(path); RemoveEmptyDirs(path); }
             catch (Exception e)
             {
-                // Tệp đang mở ở chương trình khác / không có quyền: tệp còn lại trên đĩa -> ghi rõ để quản trị viên xử lý
-                loi = "Tệp vẫn còn trên máy chủ (" + path + ") vì không xóa được: " + e.Message;
+                // Tệp đang mở ở chương trình khác / không có quyền: chỉ ghi đường dẫn vào nhật ký máy chủ, không lộ đường dẫn ổ đĩa ra API
+                loi = "Đã gỡ tệp khỏi văn bản, nhưng tệp vật lý trên máy chủ đang bận nên chưa xóa được. Hãy báo quản trị viên kiểm tra nhật ký máy chủ.";
                 Log("Không xóa được tệp đính kèm " + path + ": " + e.Message);
             }
             Log(u, "Xóa tệp", f["docId"], "Số đến " + f["soDen"] + "/" + f["nam"] + ": " + f["name"] + (loi != null ? " – " + loi : ""));
