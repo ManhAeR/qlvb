@@ -2924,7 +2924,7 @@ function openPw(user){
   $('#fPw').reset(); $('#pwMsg').textContent = '';
   $('#pwTitle').innerHTML = iconHtml('key-round') + esc(user ? `Đặt lại mật khẩu cho ${user.username}` : 'Đổi mật khẩu');
   $('#pwOldWrap').hidden = !!user; $('#fPw').old.required = !user;
-  $('#dlgPw').showModal();
+  if (!$('#dlgPw').open) $('#dlgPw').showModal();
 }
 $('#fPw').addEventListener('submit', async e => {
   e.preventDefault(); const b = Object.fromEntries(new FormData(e.target));
@@ -3848,7 +3848,7 @@ function hsForm(h = {}){   // trống: thêm mới
   for (const k of ['so', 'tieuDe', 'thoiHan', 'nguoiLap', 'ghiChu']) f.elements[k].value = h[k] || '';
   $('#hsLuu').textContent = h.id ? 'Lưu hồ sơ' : 'Thêm hồ sơ'; $('#hsBo').hidden = !h.id;
 }
-async function moHoSo(){ await loadHoSo(); hsXem = null; hsForm(); veHoSo(); $('#dlgHS').showModal(); }
+async function moHoSo(){ await loadHoSo(); hsXem = null; hsForm(); veHoSo(); if (!$('#dlgHS').open) $('#dlgHS').showModal(); }
 $('#hsBo').onclick = () => hsForm();
 $('#fHS').addEventListener('submit', async e => {
   e.preventDefault();
@@ -3983,7 +3983,7 @@ async function moThongKe(){
   $('#tkKyChon').value = ''; $('#tkTu').value = $('#tkDen').value = '';
   tkNamesAll = null;
   veThongKe();
-  $('#dlgTK').showModal();
+  if (!$('#dlgTK').open) $('#dlgTK').showModal();
   try {
     const list = await api('GET', '/api/names?tatCa=1');
     if (seq !== tkSeq || !me || me.username !== curUser || !$('#dlgTK').open) return;
@@ -4295,7 +4295,7 @@ function moNhap(){
     nhapDs = []; $('#nhapTen').textContent = ''; $('#nhapXem').innerHTML = ''; $('#nhapTep').value = '';
     $('#nhapChay').disabled = true; $('#nhapChay').textContent = 'Nhập';
   }
-  $('#dlgNhap').showModal();
+  if (!$('#dlgNhap').open) $('#dlgNhap').showModal();
 }
 // xóa tệp đang giữ trước khi mở cửa sổ chọn: sửa tệp Excel rồi chọn lại đúng tệp đó thì trình duyệt mới báo "change"
 $('#nhapChon').addEventListener('click', () => { $('#nhapTep').value = ''; $('#nhapTep').click(); });
@@ -4438,7 +4438,7 @@ $('#btnNhapTk').addEventListener('click', () => {
     nhapTk = []; $('#nhapTkTen').textContent = ''; $('#nhapTkXem').innerHTML = ''; $('#nhapTkTep').value = '';
     $('#nhapTkChay').disabled = true; $('#nhapTkChay').textContent = 'Tạo tài khoản';
   }
-  $('#dlgNhapTk').showModal();
+  if (!$('#dlgNhapTk').open) $('#dlgNhapTk').showModal();
 });
 $('#nhapTkMau').addEventListener('click', () => taiTepMau(MAU_TK, [MAU_TK_VD], 'Tài khoản', 'mau-nhap-tai-khoan.xlsx'));
 $('#nhapTkChon').addEventListener('click', () => { $('#nhapTkTep').value = ''; $('#nhapTkTep').click(); });
@@ -4467,15 +4467,23 @@ $('#nhapTkChay').addEventListener('click', async () => {
 });
 
 /* ---------- Menu ---------- */
+const DLG_APP = '#dlgForm,#dlgView,#dlgUsers,#dlgProfile,#dlgLog,#dlgBackup,#dlgCapNhat,#dlgPw,#dlgTK,#dlgTR,#dlgHS,#dlgBanGiao,#dlgInBG,#dlgDanhMuc,#dlgNhap,#dlgNhapTk,#dlgHangLoat,#dlgGH,#dlgTrinh,#dlgLuuBoLoc,#dlgFile,#themeDlg';
+async function dongTrangPhu(truId){
+  if ($('#dlgForm')?.open && truId !== 'dlgForm' && !await hoiBoForm()) return false;
+  document.querySelectorAll(DLG_APP).forEach(d => { if (d.open && d.id !== truId) d.close(); });
+  return true;
+}
+window.dongTrangPhu = dongTrangPhu;
 async function chayMenu(m){
   if (me?.doiMk && m !== 'logout') return;   // lần đăng nhập đầu chưa đổi mật khẩu: menu Khác của khung ngoài chỉ dùng được Đăng xuất
   try {
+    if (!['excel', 'inso', 'intheodoi', 'logout'].includes(m) && !await dongTrangPhu()) return;
     if (m === 'pw') openPw();
     if (m === 'profile') openProfile();
     if (m === 'contact') location.href = '/lien-he/?sua=1';
     if (m === 'theme') await VbdTheme.suaMacDinh();
     if (m === 'users') openUsers(1);
-    if (m === 'log') { $('#logQ').value = ''; $('#logTu').value = ''; $('#logDen').value = ''; await taiLog(); $('#dlgLog').showModal(); }
+    if (m === 'log') { $('#logQ').value = ''; $('#logTu').value = ''; $('#logDen').value = ''; await taiLog(); if (!$('#dlgLog').open) $('#dlgLog').showModal(); }
     if (m === 'backup') await openBackup();
     if (m === 'capnhat') await moCapNhat();
     if (m === 'thungrac') await moThungRac();
@@ -4672,7 +4680,7 @@ async function openHangLoat(hanhDong){
     $('#hlTrinhCho').innerHTML = '<option value="">Tất cả lãnh đạo</option>' + lds.map(u => `<option value="${esc(u.username)}">${esc(u.fullname)}${u.username ? ` (@${esc(u.username)})` : ''}</option>`).join('');
     $('#hlSecTrinh').hidden = lds.length < 2;
   }
-  $('#dlgHangLoat').showModal();
+  if (!$('#dlgHangLoat').open) $('#dlgHangLoat').showModal();
   if (hanhDong === 'giao' && window.VbdTheme && typeof VbdTheme.gianO === 'function' && !f.elements.yKien.disabled) VbdTheme.gianO(f.elements.yKien);
 }
 $('#fHangLoat')?.addEventListener('submit', async e => {
