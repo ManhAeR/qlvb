@@ -3282,7 +3282,11 @@ static class App
                     throw new HttpError(403, docTag + " đang chờ lãnh đạo cho ý kiến: không thể chuyển Lưu hồ sơ");
                 var v = new Dictionary<string, object>(old);
                 v["trangThai"] = "Lưu hồ sơ";
-                if (S(v["ngayXong"]).Length == 0) v["ngayXong"] = Today();
+                if (S(v["ngayXong"]).Length == 0)
+                {
+                    string homNay = Today(), nd = S(v["ngayDen"]);
+                    v["ngayXong"] = string.CompareOrdinal(homNay, nd) < 0 ? nd : homNay;
+                }
                 if (hoSo.Length > 0) v["hoSo"] = hoSo;
                 try { CheckAfterNgayVB(v, old); }
                 catch (HttpError ex) { throw new HttpError(ex.Status, docTag + ": " + ex.Message); }
@@ -3304,6 +3308,8 @@ static class App
                     else if (nguoiXLInput.Any(n => !IsAssigned(oldNguoiXL, n)))
                         newNguoiXL = string.Join(", ", DsXuLy(oldNguoiXL).Concat(nguoiXLInput).GroupBy(NameKey).Select(g => Regex.Replace(g.First(), @"\s+", " ")));
                 }
+                if (newNguoiXL.Length > 2000 && newNguoiXL != oldNguoiXL)
+                    throw new HttpError(400, docTag + ": Đơn vị/người xử lý quá dài (tối đa 2000 ký tự)");
                 string newHanXL = hanXL.Length > 0 ? hanXL : S(old["hanXL"]);
                 string newYKien = yKien.Length > 0 ? yKien : S(old["yKien"]);
 
