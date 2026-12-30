@@ -399,6 +399,9 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
       if (path === '/' && w && typeof w.enter === 'function') {
         try { await w.enter(j.user); }
         catch (err2) { thongBao('Không thể mở trang làm việc.\n' + (err2 && err2.message || err2), 'loi', 'Đăng nhập'); }
+      } else if (j.user && j.user.doiMk) {
+        moDi(); fr.src = '/';
+        dungMenu(); VbdTheme.taiLai();
       } else {
         try { w.location.reload(); } catch (err2) { fr.src = '/'; }
         dungMenu(); VbdTheme.taiLai();
