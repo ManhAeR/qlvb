@@ -134,18 +134,20 @@ $('#cfLy').addEventListener('change', e => datLy(e.target.value));
 $('#cfTien').addEventListener('input', e => {
   tien = parseInt(e.target.value.replace(/\D/g, '').slice(0, 9), 10) || 0;   // tối đa 9 chữ số: dài hơn thì nội dung không vừa mã QR
   e.target.value = tien ? dinhDang(tien) : '';
-  $('#cfLy').value = Math.max(1, Math.round(tien / GIA_LY)); ve();
+  $('#cfLy').value = Math.min(100, Math.max(1, Math.round(tien / GIA_LY))); ve();
 });
 $('#cfTien').addEventListener('blur', () => { if (tien < 1000) datLy(1); });
 $('#cfTen').addEventListener('input', ve);
 document.querySelectorAll('.cf-goiy button').forEach(b => b.addEventListener('click', () => { $('#cfLoi').value = b.textContent.trim(); VbdTheme.gianO($('#cfLoi')); }));
 
 // Sao chép: navigator.clipboard chỉ chạy trên https/localhost -> máy trạm (http qua mạng nội bộ) dùng execCommand
+let cfChepTimer = 0;
 $('#cfChep').addEventListener('click', async () => {
   const s = $('#cfNd').textContent;
   try { await navigator.clipboard.writeText(s); }
   catch (e) { const t = document.createElement('textarea'); t.value = s; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
-  const b = $('#cfChep'); b.lastChild.textContent = 'Đã chép!'; setTimeout(() => { b.lastChild.textContent = 'Sao chép'; }, 2000);
+  const b = $('#cfChep'); b.lastChild.textContent = 'Đã chép!';
+  clearTimeout(cfChepTimer); cfChepTimer = setTimeout(() => { b.lastChild.textContent = 'Sao chép'; }, 2000);
 });
 
 const moPhong = () => { const c = $('#cfQrTo'); c.width = c.height = $('#cfQr').width; c.getContext('2d').drawImage($('#cfQr'), 0, 0); $('#cfPhong').showModal(); };

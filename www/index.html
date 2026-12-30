@@ -1545,7 +1545,7 @@ async function canhBaoSaoLuu(){
 const cnThatBai = t => t.loiCai ? `Chưa cập nhật được phần mềm: ${t.loiCai}`
   : t.ketQua && !t.ketQua.ok ? `Cập nhật lên bản ${t.ketQua.den} không thành công (${gioVN(t.ketQua.luc)}), đã quay về bản ${t.ketQua.tu}, dữ liệu giữ nguyên.\nLý do: ${t.ketQua.loi}` : '';
 // Thông báo trên Trang chính: đã có bản mới hơn bản lỗi, hoặc đã chép tay bản mới, thì không nhắc lần lỗi cũ nữa
-const soBan = v => +v.replace(/\./g, '');
+const soBan = v => String(v || '').split('.').reduce((a, x) => a * 10000 + (+x || 0), 0);
 const cnLoiBao = t => t.loiCai || (t.ketQua && soBan(t.ketQua.den) > soBan(t.phienBan) && (!t.moi || t.moi.phienBan === t.ketQua.den)) ? cnThatBai(t) : '';
 const gioVN = s => s ? s.slice(11, 16) + ' ' + fmt(s.slice(0, 10)) : '';
 let cnTT = null;
@@ -3257,7 +3257,12 @@ function renderLog(){
 }
 $('#logQ').addEventListener('input', () => { logPage = 1; renderLog(); });
 async function taiLog(){
+  for (const s of ['#logTu', '#logDen']) {
+    const dpTxt = $(s)?.closest('.dp')?.querySelector('.dp-text');
+    if (dpTxt && !dpTxt.checkValidity()) return toast(dpTxt.validationMessage || 'Ngày lọc nhật ký không hợp lệ.', true);
+  }
   const tu = $('#logTu').value, den = $('#logDen').value;
+  if (tu && den && tu > den) return toast('Khoảng ngày Nhật ký không hợp lệ (“Từ ngày” phải nhỏ hơn hoặc bằng “Đến ngày”).', true);
   logData = await api('GET', '/api/log?tu=' + encodeURIComponent(tu) + '&den=' + encodeURIComponent(den));
   logPage = 1; renderLog();
 }
@@ -3754,9 +3759,12 @@ function veInBanGiao(){
     ? `Đang in <b>${chonIds.size}</b> văn bản đã chọn.`
     : `Đang lọc theo ngày / người nhận (có <b>${chonIds.size}</b> văn bản đang tích chọn).`;
   if (btnDoi) btnDoi.textContent = inbgDungChon ? 'Lọc theo ngày / người nhận' : `Dùng ${chonIds.size} văn bản đã chọn`;
-  const ds = inbgDocs();
+  const tu = $('#inbgTu')?.value || '', den = $('#inbgDen')?.value || '';
+  const saiKhoang = !inbgDungChon && tu && den && tu > den;
+  const ds = saiKhoang ? [] : inbgDocs();
   const sum = $('#inbgSummary');
-  if (sum) sum.textContent = ds.length ? `Sẽ in ${ds.length} văn bản vào phiếu bàn giao.` : 'Không có văn bản nào khớp điều kiện.';
+  if (sum) sum.textContent = saiKhoang ? 'Khoảng ngày không hợp lệ (“Từ ngày nhận” phải nhỏ hơn hoặc bằng “Đến ngày nhận”).'
+    : ds.length ? `Sẽ in ${ds.length} văn bản vào phiếu bàn giao.` : 'Không có văn bản nào khớp điều kiện.';
   const btn = $('#inbgPrint'); if (btn) btn.disabled = !ds.length;
 }
 async function openInBanGiao(dungChon){
@@ -3798,6 +3806,11 @@ $('#inbgPrint')?.addEventListener('click', async () => {
         await thongBao(dpTxt.validationMessage || `${nhan} không hợp lệ.`, 'loi', 'In phiếu bàn giao');
         return dpTxt.focus();
       }
+    }
+    const tu = $('#inbgTu')?.value || '', den = $('#inbgDen')?.value || '';
+    if (tu && den && tu > den) {
+      await thongBao('Khoảng ngày không hợp lệ (“Từ ngày nhận” phải nhỏ hơn hoặc bằng “Đến ngày nhận”).', 'loi', 'In phiếu bàn giao');
+      return;
     }
   }
   const ds = inbgDocs();
@@ -3924,6 +3937,14 @@ function tkKy(y, ky, tu, den){
 const tkDangChon = () => tkKy($('#tkNam').value, $('#tkKyChon').value, $('#tkTu').value, $('#tkDen').value);
 function veThongKe(){
   const khoang = $('#tkKyChon').value === 'khoang'; $('#tkKhoang').hidden = !khoang; $('#tkNam').disabled = khoang;
+  if (khoang) {
+    for (const s of ['#tkTu', '#tkDen']) {
+      const dpTxt = $(s)?.closest('.dp')?.querySelector('.dp-text');
+      if (dpTxt && !dpTxt.checkValidity()) { $('#tkBody').innerHTML = `<p class="bad">${esc(dpTxt.validationMessage || 'Ngày lọc thống kê không hợp lệ.')}</p>`; return; }
+    }
+    const tu = $('#tkTu').value, den = $('#tkDen').value;
+    if (tu && den && tu > den) { $('#tkBody').innerHTML = '<p class="bad">Khoảng ngày không hợp lệ (“Từ ngày” phải nhỏ hơn hoặc bằng “Đến ngày”).</p>'; return; }
+  }
   const y = khoang ? '' : $('#tkNam').value, ky = tkDangChon(), rows = data.filter(ky.loc), t = tkSo(rows);
   $('#tkPham').textContent = me.role === 'canbo' ? '(chỉ tính các văn bản được giao cho bạn)' : '';
   if (!rows.length) { $('#tkBody').innerHTML = '<p class="muted">Không có văn bản nào.</p>'; return; }
@@ -3932,10 +3953,17 @@ function veThongKe(){
   const nhom = khoang ? [...new Set(rows.map(thang))].sort().map(m => ['Tháng ' + m.split('-').reverse().join('/'), tkSo(rows.filter(r => thang(r) === m))])
              : y ? Array.from({ length: ky.denT - ky.tuT + 1 }, (_, i) => i + ky.tuT).map(m => ['Tháng ' + m, tkSo(rows.filter(r => +String(r.ngayDen).slice(5, 7) === m))])
                  : [...new Set(rows.map(year))].sort().map(n => ['Năm ' + n, tkSo(rows.filter(r => year(r) === n))]);
-  // Theo người xử lý (một văn bản giao nhiều người thì tính cho từng người)
+  // Theo người xử lý (gom không phân biệt hoa/thường và dấu tổ hợp; giữ tên hiển thị đầu tiên)
   const theoNguoi = new Map();
-  rows.forEach(r => { const ds = xlList(r.nguoiXL); (ds.length ? ds : ['(Chưa giao)']).forEach(p => { if (!theoNguoi.has(p)) theoNguoi.set(p, []); theoNguoi.get(p).push(r); }); });
-  const nguoi = [...theoNguoi].map(([p, ds]) => [p, tkSo(ds)]).sort((a, b) => b[1].tong - a[1].tong || a[0].localeCompare(b[0], 'vi'));
+  rows.forEach(r => {
+    const ds = xlList(r.nguoiXL);
+    (ds.length ? ds : ['(Chưa giao)']).forEach(p => {
+      const k = khoaTen(p);
+      if (!theoNguoi.has(k)) theoNguoi.set(k, { ten: p, ds: [] });
+      theoNguoi.get(k).ds.push(r);
+    });
+  });
+  const nguoi = [...theoNguoi.values()].map(({ ten, ds }) => [ten, tkSo(ds)]).sort((a, b) => b[1].tong - a[1].tong || a[0].localeCompare(b[0], 'vi'));
   const toDs = thongKeTheoTo(rows, tkNamesAll || names);
   $('#tkBody').innerHTML = `<div class="tk-cards"><div class="tk-card"><b>${t.tong}</b>Văn bản đến</div><div class="tk-card"><b>${t.xong}</b>Đã xử lý xong (${tkPct(t.xong, t.tong)})</div>`
     + `<div class="tk-card ok"><b>${tkPct(t.dung, t.dung + t.tre)}</b>Xử lý đúng hạn (${t.dung}/${t.dung + t.tre})</div><div class="tk-card${t.qua ? ' bad' : ''}"><b>${t.qua}</b>Đang quá hạn</div></div>`
@@ -3970,6 +3998,7 @@ $('#tkKyChon optgroup').innerHTML = Array.from({ length: 12 }, (_, i) => `<optio
 ['#tkNam', '#tkKyChon', '#tkTu', '#tkDen'].forEach(s => $(s).addEventListener('change', veThongKe));
 // Xuất Excel các bảng thống kê (mỗi bảng một khối: tiêu đề + dòng tiêu đề cột + các dòng)
 $('#tkExcel').addEventListener('click', async () => {
+  if (!$('#tkBody').querySelector('table')) return thongBao('Không có dữ liệu thống kê để xuất Excel.', 'loi', 'Thống kê');
   const org = await tenCoQuan(), ky = tkDangChon().ten, hang = [];
   if (org) hang.push([[org, 1]]);
   hang.push([['THỐNG KÊ VĂN BẢN ĐẾN', 1]], [[ky + ' · lập ngày ' + fmt(today()), 0]], []);
@@ -3994,6 +4023,7 @@ $('#tkExcel').addEventListener('click', async () => {
   taiVe(goiXlsx('Thống kê', sheet, styles), `thong-ke-van-ban-den_${boDau(ky).replace(/[^a-z0-9]+/g, '-')}_${today()}.xlsx`);
 });
 $('#tkIn').addEventListener('click', async () => {
+  if (!$('#tkBody').querySelector('table')) return thongBao('Không có dữ liệu thống kê để in.', 'loi', 'Thống kê');
   const org = await tenCoQuan();
   inHtml('Thống kê văn bản đến', (org ? `<div class="org">${esc(org)}</div>` : '') + `<h1>THỐNG KÊ VĂN BẢN ĐẾN</h1><p class="sub">${esc(tkDangChon().ten)} · lập ngày ${fmt(today())}</p>` + $('#tkBody').innerHTML.replace(/<colgroup>.*?<\/colgroup>/g, ''));   // bản in: bảng tự chia cột theo khổ giấy
 });
@@ -4202,7 +4232,7 @@ function phanTichNhap(hang){
       const k = nam + '/' + v.soDen;
       if (daCo.has(k)) loi.push(`Số đến ${v.soDen} năm ${nam} đã có trong sổ`);
       else if (trongTep.has(k)) loi.push(`Số đến ${v.soDen} năm ${nam} bị lặp trong tệp`);
-      trongTep.add(k);
+      if (!loi.length) trongTep.add(k);
     }
     const trung = loi.length ? null : (daVao.get(khoa(v)) || []).find(x => !x.ngay || !v.ngayVB || x.ngay === v.ngayVB);
     if (!loi.length) nho(v, `lặp với dòng ${i + 1} trong tệp`);
@@ -4382,9 +4412,11 @@ function phanTichNhapTk(hang){
       const k = khoaTen(v.fullname);
       if (tenDaCo.has(k)) loi.push('Họ tên trùng tài khoản đã có: thêm ký hiệu (A), (B)… sau họ tên');
       else if (tenTrongTep.has(k)) loi.push('Họ tên bị lặp trong tệp: thêm ký hiệu (A), (B)… sau họ tên');
-      tenTrongTep.add(k);
     }
-    trongTep.add(v.username);
+    if (!loi.length) {
+      if (v.fullname) tenTrongTep.add(khoaTen(v.fullname));
+      if (v.username) trongTep.add(v.username);
+    }
     v.password = NHAP_TK_MK; v.phaiDoiMatKhau = true;   // máy chủ bắt đổi mật khẩu ở lần đăng nhập đầu
     ds.push({ dong: i + 1, v, loi, kq: '' });
   }
@@ -4544,6 +4576,7 @@ const hlPicker = (() => {
       ? `${roleIco(it.u.role) || '<img class="ico" src="/assets/icons/user.svg" alt="">'}<b>${esc(it.u.fullname)}</b>${it.u.username ? ` <span class="muted">@${esc(it.u.username)}</span>` : ''}${it.u.role ? `<span class="badge role-${it.u.role}">${ROLE_NAME[it.u.role]}</span>` : ''}`
       : `<img class="ico" src="/assets/icons/user-plus.svg" alt="">Thêm “<b>${esc(it.name)}</b>”`) + '</div>').join('') || '<div class="pempty">Đã chọn hết cán bộ.</div>';
     list.hidden = false;
+    list.querySelector('.popt.on')?.scrollIntoView({ block: 'nearest' });
   }
   const close = () => { list.hidden = true; };
   box.addEventListener('mousedown', e => { if (e.target === box) { e.preventDefault(); inp.focus(); } });
@@ -4563,13 +4596,13 @@ const hlPicker = (() => {
   inp.addEventListener('blur', () => setTimeout(close, 120));
   inp.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (list.hidden) return renderList(); active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % Math.max(items.length, 1); renderList(); }
-    else if (e.key === 'Enter') { e.preventDefault(); if (!list.hidden && items[active]) add([items[active].name]); else if (inp.value.trim()) add(splitTen(inp.value).map(tenNguoi)); }
-    else if (e.key === ',') { e.preventDefault(); if (inp.value.trim()) add(splitTen(inp.value).map(tenNguoi)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (!list.hidden && items[active]) add([items[active].name]); else if (inp.value.trim()) add(tenNguoi(inp.value)); }
+    else if (e.key === ',') { e.preventDefault(); if (inp.value.trim()) add(tenNguoi(inp.value)); }
     else if (e.key === 'Backspace' && !inp.value && sel.length) { sel.pop(); sync(); renderList(); }
     else if (e.key === 'Escape' && !list.hidden) { e.preventDefault(); close(); }
   });
   list.addEventListener('mousedown', e => { e.preventDefault(); const o = e.target.closest('.popt'); if (o) { add([items[+o.dataset.i].name]); inp.focus(); } });
-  return { set(v){ sel = [...new Set(splitTen(v))]; inp.value = ''; close(); sync(); }, commit(){ if (inp.value.trim()) add(splitTen(inp.value).map(tenNguoi)); close(); }, refreshTo: sync };
+  return { set(v){ sel = [...new Set(splitTen(v))]; inp.value = ''; close(); sync(); }, commit(){ if (inp.value.trim()) add(tenNguoi(inp.value)); close(); }, refreshTo: sync };
 })();
 $('#btnChonNhieu')?.addEventListener('click', () => {
   chonNhieu = !chonNhieu;
@@ -5074,6 +5107,7 @@ $('#btnReload').onclick = () => reload().then(ok => ok && toast('Đã tải lạ
    iconSelect(select, icoOf, sepBefore): giữ <select> gốc (ẩn) để mọi code cũ (đọc/gán .value, FormData, sự kiện input/change)
    chạy như trước; hiển thị bằng nút + danh sách tùy biến có icon. Gán .value / .selectedIndex bằng code, đổi danh sách
    option (innerHTML) hay bật/tắt disabled đều tự cập nhật phần hiển thị. */
+const dongIsel = () => document.querySelectorAll('.isel-list').forEach(l => { l.hidden = true; l.previousElementSibling?.setAttribute('aria-expanded', 'false'); });
 function iconSelect(sel, icoOf, sepBefore){
   const wrap = document.createElement('span'); wrap.className = 'isel';
   wrap.innerHTML = '<button type="button" class="isel-btn" aria-haspopup="listbox"><span class="isel-lbl"></span><span class="isel-car"><img class="ico solo mini" src="/assets/icons/chevron-down.svg" alt=""></span></button><span class="isel-list" role="listbox" hidden></span>';
@@ -5098,15 +5132,17 @@ function iconSelect(sel, icoOf, sepBefore){
   btn.onclick = e => {
     e.stopPropagation();
     if (!list.hidden) return close();
-    document.querySelectorAll('.isel-list').forEach(l => l.hidden = true);
+    dongIsel();
     build(); sync(); list.hidden = false; btn.setAttribute('aria-expanded', 'true');
     // Danh sách "nổi" (position:fixed) để không bị khung hộp thoại cắt; không đủ chỗ phía dưới thì mở lên trên
     const r = btn.getBoundingClientRect(), below = innerHeight - r.bottom - 8, above = r.top - 8;
-    list.style.left = r.left + 'px'; list.style.minWidth = r.width + 'px'; list.style.top = list.style.bottom = '';
+    list.style.minWidth = r.width + 'px'; list.style.top = list.style.bottom = '';
+    const wList = Math.max(r.width, list.offsetWidth || 0);
+    list.style.left = Math.max(8, Math.min(r.left, innerWidth - wList - 8)) + 'px';
     const up = list.scrollHeight > below && above > below;
     list.style.maxHeight = Math.max(120, up ? above : below) + 'px';
     if (up) list.style.bottom = (innerHeight - r.top + 3) + 'px'; else list.style.top = (r.bottom + 3) + 'px';
-    (list.querySelector('button.on') || list.querySelector('button')).focus();
+    (list.querySelector('button.on') || list.querySelector('button'))?.focus();
   };
   list.onclick = e => {
     e.stopPropagation();
@@ -5125,9 +5161,9 @@ function iconSelect(sel, icoOf, sepBefore){
   btn.addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); btn.click(); } });
   build(); sync();
 }
-document.addEventListener('click', () => document.querySelectorAll('.isel-list').forEach(l => l.hidden = true));
-addEventListener('scroll', e => { if (!(e.target.closest && e.target.closest('.isel-list'))) document.querySelectorAll('.isel-list').forEach(l => l.hidden = true); }, true);
-addEventListener('resize', () => document.querySelectorAll('.isel-list').forEach(l => l.hidden = true));
+document.addEventListener('click', dongIsel);
+addEventListener('scroll', e => { if (!(e.target.closest && e.target.closest('.isel-list'))) dongIsel(); }, true);
+addEventListener('resize', dongIsel);
 
 // Icon cho từng ô chọn
 const ICO_TT = { '': 'list-filter', 'Chờ xử lý': 'hourglass', 'Đang xử lý': 'refresh', 'Đã xử lý': 'circle-check-big',

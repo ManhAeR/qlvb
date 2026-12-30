@@ -737,12 +737,12 @@ async function chay(){
     soCot === 13 && cssBoGocOk && uxFixesOk, { soCot, cssBoGocOk, uxFixesOk });
 
   // --- Hồi quy QA Vòng 2 (Gói B) ---
-  const r2CssOk = /:root\[data-bento\] dialog:has\(\.isel-list,\.isel,\.dp-pop,\.picker-box,input\[type=date\]\)\{[^}]*backdrop-filter:none/.test(CSS_CHUNG)
+  const r2CssOk = /:root\[data-bento\] dialog:has\(\.isel-list,\.isel,\.dp,\.dp-pop,\.picker-box,input\[type=date\]\)\{[^}]*backdrop-filter:none/.test(CSS_CHUNG)
     && /width:clamp\(min\(769px,96vw\),96vw,1230px\)/.test(CSS_CHUNG)
     && /\.pdf-goiy-btn,\.pct,/.test(CSS_CHUNG);
   const r2JsOk = /await moTheoDiaChi\(\);/.test(INDEX_HTML)
     && /pdfGoiYSeq\+\+;\s*pdfDangDoc = false;/.test(INDEX_HTML)
-    && /splitTen\(inp\.value\)\.map\(tenNguoi\)/.test(INDEX_HTML)
+    && /add\(tenNguoi\(inp\.value\)\)/.test(INDEX_HTML) && !/splitTen\(inp\.value\)\.map\(tenNguoi\)/.test(INDEX_HTML)
     && /capNhatBarHangLoat\(rows\)/.test(INDEX_HTML)
     && /:root\[data-mode=dark\] \.bk-canh-bao/.test(INDEX_HTML);
   const dsR2 = phanTichNhap([dau, (() => { const r = dong('200/CV', 'Sở R2', 'Khóa cột'); r[dau.indexOf('Đơn vị/người xử lý')] = 'Cán Bộ A'; r[dau.indexOf('Trạng thái')] = 'Đã xử lý'; return r; })(),
@@ -754,6 +754,23 @@ async function chay(){
   kt('Hồi quy QA Vòng 2 (Gói B): Bento dialog backdrop-filter, pdfDangDoc reset, await moTheoDiaChi, hlPicker tenNguoi, Excel cột khóa/dòng lỗi/ô rỗng',
     soCot === 13 && r2CssOk && r2JsOk && r2ExcelOk && r2EmptyNumOk,
     { soCot, r2CssOk, r2JsOk, r2ExcelOk, r2EmptyNumOk });
+
+  // --- Hồi quy QA Vòng 3 (Gói 3C) ---
+  const r3SoBanOk = soBan('2.0.10') > soBan('2.0.9') && soBan('2.10.0') > soBan('2.2.0') && soBan('1.2.0') > soBan('1.0.10');
+  const dsR3Dup = phanTichNhap([dau,
+    (() => { const r = dong('300/CV', 'Sở R3', ''); r[dau.indexOf('STT')] = '888'; return r; })(),
+    (() => { const r = dong('301/CV', 'Sở R3', 'Hợp lệ cùng STT 888'); r[dau.indexOf('STT')] = '888'; return r; })()]);
+  const r3ExcelDupOk = dsR3Dup[0].loi.length > 0 && dsR3Dup[1].loi.length === 0;
+  const r3TkDup = phanTichNhapTk([['Tên đăng nhập', 'Họ tên', 'Vai trò', 'Tổ công tác'],
+    ['sai ten', 'Nguyễn R3 Trùng', 'canbo', ''],
+    ['ab_nguyend_1', 'Nguyễn R3 Trùng', 'canbo', '']], []);
+  const r3TkDupOk = r3TkDup[0].loi.length > 0 && r3TkDup[1].loi.length === 0;
+  const r3UiOk = /const dongIsel = /.test(INDEX_HTML)
+    && /scrollIntoView\(\{ block: 'nearest' \}\)/.test(INDEX_HTML)
+    && /#dlgTR/.test(KHUNG_DLG);
+  kt('Hồi quy QA Vòng 3 (Gói 3C): soBan >= 10, hlPicker không lồng mảng, trongTep bỏ qua dòng lỗi, iconSelect/scrollIntoView/#dlgTR',
+    r3SoBanOk && r3ExcelDupOk && r3TkDupOk && r3UiOk,
+    { r3SoBanOk, r3ExcelDupOk, r3TkDupOk, r3UiOk });
 }
 chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
 `;

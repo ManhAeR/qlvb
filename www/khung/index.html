@@ -88,7 +88,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   // 5 cửa sổ nổi đó: khi cửa sổ app đang ở "Hẹp" thì phủ kín khung giữa như các trang trên
   const NOI_HEP = ':root[data-width=half] dialog:is(#dlgNhap,#dlgNhapTk,#dlgProfile,#dlgPw,#dlgContact,#dlgBackup,#dlgCapNhat,#dlgInBG,#dlgDanhMuc)';
   // Các trang của menu Khác: bỏ nút X góc trên phải (đã có nút Đóng / Hủy ở đáy)
-  const MENU_KHAC_DLG = 'dialog:is(#dlgUsers,#dlgProfile,#dlgLog,#dlgBackup,#dlgCapNhat,#dlgPw,#dlgContact,#dlgTK,#dlgHS,#dlgBanGiao,#dlgInBG,#dlgDanhMuc,#dlgNhap,#dlgNhapTk)';
+  const MENU_KHAC_DLG = 'dialog:is(#dlgUsers,#dlgProfile,#dlgLog,#dlgBackup,#dlgCapNhat,#dlgPw,#dlgContact,#dlgTK,#dlgTR,#dlgHS,#dlgBanGiao,#dlgInBG,#dlgDanhMuc,#dlgNhap,#dlgNhapTk)';
   const MENU_KHAC_BO_X = MENU_KHAC_DLG + ' .dlg-h [data-close]';
   const MENU = VbdTheme.menuKhac;   // [mục, chữ, icon, màu, chỉ quản trị viên] – khai báo trong /assets/theme.js
 
@@ -111,7 +111,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     const a = e.target.closest('a[href]');
     if (!a || a.target || a.origin !== location.origin || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
-    if (user && user.doiMk && a.closest('.site-header') && a.pathname !== '/') {
+    if (user && user.doiMk && a.pathname !== '/') {
       thongBao('Vui lòng cập nhật thông tin cá nhân và đổi mật khẩu mặc định trước khi chuyển trang.', 'loi', 'Bắt buộc đổi mật khẩu');
       return;
     }
@@ -257,7 +257,8 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     const btn = document.getElementById('btnChuong'), list = document.getElementById('chuongList');
     btn.onclick = e => {
       e.stopPropagation(); dongMenu('chuongList'); list.hidden = !list.hidden;
-      list.style.setProperty('--tb-top', btn.getBoundingClientRect().bottom + 6 + 'px');   // màn hình hẹp: bảng chuông đặt ngay dưới nút (xem theme.css)
+      const z = parseFloat(document.documentElement.style.zoom) || 1;
+      list.style.setProperty('--tb-top', (btn.getBoundingClientRect().bottom / z + 6) + 'px');   // màn hình hẹp: bảng chuông đặt ngay dưới nút (xem theme.css)
       if (!list.hidden) taiChuong();
     };
     list.onclick = async e => {
