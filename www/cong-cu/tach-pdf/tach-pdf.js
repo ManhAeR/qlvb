@@ -8,7 +8,8 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang tách…', async chu => {
     if (!$('#trang').value.trim()) throw new Error('Hãy ghi các trang cần lấy, ví dụ: 1-3, 5, 8-10.');
     return luuPdf(await tach(dsTrang($('#trang').value, t.trang)), goc + ' - trích trang.pdf');
   }
-  const cum = Math.floor(+$('#cum').value); if (!(cum >= 1)) throw new Error('Số trang mỗi tệp phải từ 1 trở lên.');
+  if (!(t.trang >= 1)) throw new Error('Tệp PDF không có trang nào.');
+  const cum = Math.floor(+$('#cum').value); if (!Number.isFinite(cum) || cum < 1) throw new Error('Số trang mỗi tệp phải từ 1 trở lên.');
   const ra = [];
   for (let a = 1; a <= t.trang; a += cum) {
     const b = Math.min(a + cum - 1, t.trang); chu(`Đang tách trang ${a}/${t.trang}…`);

@@ -144,6 +144,7 @@ function motTep(xong, doc = docPdf, duoi = /\.pdf$/i) {
 }
 // "1-3, 5, 8-" -> [0, 1, 2, 4, 7, …]; trống = mọi trang
 function dsTrang(chu, n) {
+  if (!(n >= 1)) throw new Error('Tệp PDF không có trang nào.');
   if (!chu.trim()) return Array.from({ length: n }, (_, i) => i);
   const ra = [];
   for (const p of chu.split(/[,;]/)) {
@@ -154,5 +155,6 @@ function dsTrang(chu, n) {
     if (a < 1 || b < a || b > n) throw new Error(`"${p.trim()}" không đúng: tệp chỉ có ${n} trang.`);
     for (let i = a; i <= b; i++) ra.push(i - 1);
   }
+  if (!ra.length) throw new Error('Chưa nhập số trang hợp lệ. Ghi số trang như ví dụ: 1-3, 5, 8-10.');
   return ra;
 }
