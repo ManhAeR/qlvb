@@ -1959,7 +1959,7 @@ function render(){
       <td>${choYK(r) ? '<span class="badge s-cho" title="Đã trình, chờ lãnh đạo cho ý kiến">Chờ ý kiến</span>' : badgeTT(r.trangThai)}</td>
       <td class="acts"><button type="button" class="btn-ghim${daGhim ? ' on' : ''}" data-ghim="${r.id}" aria-pressed="${daGhim}" aria-label="${daGhim ? 'Bỏ ghim theo dõi' : 'Ghim theo dõi'}" title="${daGhim ? 'Bỏ ghim theo dõi' : 'Ghim theo dõi'}">${STAR_SVG}</button><button data-view="${r.id}">Xem</button></td>
     </tr>`;
-  }).join('') : `<tr><td colspan="13" class="empty">${data.length ? iconHtml('search-x') + 'Không có văn bản phù hợp bộ lọc.' : iconHtml('inbox') + (me.role==='canbo' ? 'Chưa có văn bản nào được giao cho bạn.' : 'Chưa có văn bản nào. Bấm “' + iconHtml('file-plus') + 'Vào sổ văn bản” để bắt đầu.')}</td></tr>`;
+  }).join('') : `<tr><td colspan="13" class="empty">${data.length ? iconHtml('search-x') + 'Không có văn bản phù hợp bộ lọc.' : iconHtml('inbox') + (me.role==='canbo' ? 'Chưa có văn bản nào được giao cho bạn.' : laVanThu() ? 'Chưa có văn bản nào. Bấm “' + iconHtml('file-plus') + 'Vào sổ văn bản” để bắt đầu.' : 'Chưa có văn bản nào.')}</td></tr>`;
   $('#count').textContent = `${rows.length} văn bản`;
   $('#pageInfo').textContent = `Trang ${page}/${pages}`;
   $('#prev').disabled = page <= 1;
