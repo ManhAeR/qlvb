@@ -5,7 +5,7 @@
 @media(max-width:860px){.cc-luoi{grid-template-columns:1fr}}
 .cc .card{margin:0}
 .cc h3{margin:0 0 10px;font-size:1.05em}
-.cc-tha{display:flex;flex-direction:column;align-items:center;gap:6px;padding:30px 18px;text-align:center;cursor:pointer;border:2px dashed color-mix(in srgb,#0ea5e9 50%,var(--line))!important}
+.cc-tha{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:30px 18px;text-align:center;cursor:pointer;border:2px dashed color-mix(in srgb,#0ea5e9 50%,var(--line))!important}
 .cc-tha:hover,.cc-tha.tren{border-color:#38bdf8!important}
 .cc-tha:focus-within{box-shadow:var(--ring)!important}
 .cc-tha input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}

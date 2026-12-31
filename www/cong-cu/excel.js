@@ -11,43 +11,58 @@ async function moXlsx(f) {
 }
 // Các liên kết của một phần trong tệp: [{ id, loai: phần cuối của kiểu, dich: đường dẫn trong tệp, ngoai }]
 const tepLk = p => p.replace(/([^/]*)$/, '_rels/$1.rels');
+const giaiMaDuong = p => { try { return decodeURI(p); } catch { return p; } };
 async function lienKet(z, phan) {
   const t = z.file(tepLk(phan)); if (!t) return [];
-  return the(xml(await t.async('string')), 'Relationship').map(r => {
+  return the(xmlAnToan(await t.async('string')), 'Relationship').map(r => {
     const d = r.getAttribute('Target'), ngoai = r.getAttribute('TargetMode') === 'External';
-    return { id: r.getAttribute('Id'), loai: r.getAttribute('Type').split('/').pop(), ngoai, dich: ngoai ? d : decodeURI(new URL(d, 'http://x/' + phan).pathname.slice(1)) };
+    return { id: r.getAttribute('Id'), loai: r.getAttribute('Type').split('/').pop(), ngoai, dich: ngoai ? d : giaiMaDuong(new URL(d, 'http://x/' + phan).pathname.slice(1)) };
   });
 }
 // Sổ tính: { duong, d: workbook.xml, lk, trang: [{ ten, duong, an, the }] } (chỉ trang tính, không kể trang biểu đồ)
 async function moSo(z) {
-  const duong = (await lienKet(z, '')).find(l => l.loai === 'officeDocument').dich, d = xml(await z.file(duong).async('string')), lk = await lienKet(z, duong);
+  const duong = (await lienKet(z, '')).find(l => l.loai === 'officeDocument').dich, d = xmlAnToan(await z.file(duong).async('string')), lk = await lienKet(z, duong);
   const trang = the(d, 'sheet').map(s => { const l = lk.find(l => l.id === [...s.attributes].find(a => a.localName === 'id').value); return { ten: s.getAttribute('name'), an: /hidden/i.test(s.getAttribute('state') || ''), the: s, loai: l && l.loai, duong: l && l.dich }; }).filter(t => t.loai === 'worksheet');
   return { duong, d, lk, trang };
 }
 // Mọi bảng có dữ liệu trong tệp: [{ ten, hang }]; ô là chữ, số, hoặc { ngay: số ngày kiểu Excel, kieu: 1 ngày | 2 ngày giờ | 3 giờ }
 async function docBang(f) {
   if (/\.csv$/i.test(f.name)) { const hang = docCsv(await f.arrayBuffer()); return hang.length ? [{ ten: boDuoi(f.name), hang }] : []; }
-  const { z, so } = await moXlsx(f), phan = async loai => { const l = so.lk.find(l => l.loai === loai), t = l && z.file(l.dich); return t ? xml(await t.async('string')) : null; };
+  const { z, so } = await moXlsx(f), phan = async loai => { const l = so.lk.find(l => l.loai === loai), t = l && z.file(l.dich); return t ? xmlAnToan(await t.async('string'), f.name) : null; };
   const chu = el => the(el, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('').replace(/_x([0-9a-f]{4})_/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\r/g, '');
   const ss = await phan('sharedStrings'), dsChu = ss ? the(ss, 'si').map(chu) : [], st = await phan('styles');
   const ma = {}; if (st) the(st, 'numFmt').forEach(n => ma[n.getAttribute('numFmtId')] = (n.getAttribute('formatCode') || '').replace(/"[^"]*"|\\.|\[[^\]]*\]|_./g, '').replace(/\b[a-z]*[^dmyhsap\W\d_][a-z]*\b/gi, ''));
   const kieu = id => { const c = ma[id] ?? (id >= 14 && id <= 17 ? 'd' : id >= 18 && id <= 21 || id >= 45 && id <= 47 ? 'h' : +id === 22 ? 'dh' : ''); return !/[dmyhs]/i.test(c) ? 0 : !/[dy]/i.test(c) ? (/[hs]/i.test(c) ? 3 : 1) : /h/i.test(c) ? 2 : 1; };
   const cx = st && the(st, 'cellXfs')[0], kieuO = cx ? the(cx, 'xf').map(x => kieu(x.getAttribute('numFmtId'))) : [];
   const lech = /^(1|true)$/.test(the(so.d, 'workbookPr')[0]?.getAttribute('date1904')) ? 1462 : 0;   // tệp lưu trên máy Mac đời cũ
-  const cot = r => { let n = 0; for (const c of r.replace(/\d+$/, '')) n = n * 26 + c.charCodeAt(0) - 64; return n - 1; };
+  const cot = r => { let n = 0; for (const c of r.replace(/\d+$/, '').toUpperCase()) n = n * 26 + c.charCodeAt(0) - 64; return n - 1; };
   const ra = [];
   for (const t of so.trang) {
     const tf = z.file(t.duong);
     if (!tf) throw new Error(f.name + ': tệp Excel bị hỏng (thiếu nội dung trang tính "' + t.ten + '")');
     const hang = [];
-    for (const row of the(xml(await tf.async('string')), 'row')) {
+    for (const row of the(xmlAnToan(await tf.async('string'), f.name), 'row')) {
       const a = [];
       the(row, 'c').forEach((c, i) => {
         const k = c.getAttribute('t'), v = the(c, 'v')[0]?.textContent, kn = kieuO[+c.getAttribute('s')];
-        a[c.getAttribute('r') ? cot(c.getAttribute('r')) : i] = k === 's' ? dsChu[+v] ?? '' : k === 'inlineStr' ? chu(c) : k === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : k === 'str' || k === 'e' || k === 'd' ? v ?? ''
-          : v == null || v === '' ? '' : kn ? { ngay: +v + (kn < 3 ? lech : 0), kieu: kn } : +v;
+        const idx = c.getAttribute('r') ? cot(c.getAttribute('r')) : i;
+        if (idx < 0 || idx >= 16384) return;
+        let val;
+        if (k === 's') val = dsChu[+v] ?? '';
+        else if (k === 'inlineStr') val = chu(c);
+        else if (k === 'b') val = v === '1' ? 'TRUE' : 'FALSE';
+        else if (k === 'str' || k === 'e' || k === 'd') val = v ?? '';
+        else if (v == null || v === '') val = '';
+        else {
+          const num = Number(v);
+          val = Number.isFinite(num) ? (kn ? { ngay: num + (kn < 3 ? lech : 0), kieu: kn } : num) : v;
+        }
+        a[idx] = val;
       });
-      hang[row.getAttribute('r') ? row.getAttribute('r') - 1 : hang.length] = Array.from(a, v => v ?? '');
+      const rAttr = row.getAttribute('r');
+      const rIdx = rAttr ? Number(rAttr) - 1 : hang.length;
+      if (!Number.isInteger(rIdx) || rIdx < 0 || rIdx >= 200000) continue;
+      hang[rIdx] = Array.from(a, v => v ?? '');
     }
     const day = Array.from(hang, h => h || []);
     while (day.length && day[day.length - 1].every(v => v === '')) day.pop();
@@ -57,7 +72,9 @@ async function docBang(f) {
 }
 // CSV: tự nhận dấu ngăn cột (; , tab). Giữ là chữ: số có số 0 đứng đầu (điện thoại, mã), 1.500 (có thể là 1500), 1.10 (số mục)
 function docCsv(buf) {
-  const s = giaiMa(buf), mau = s.split(/\r?\n/).filter(l => l.trim()).slice(0, 10).map(l => l.replace(/"[^"]*"/g, ''));
+  const s = typeof buf === 'string' ? buf : giaiMa(buf);
+  const sKhongNhay = s.replace(/"(?:[^"]|"")*"/g, '');
+  const mau = sKhongNhay.split(/\r?\n/).filter(l => l.trim()).slice(0, 10);
   const ngan = [';', ',', '\t'].map(c => [mau.reduce((t, l) => t + l.split(c).length - 1, 0), c]).sort((x, y) => y[0] - x[0])[0][1];
   const hang = []; let h = [], o = '', trong = false;
   const so = v => /^-?(0|[1-9]\d{0,14})(\.(?!\d{3}$)\d*[1-9])?$/.test(v) ? +v : v, xongDong = () => { h.push(so(o)); o = ''; if (h.some(v => v !== '')) hang.push(h); h = []; };
@@ -72,17 +89,20 @@ function docCsv(buf) {
   if (o || h.length) xongDong();
   return hang;
 }
-// Tên trang tính hợp lệ (tối đa 31 ký tự, không trùng)
+// Tên trang tính hợp lệ (tối đa 31 ký tự, không trùng, không kết thúc bằng ', không trùng tên dành riêng "History")
 function tenTrang(ten, da) {
-  const g = ten.replace(/[\\/?*[\]:]/g, ' ').replace(/^'+|'+$/g, '').trim() || 'Trang'; let t = g.slice(0, 31), n = 2;
-  while (da.has(t.toLowerCase())) { const d = ` (${n++})`; t = g.slice(0, 31 - d.length) + d; }
+  const lamSach = s => s.replace(/[\\/?*[\]:]/g, ' ').trim().replace(/^'+|'+$/g, '').trim();
+  const g = lamSach(String(ten || '')) || 'Trang';
+  let t = lamSach(g.slice(0, 31)) || 'Trang', n = 2;
+  if (t.toLowerCase() === 'history') t = 'History (1)';
+  while (da.has(t.toLowerCase())) { const d = ` (${n++})`; t = (lamSach(g.slice(0, 31 - d.length)) || 'Trang') + d; }
   da.add(t.toLowerCase()); return t;
 }
 // Ghi các bảng [{ ten, hang }] thành tệp .xlsx: hàng đầu in đậm và đứng yên khi cuộn
 async function vietXlsx(bang) {
   const z = new JSZip(), da = new Set(), ten = bang.map(b => tenTrang(b.ten, da));
   const x = s => chuXml(String(s).slice(0, 32767)), chuCot = i => (i > 25 ? chuCot(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + i % 26);
-  const o = (v, r, dau) => v === '' || v == null ? '' : typeof v === 'number' && isFinite(v) ? `<c r="${r}"${dau ? ' s="1"' : ''}><v>${v}</v></c>` : typeof v === 'object' && v.ngay != null ? `<c r="${r}" s="${v.kieu + 1}"><v>${v.ngay}</v></c>` : `<c r="${r}"${dau ? ' s="1"' : ''} t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+  const o = (v, r, dau) => v === '' || v == null ? '' : typeof v === 'number' && Number.isFinite(v) ? `<c r="${r}"${dau ? ' s="1"' : ''}><v>${v}</v></c>` : typeof v === 'object' && typeof v.ngay === 'number' && Number.isFinite(v.ngay) ? `<c r="${r}" s="${v.kieu + 1}"><v>${v.ngay}</v></c>` : `<c r="${r}"${dau ? ' s="1"' : ''} t="inlineStr"><is><t xml:space="preserve">${x(typeof v === 'object' ? '' : v)}</t></is></c>`;
   bang.forEach((b, k) => {
     const rong = []; b.hang.slice(0, 300).forEach(h => h.forEach((v, i) => rong[i] = Math.max(rong[i] || 8, Math.min(50, v == null ? 0 : typeof v === 'object' && v.ngay != null ? 12 : String(v).length + 2))));
     const colsXml = rong.length ? `<cols>${Array.from(rong, (w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w || 8}" customWidth="1"/>`).join('')}</cols>` : '';

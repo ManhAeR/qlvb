@@ -3,7 +3,8 @@ const TOI_DA = 60e6;   // điểm ảnh; canvas lớn hơn dễ hết bộ nhớ
 let ds = [];   // [{ tep, url, ra, chu, loi }]
 
 const veAnh = (anh, w, h, nen) => {
-  const c = document.createElement('canvas'), k = Math.min(1, Math.sqrt(TOI_DA / (w * h)));
+  const c = document.createElement('canvas');
+  const k = Math.min(1, Math.sqrt(TOI_DA / Math.max(1, w * h)), 32767 / Math.max(1, w, h));
   c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
   const g = c.getContext('2d'); if (!g) throw new Error('máy không đủ bộ nhớ cho ảnh này');
   if (nen) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }

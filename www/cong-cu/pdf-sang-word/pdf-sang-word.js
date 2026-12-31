@@ -18,8 +18,8 @@ motTep(t => {
 });
 // Tệp .docx tối thiểu: khổ A4, Times New Roman, giữ cỡ chữ và dòng căn giữa
 function docx(cacTrang) {
-  const doan = (d, ngat) => `<w:p><w:pPr>${ngat ? '<w:pageBreakBefore/>' : ''}<w:spacing w:after="80"/>${d.giua ? '<w:jc w:val="center"/>' : ''}</w:pPr><w:r><w:rPr><w:sz w:val="${Math.round(d.co * 2)}"/></w:rPr>`
-    + d.chu.split('\t').map(c => `<w:t xml:space="preserve">${chuXml(c)}</w:t>`).join('<w:tab/>') + '</w:r></w:p>';
+  const doan = (d, ngat) => { const sz = Math.max(2, Math.min(3276, Math.round((Number(d.co) || 13) * 2))); return `<w:p><w:pPr>${ngat ? '<w:pageBreakBefore/>' : ''}<w:spacing w:after="80"/>${d.giua ? '<w:jc w:val="center"/>' : ''}</w:pPr><w:r><w:rPr><w:sz w:val="${sz}"/></w:rPr>`
+    + d.chu.split('\t').map(c => `<w:t xml:space="preserve">${chuXml(c)}</w:t>`).join('<w:tab/>') + '</w:r></w:p>'; };
   const than = cacTrang.map((t, i) => (t.length ? t : [{ chu: '', co: 13 }]).map((d, k) => doan(d, i && !k)).join('')).join('');
   const z = new JSZip();
   z.file('[Content_Types].xml', XML_DAU + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>');

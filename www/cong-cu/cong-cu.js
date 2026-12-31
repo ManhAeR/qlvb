@@ -10,13 +10,16 @@ const tenAnToan = t => t.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/[. 
 function giaiMa(buf) {
   const b = new Uint8Array(buf);
   if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(b);
+  if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder('utf-16be').decode(b);
   try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { return new TextDecoder('windows-1258').decode(b).normalize('NFC'); }
 }
 // XML trong tệp Word, Excel
 const XML_DAU = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const xml = s => new DOMParser().parseFromString(s, 'application/xml');
+const xmlAnToan = (s, ten) => { const d = xml(s); if (d.querySelector('parsererror')) throw new Error((ten ? ten + ': ' : '') + 'nội dung XML bên trong tệp bị hỏng'); return d; };
 const the = (el, ten) => [...el.getElementsByTagNameNS('*', ten)];   // nhiều phần mềm ghi thẻ có tiền tố: <x:row>
-const chuXml = s => thoat(s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, ''));   // bỏ ký tự XML không cho phép
+const boSurrogateLe = s => String(s).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+const chuXml = s => thoat(boSurrogateLe(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, ''));   // bỏ ký tự XML & surrogate lẻ không cho phép
 const thanhBlob = (c, loai = 'image/jpeg', q = .9) => new Promise((ok, hong) => c.toBlob(b => b ? ok(b) : hong(new Error('Máy không đủ bộ nhớ cho ảnh này')), loai, q));
 function taiVe(blob, ten) {
   const a = document.createElement('a');

@@ -8,14 +8,18 @@ export async function moPdf(f) {
 }
 // Vẽ trang thứ i (từ 0) ra canvas nền trắng; tyLe(khung): số điểm ảnh cho mỗi đơn vị PDF (1/72 inch)
 export async function veTrang(pdf, i, tyLe) {
-  const p = await pdf.getPage(i + 1), goc = p.getViewport({ scale: 1 });
-  // canvas quá 60 triệu điểm dễ hết bộ nhớ (bản vẽ khổ lớn)
-  const v = p.getViewport({ scale: Math.min(tyLe(goc), Math.sqrt(60e6 / (goc.width * goc.height))) });
-  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(v.width)); c.height = Math.max(1, Math.round(v.height));
-  // 'print': không chờ requestAnimationFrame, cửa sổ bị che vẫn chạy tiếp
-  await p.render({ canvasContext: c.getContext('2d'), viewport: v, intent: 'print' }).promise;
-  p.cleanup();
-  return c;
+  const p = await pdf.getPage(i + 1);
+  try {
+    const goc = p.getViewport({ scale: 1 });
+    const dienTich = Math.max(1, goc.width * goc.height);
+    const maxCanh = Math.max(1, goc.width, goc.height);
+    const v = p.getViewport({ scale: Math.min(tyLe(goc), Math.sqrt(60e6 / dienTich), 32767 / maxCanh) });
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(v.width)); c.height = Math.max(1, Math.round(v.height));
+    const ctx = c.getContext('2d'); if (!ctx) throw new Error('Máy không đủ bộ nhớ cho trang PDF này');
+    // 'print': không chờ requestAnimationFrame, cửa sổ bị che vẫn chạy tiếp
+    await p.render({ canvasContext: ctx, viewport: v, intent: 'print' }).promise;
+    return c;
+  } finally { p.cleanup(); }
 }
 
 // Chữ của từng trang: mỗi trang một danh sách đoạn { chu, co, giua }
