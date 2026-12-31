@@ -13,6 +13,10 @@
   /* Dấu ":" sau nhãn mỗi dòng thông tin (thêm bằng CSS: chữ trong HTML giữ nguyên vì khay hệ thống đọc mục "Hỗ trợ phần mềm" từ đây) */
   dl.info dt::after{content:":"}
   dl.info dt .ico{width:18px;height:18px;vertical-align:-4.5px;margin-right:6px}
+  :root{--dl-green:#15803d;--dl-yellow:#854d0e;--dl-red:#b91c1c}
+  :root[data-mode=dark]{--dl-green:#4ade80;--dl-yellow:#facc15;--dl-red:#f87171}
+  :root[data-mode=dark] .card a, :root[data-mode=dark] dl.info a{color:#86efac}
+  :root[data-mode=dark] .card a:hover, :root[data-mode=dark] dl.info a:hover{color:#bbf7d0}
 </style>
 </head>
 <body>
@@ -75,7 +79,7 @@
   </details>
   <details class="faq">
     <summary><span class="ico" style="--i:url(/assets/icons/alarm-clock.svg);--c:#ea580c" aria-hidden="true"></span>Màu ở cột “Hạn xử lý” có ý nghĩa gì?</summary>
-    <p><b style="color:#16a34a">Xanh</b>: còn hơn 72 giờ. <b style="color:#ca8a04">Vàng</b>: sắp đến hạn (còn không quá 72 giờ). <b style="color:#dc2626">Đỏ</b>: đến hạn (còn không quá 24 giờ) hoặc đã quá hạn. Văn bản đã xử lý hoặc đã lưu hồ sơ thì không cảnh báo. Bấm các ô thống kê “Sắp đến hạn”, “Đến hạn”, “Quá hạn” ở đầu trang để lọc nhanh.</p>
+    <p><b style="color:var(--dl-green)">Xanh</b>: còn hơn 72 giờ. <b style="color:var(--dl-yellow)">Vàng</b>: sắp đến hạn (còn không quá 72 giờ). <b style="color:var(--dl-red)">Đỏ</b>: đến hạn (còn không quá 24 giờ) hoặc đã quá hạn. Văn bản đã xử lý hoặc đã lưu hồ sơ thì không cảnh báo. Bấm các ô thống kê “Sắp đến hạn”, “Đến hạn”, “Quá hạn” ở đầu trang để lọc nhanh.</p>
   </details>
   <details class="faq">
     <summary><img class="ico" src="/assets/icons/pencil.svg" alt="">Cán bộ xử lý cập nhật kết quả xử lý ở đâu?</summary>
@@ -182,7 +186,7 @@ async function openEdit(){
   catch (e) { return thongBao('Không tải được thông tin liên hệ.\n' + e.message, 'loi', 'Sửa thông tin liên hệ'); }
   const f = $('#fContact');
   for (const el of f.elements) if (el.name) { const [s, k] = el.name.split('.'); el.value = (contact[s] || {})[k] || ''; }
-  $('#dlgContact').showModal();
+  if (!$('#dlgContact').open) $('#dlgContact').showModal();
 }
 document.addEventListener('click', e => {
   if (e.target.closest('[data-edit]')) openEdit();
