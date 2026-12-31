@@ -17,7 +17,7 @@ function noiBang(ds, hangDau, themNguon) {
   const cot = new Map(), dau = [], ra = [];
   for (const b of ds) {
     if (b.hang.length < hangDau) throw new Error(`${b.ten}: không có hàng thứ ${hangDau} để làm tiêu đề cột.`);
-    const lan = {}, rong = b.hang.reduce((r, h, i) => i < hangDau - 1 ? r : Math.max(r, h.length), 0);
+    const lan = Object.create(null), rong = b.hang.reduce((r, h, i) => i < hangDau - 1 ? r : Math.max(r, h.length), 0);
     const viTri = Array.from({ length: rong }, (_, i) => {
       const chu = chuO(b.hang[hangDau - 1][i]).replace(/\s+/g, ' ').trim() || `Cột ${i + 1}`, goc = chu.toLowerCase().normalize('NFC');
       const khoa = goc + '\n' + (lan[goc] = (lan[goc] || 0) + 1);   // hai cột trùng tên trong một bảng vẫn là hai cột
@@ -32,8 +32,12 @@ danhSach($('#ds'), () => ds, ve);
 $('#cach').onchange = () => { $('#oNoi').hidden = $('#cach').value !== 'noi'; };
 $('#xoaHet').onclick = () => { luot++; ds = []; baoLoi(''); ve(); };
 $('#lam').onclick = () => dangLam($('#lam'), 'Đang gộp…', async () => {
-  const hang = Math.floor(+$('#hang').value); if (!(hang >= 1)) throw new Error('Hàng tiêu đề phải từ 1 trở lên.');
-  const bang = $('#cach').value === 'noi' ? [{ ten: 'Bảng gộp', hang: noiBang(ds, hang, $('#nguon').checked) }] : ds;
+  let bang;
+  if ($('#cach').value === 'noi') {
+    const hang = Math.floor(+$('#hang').value);
+    if (!Number.isFinite(hang) || hang < 1) throw new Error('Hàng tiêu đề phải từ 1 trở lên.');
+    bang = [{ ten: 'Bảng gộp', hang: noiBang(ds, hang, $('#nguon').checked) }];
+  } else bang = ds;
   if (bang.some(b => b.hang.length > 1048576)) throw new Error('Bảng gộp dài quá 1.048.576 dòng, Excel không mở được. Hãy gộp ít tệp hơn.');
   taiVe(await vietXlsx(bang), 'Bảng gộp.xlsx');
 });
