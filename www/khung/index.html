@@ -176,14 +176,15 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     const cho = document.getElementById('khungMenu');
     document.getElementById('btnCongCu')?.parentElement.remove();
     if (!user) { cho.innerHTML = '<a class="btn light" href="/">Đăng nhập</a>'; return; }
-    cho.innerHTML = `<span class="menu chuong"><button type="button" id="btnChuong" title="Thông báo" aria-label="Thông báo">${iconHtml('bell')}<span class="so" id="chuongSo" hidden></span></button>`
+    cho.innerHTML = `<span class="menu chuong"><button type="button" id="btnChuong" title="Thông báo" aria-label="Thông báo" aria-haspopup="true" aria-expanded="false">${iconHtml('bell')}<span class="so" id="chuongSo" hidden></span></button>`
       + `<div class="menu-list chuong-list" id="chuongList" hidden></div></span>`
-      + `<span class="menu"><button type="button" id="btnMenu" title="Khác">${iconHtml('menu')}Khác</button><div class="menu-list" id="menuList" hidden>`
+      + `<span class="menu"><button type="button" id="btnMenu" title="Khác" aria-haspopup="true" aria-expanded="false">${iconHtml('menu')}Khác</button><div class="menu-list" id="menuList" hidden>`
       + nhomMenu(MENU.filter(m => VbdTheme.duocThay(m, user.role))) + '</div></span>';
     ganChuong(); ganCongCu();
     const btn = document.getElementById('btnMenu'), list = document.getElementById('menuList');
     btn.onclick = e => {
       e.stopPropagation(); dongMenu('menuList'); list.hidden = !list.hidden;
+      btn.setAttribute('aria-expanded', String(!list.hidden));
       if (!list.hidden) {
         vuaCuaSo(list);
         list.style.right = '';
@@ -191,12 +192,23 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
         if (r.left < 8 && r.width > 0) list.style.right = (r.left - 8) * list.offsetWidth / r.width + 'px';
       }
     };
-    list.onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (m) { list.hidden = true; chayMuc(m); } else e.stopPropagation(); };   // bấm tên nhóm / khoảng trống: menu vẫn mở
+    list.onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (m) { list.hidden = true; btn.setAttribute('aria-expanded', 'false'); chayMuc(m); } else e.stopPropagation(); };   // bấm tên nhóm / khoảng trống: menu vẫn mở
   }
   // Đóng các danh sách trên thanh tiêu đề (Khác, Công cụ hỗ trợ, chuông), trừ danh sách sắp mở
-  function dongMenu(tru) {
-    ['menuList', 'congCuList', 'chuongList'].forEach(id => { const l = document.getElementById(id); if (l && id !== tru) l.hidden = true; });
-    if (tru !== 'congCuList') document.getElementById('btnCongCu')?.setAttribute('aria-expanded', 'false');
+  function dongMenu(tru, traFocus) {
+    const cap = [['menuList', 'btnMenu'], ['congCuList', 'btnCongCu'], ['chuongList', 'btnChuong']];
+    for (const [id, btnId] of cap) {
+      if (id === tru) continue;
+      const l = document.getElementById(id), b = document.getElementById(btnId);
+      if (l && !l.hidden) {
+        const dangTrong = traFocus && l.contains(document.activeElement);
+        l.hidden = true;
+        b?.setAttribute('aria-expanded', 'false');
+        if (dangTrong) b?.focus();
+      } else {
+        b?.setAttribute('aria-expanded', 'false');
+      }
+    }
   }
   function vuaCuaSo(list) {
     const dau = document.querySelector('.site-header');
@@ -291,7 +303,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     };
     taiChuong();
   }
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') dongMenu(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') dongMenu(undefined, true); });
 
   // Chạy một mục của menu Khác: đang ở Trang chính thì gọi thẳng chức năng trong khung (không tải lại gì cả),
   // trang khác thì đưa khung về Trang chính kèm ?mo=<mục> để Trang chính tự mở
@@ -308,7 +320,6 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     }
     let w, path = '';
     try { w = cuaSoCon(); path = w.location.pathname; } catch (err) {}
-    if (m === 'inbangiao' && path === '/' && w && typeof w.openInBanGiao === 'function') return w.openInBanGiao(false);
     if (path === '/' && w && typeof w.chayMenu === 'function') w.chayMenu(m);
     else diToi('/?mo=' + m);
   }
