@@ -358,6 +358,12 @@ static class CapNhat
                                 App.Log("Cảnh báo: tiến trình phụ dừng trước khi xác nhận đủ 3 nhịp và tự kiểm tra lại không đạt; giữ khóa cập nhật.");
                                 return;
                             }
+                            string moiDir = Path.Combine(Dir, "moi");
+                            foreach (var tenTep in new[] { TEN_TT, TEN_HD })
+                            {
+                                string srcTep = Path.Combine(moiDir, tenTep);
+                                if (File.Exists(srcTep)) File.Copy(srcTep, Path.Combine(Root, tenTep), true);
+                            }
                             File.Delete(TepDo);
                             App.Log("Cảnh báo: tiến trình phụ dừng trước bước 'xong'; bản " + App.PhienBan + " đã tự kiểm tra khỏe 3 nhịp và mở khóa (không ghi ok=true).");
                         }
