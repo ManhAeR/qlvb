@@ -2982,7 +2982,6 @@ static class App
         if ((string)u["role"] != "canbo") throw new HttpError(403, "Chỉ cán bộ xử lý cần xin gia hạn; vai trò của bạn sửa hạn xử lý trực tiếp");
         if (DA_XONG.Contains(S(d["trangThai"]))) throw new HttpError(400, "Văn bản này đã xử lý xong");
         if (CoLanhDao() && ChoYKien(d)) throw new HttpError(400, "Văn bản đang chờ lãnh đạo cho ý kiến, chưa thể xin gia hạn");
-        if (S(d["hanXL"]).Length == 0) throw new HttpError(400, "Văn bản chưa có hạn xử lý để xin gia hạn");
         if (!IsDate(han) || string.CompareOrdinal(han, "2100") >= 0 || string.CompareOrdinal(han, S(d["hanXL"])) <= 0) throw new HttpError(400, "Hạn mới phải sau hạn xử lý hiện tại");
         if (string.CompareOrdinal(han, Today()) < 0) throw new HttpError(400, "Hạn mới không được trước ngày hôm nay");
         if (S(d["ngayVB"]).Length > 0 && string.CompareOrdinal(han, S(d["ngayVB"])) < 0)
@@ -2991,7 +2990,8 @@ static class App
         if (lyDo.Length > 500) throw new HttpError(400, "Lý do gia hạn dài quá 500 ký tự");
         if (db.Scalar("SELECT 1 FROM xin_gia_han WHERE docId=? AND duyetLuc IS NULL", id) != null) throw new HttpError(409, "Văn bản này đang có đề nghị gia hạn chờ duyệt");
         db.Exec("INSERT INTO xin_gia_han(id, docId, at, username, hanMoi, lyDo) VALUES(?,?,?,?,?,?)", MaMoi("xin_gia_han"), id, Now(), u["username"], han, lyDo);
-        Log(u, "Xin gia hạn", id, "Hạn xử lý: " + Dmy(S(d["hanXL"])) + " → " + Dmy(han) + "; Lý do: " + Short(lyDo));
+        string hanCuHien = S(d["hanXL"]).Length > 0 ? Dmy(S(d["hanXL"])) : "(chưa có hạn)";
+        Log(u, "Xin gia hạn", id, "Hạn xử lý: " + hanCuHien + " → " + Dmy(han) + "; Lý do: " + Short(lyDo));
         return GetDoc(id, u);
     }
 
@@ -3027,7 +3027,8 @@ static class App
             if (S(d["hanXL"]).Length > 0) db.Exec("INSERT INTO gia_han(docId, at, username, hanCu, hanMoi, lyDo) VALUES(?,?,?,?,?,?)", id, luc, u["username"], d["hanXL"], han, S(x["lyDo"]) + " (đề nghị của " + nguoi + ")");
             db.Exec("UPDATE docs SET hanXL=?, capNhat=?, capNhatBoi=? WHERE id=?", han, LucSua(), u["username"], id);
         }
-        Log(u, dongY ? "Đồng ý gia hạn" : "Không đồng ý gia hạn", id, "Đề nghị của " + nguoi + ": hạn xử lý " + Dmy(S(d["hanXL"])) + " → " + Dmy(han) + (lyDo.Length > 0 ? "; " + Short(lyDo) : ""));
+        string hanCuDuyet = S(d["hanXL"]).Length > 0 ? Dmy(S(d["hanXL"])) : "(chưa có hạn)";
+        Log(u, dongY ? "Đồng ý gia hạn" : "Không đồng ý gia hạn", id, "Đề nghị của " + nguoi + ": hạn xử lý " + hanCuDuyet + " → " + Dmy(han) + (lyDo.Length > 0 ? "; " + Short(lyDo) : ""));
         return GetDoc(id, u);
     }
 
