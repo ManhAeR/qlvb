@@ -2197,6 +2197,8 @@ static class App
                 db.Exec("DELETE FROM sessions WHERE userId=?", id);
                 db.ExecPhu("DELETE FROM tram_token WHERE userId=?", id);
             }
+            if (active == 0 || ((string)old["role"] == "canbo" && role != "canbo"))
+                db.Exec("DELETE FROM xin_gia_han WHERE duyetLuc IS NULL AND username=? COLLATE NOCASE", un);
             if (changes.Count > 0)
                 Log(me, asAdmin ? "Sửa tài khoản" : "Sửa thông tin cá nhân", null, old["username"] + ": " + string.Join(", ", changes));
         }
