@@ -94,6 +94,42 @@ try {
   } else {
     Check $false 'Tồn tại cong-cu\cai-tin-cay-may-moi.ps1'
   }
+
+  Write-Host "`n== 5. Tích hợp đóng gói (dong-goi.ps1) & pipeline phát hành =="
+  Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+  $khoaCapNhat = Join-Path $tmp 'khoa-cap-nhat.xml'
+  & (Join-Path $goc 'cong-cu\tao-khoa.ps1') -Tep $khoaCapNhat | Out-Null
+  $outDir = Join-Path $tmp 'out'
+  $zipOut = & (Join-Path $goc 'cong-cu\dong-goi.ps1') -Exe $exeTest -Goc $goc -Ra $outDir -Khoa $khoaCapNhat -Cer $cerPath
+  Check (($zipOut -is [string]) -and (Test-Path -LiteralPath $zipOut)) 'dong-goi.ps1 trả về đúng 1 đường dẫn .zip hợp lệ'
+  $pbJson = Get-Content -LiteralPath (Join-Path $outDir 'phien-ban.json') -Raw | ConvertFrom-Json
+  $noiDung = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($pbJson.noiDung)) | ConvertFrom-Json
+  $hashExe = (Get-FileHash -LiteralPath $exeTest -Algorithm SHA256).Hash
+  Check ($noiDung.tep.'Quản lý văn bản đến.exe' -eq $hashExe) 'SHA-256 trong phien-ban.json khớp 100% với tệp .exe đã ký Authenticode'
+
+  $zMain = [IO.Compression.ZipFile]::OpenRead($zipOut)
+  try {
+    $tenMain = $zMain.Entries | ForEach-Object { $_.FullName }
+    Check (-not ($tenMain | Where-Object { $_ -match '\.(pfx|p12|pvk|dpapi|cer|xml)$' })) 'Gói cập nhật chính KHÔNG chứa tệp khóa hay tệp lạ'
+  } finally { $zMain.Dispose() }
+
+  $trustZip = Join-Path $outDir 'cai-tin-cay-may-moi.zip'
+  Check (Test-Path -LiteralPath $trustZip) 'Xuất gói đi kèm cai-tin-cay-may-moi.zip khi dùng chứng chỉ nội bộ'
+  if (Test-Path -LiteralPath $trustZip) {
+    $zTrust = [IO.Compression.ZipFile]::OpenRead($trustZip)
+    try {
+      $tenTrust = $zTrust.Entries | ForEach-Object { $_.FullName }
+      Check (($tenTrust -contains 'chung-chi-cong-khai.cer') -and ($tenTrust -contains 'cai-tin-cay-may-moi.ps1') -and ($tenTrust -contains 'cai-tin-cay-may-moi.bat')) 'cai-tin-cay-may-moi.zip chứa đủ .cer, .ps1 và .bat'
+      Check (-not ($tenTrust | Where-Object { $_ -match '\.(pfx|p12|pvk|dpapi|xml)$' })) 'cai-tin-cay-may-moi.zip KHÔNG chứa bất kỳ khóa bí mật nào'
+    } finally { $zTrust.Dispose() }
+  } else {
+    Check $false 'cai-tin-cay-may-moi.zip chứa đủ .cer, .ps1 và .bat'
+    Check $false 'cai-tin-cay-may-moi.zip KHÔNG chứa bất kỳ khóa bí mật nào'
+  }
+
+  Check ([IO.File]::ReadAllText((Join-Path $goc 'src\build.bat')).Contains('ky-exe.ps1')) 'src\build.bat đã tích hợp gọi ky-exe.ps1'
+  Check ([IO.File]::ReadAllText((Join-Path $goc 'cong-cu\phat-hanh.ps1')).Contains('kiem-tra-ky-so.ps1')) 'cong-cu\phat-hanh.ps1 đã thêm kiem-tra-ky-so.ps1'
+  Check (Test-Path -LiteralPath (Join-Path $goc 'HUONG-DAN-CHU-KY-SO.md')) 'Tồn tại tài liệu HUONG-DAN-CHU-KY-SO.md'
 } finally {
   if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 }

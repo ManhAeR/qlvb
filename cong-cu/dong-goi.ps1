@@ -1,7 +1,8 @@
 ﻿# Đóng gói và ký một bản cập nhật: tạo <Ra>\phien-ban.json và <Ra>\quan-ly-van-ban-den-<phiên bản>.zip
 # Gói gồm tệp exe, www\, HUONG-DAN.txt và phien-ban.json (danh sách SHA-256 của mọi tệp, có chữ ký). Máy chủ kiểm tra trong src\CapNhat.cs.
 param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Goc, [Parameter(Mandatory)][string]$Ra, [string]$GhiChu = '',
-  [string]$Khoa = (Join-Path $env:USERPROFILE '.qlvb-khoa\khoa-ky.xml'))
+  [string]$Khoa = (Join-Path $env:USERPROFILE '.qlvb-khoa\khoa-ky.xml'),
+  [string]$Cer = '')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $Goc = (Resolve-Path -LiteralPath $Goc).ProviderPath.TrimEnd('\')
@@ -21,4 +22,20 @@ try {
   [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, "$Ra\phien-ban.json", 'phien-ban.json')
   foreach ($k in $tep.Keys) { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $tep[$k], $k) }
 } finally { $z.Dispose() }
+if (-not $Cer) { $Cer = Join-Path $Goc 'cong-cu\chung-chi-cong-khai.cer' }
+if (Test-Path -LiteralPath $Cer) {
+  $sigExe = Get-AuthenticodeSignature -LiteralPath $Exe
+  $cerObj = New-Object Security.Cryptography.X509Certificates.X509Certificate2($Cer)
+  try { $cerThumb = $cerObj.Thumbprint } finally { $cerObj.Dispose() }
+  if ($sigExe.SignerCertificate -and $sigExe.SignerCertificate.Thumbprint -eq $cerThumb) {
+    $trustZip = "$Ra\cai-tin-cay-may-moi.zip"
+    if (Test-Path -LiteralPath $trustZip) { Remove-Item -LiteralPath $trustZip }
+    $zt = [IO.Compression.ZipFile]::Open($trustZip, 'Create')
+    try {
+      [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zt, $Cer, 'chung-chi-cong-khai.cer')
+      [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zt, "$Goc\cong-cu\cai-tin-cay-may-moi.ps1", 'cai-tin-cay-may-moi.ps1')
+      [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zt, "$Goc\cong-cu\cai-tin-cay-may-moi.bat", 'cai-tin-cay-may-moi.bat')
+    } finally { $zt.Dispose() }
+  }
+}
 $zip
