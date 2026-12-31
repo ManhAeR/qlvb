@@ -2901,8 +2901,10 @@ static class App
         {
             if (S(v["ngayXong"]).Length == 0)
             {
-                string homNay = Today(), nd = S(v["ngayDen"]);
-                v["ngayXong"] = string.CompareOrdinal(homNay, nd) < 0 ? nd : homNay;
+                string nxAuto = Today(), nd = S(v["ngayDen"]), nvb = S(v["ngayVB"]);
+                if (string.CompareOrdinal(nxAuto, nd) < 0) nxAuto = nd;
+                if (nvb.Length == 10 && string.CompareOrdinal(nxAuto, nvb) < 0) nxAuto = nvb;
+                v["ngayXong"] = nxAuto;
             }
             else
             {
@@ -3340,23 +3342,23 @@ static class App
             {
                 if (coLD && role != "lanhdao" && choYK)
                     throw new HttpError(403, docTag + " đang chờ lãnh đạo cho ý kiến: không thể chuyển Lưu hồ sơ");
+                if (S(old["trangThai"]) == "Lưu hồ sơ" && (hoSo.Length == 0 || S(old["hoSo"]) == hoSo) && !ChoYKien(old)) continue;
                 var v = new Dictionary<string, object>(old);
                 v["trangThai"] = "Lưu hồ sơ";
                 if (S(v["ngayXong"]).Length == 0)
                 {
-                    string homNay = Today(), nd = S(v["ngayDen"]);
-                    v["ngayXong"] = string.CompareOrdinal(homNay, nd) < 0 ? nd : homNay;
+                    string nxAuto = Today(), nd = S(v["ngayDen"]), nvb = S(v["ngayVB"]);
+                    if (string.CompareOrdinal(nxAuto, nd) < 0) nxAuto = nd;
+                    if (nvb.Length == 10 && string.CompareOrdinal(nxAuto, nvb) < 0) nxAuto = nvb;
+                    v["ngayXong"] = nxAuto;
                 }
                 if (hoSo.Length > 0) v["hoSo"] = hoSo;
                 try { CheckAfterNgayVB(v, old); }
                 catch (HttpError ex) { throw new HttpError(ex.Status, docTag + ": " + ex.Message); }
                 db.Exec("UPDATE docs SET trangThai=?, ngayXong=?, hoSo=?, capNhat=?, capNhatBoi=? WHERE id=?",
                     v["trangThai"], v["ngayXong"], v["hoSo"], LucSua(), u["username"], id);
-                if (choYK)
-                {
-                    if (role == "lanhdao") db.Exec("UPDATE docs SET ykLuc=?, ykBoi=? WHERE id=?", Now(), u["username"], id);
-                    else if (!coLD) db.Exec("UPDATE docs SET trinhLuc=NULL, trinhCho='' WHERE id=?", id);
-                }
+                if (choYK && role == "lanhdao") db.Exec("UPDATE docs SET ykLuc=?, ykBoi=? WHERE id=?", Now(), u["username"], id);
+                else if (!coLD && ChoYKien(old)) db.Exec("UPDATE docs SET trinhLuc=NULL, trinhCho='' WHERE id=?", id);
                 var dongGH = DongXinGiaHan(id, v).ToList();
                 Log(u, "Sửa hàng loạt", id, "Số đến " + old["soDen"] + "/" + old["nam"] + ": Trạng thái → Lưu hồ sơ" +
                     (hoSo.Length > 0 ? "; Lưu hồ sơ số → " + Short(hoSo) : "") +
@@ -3551,10 +3553,16 @@ static class App
                 if (seenNames.Add(NameKey(chon))) parts.Add(chon);
             }
             string moiXL = string.Join(", ", parts);
+            if (moiXL.Length > 2000) throw new HttpError(400, "Danh sách người xử lý quá dài (tối đa 2000 ký tự)");
             bool sangDaCo = IsAssigned(S(d["nguoiXL"]), sang);
             bool sangLaChuTriCu = dsCu.Count > 0 && CungTen(dsCu[0], sang);
             bool sangLaChuTri = parts.Count > 0 && CungTen(parts[0], sang);
             db.Exec("UPDATE docs SET nguoiXL=?, capNhat=?, capNhatBoi=? WHERE id=?", moiXL, lucSua, u["username"], docId);
+            if (ChoYKien(d))
+            {
+                if (CoLanhDao() && (string)u["role"] == "lanhdao") db.Exec("UPDATE docs SET ykLuc=?, ykBoi=? WHERE id=?", now, u["username"], docId);
+                else if (!CoLanhDao()) db.Exec("UPDATE docs SET trinhLuc=NULL, trinhCho='' WHERE id=?", docId);
+            }
             DonGiao(docId, moiXL);
             if (!sangDaCo || (!sangLaChuTriCu && sangLaChuTri)) GhiGiao(docId, sang, now);
             foreach (var p in db.Query("SELECT fullname FROM phoi_hop WHERE docId=?", docId))
