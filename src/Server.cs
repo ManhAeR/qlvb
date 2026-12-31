@@ -2166,8 +2166,10 @@ static class App
                 db.Exec("UPDATE docs SET xoaBoi=? WHERE xoaBoi=? COLLATE NOCASE", un, oldUn);
                 db.Exec("UPDATE y_kien SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);   // vẫn tự xóa được ý kiến của mình
                 db.Exec("UPDATE OR IGNORE doc_xem SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);   // vẫn tính "Đã xem"
+                db.Exec("DELETE FROM doc_xem WHERE username=? COLLATE NOCASE", oldUn);
                 db.Exec("UPDATE gia_han SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);   // lịch sử gia hạn vẫn hiện họ tên
                 db.ExecPhu("UPDATE OR IGNORE ghim SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);
+                db.ExecPhu("DELETE FROM ghim WHERE username=? COLLATE NOCASE", oldUn);
                 db.ExecPhu("UPDATE bo_loc SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);
                 foreach (var c in COT_TAI_KHOAN) db.Exec("UPDATE " + c[0] + " SET " + c[1] + "=? WHERE " + c[1] + "=? COLLATE NOCASE", un, oldUn);
                 changes.Insert(0, "tên đăng nhập → " + un);
@@ -2296,15 +2298,30 @@ static class App
         {
             string cur = S(d["nguoiXL"]);
             if (!IsAssigned(cur, o)) continue;
-            var parts = cur.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0)
-                .Select(x => CungTen(x, o) ? nw : x)
-                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var parts = new List<string>();
+            foreach (var raw in cur.Split(','))
+            {
+                string t = raw.Trim();
+                if (t.Length == 0) continue;
+                string val = CungTen(t, o) ? nw : t;
+                if (seen.Add(NameKey(val))) parts.Add(val);
+            }
             // đổi cả capNhat: ai đang mở biểu mẫu sửa văn bản này mà bấm Lưu sẽ được báo (409), không ghi tên cũ đè lên
             db.Exec("UPDATE docs SET nguoiXL=?, capNhat=?, capNhatBoi=? WHERE id=?", string.Join(", ", parts), LucSua(), boi, d["id"]);
-            foreach (var bang in new[] { "phoi_hop", "giao_viec" })   // so tên ở đây: SQLite không so được hoa/thường của chữ có dấu
-                foreach (var g in db.Query("SELECT fullname FROM " + bang + " WHERE docId=?", d["id"]))
-                    if (CungTen(S(g["fullname"]), o) && db.Exec("UPDATE OR IGNORE " + bang + " SET fullname=? WHERE docId=? AND fullname=?", nw, d["id"], g["fullname"]) == 0)
+            foreach (var bang in new[] { "phoi_hop", "giao_viec" })   // so tên ở đây: SQLite không so được hoa/thường của chữ có dấu (Đ/đ, NFD)
+            {
+                var allG = db.Query("SELECT fullname FROM " + bang + " WHERE docId=?", d["id"]);
+                bool daCoMoi = allG.Any(x => !CungTen(S(x["fullname"]), o) && CungTen(S(x["fullname"]), nw));
+                foreach (var g in allG)
+                {
+                    if (!CungTen(S(g["fullname"]), o)) continue;
+                    if (daCoMoi || db.Exec("UPDATE OR IGNORE " + bang + " SET fullname=? WHERE docId=? AND fullname=?", nw, d["id"], g["fullname"]) == 0)
                         db.Exec("DELETE FROM " + bang + " WHERE docId=? AND fullname=?", d["id"], g["fullname"]);
+                    else
+                        daCoMoi = true;
+                }
+            }
             n++;
         }
         return n;
