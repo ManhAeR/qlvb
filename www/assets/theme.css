@@ -282,7 +282,7 @@ details.faq p{margin:8px 0 0;color:var(--muted)}
 @media print{
   html{zoom:1!important}   /* bản in giữ cỡ thật, không theo thu phóng 90% của màn hình nhỏ */
   :root:root:root[data-mode]{--bg:#fff;--card:#fff;--text:#000;--muted:#333;--line:#000;--thead:#fff;color-scheme:light}
-  .site-header,.site-footer,#toast{display:none!important}
+  .site-header,.site-footer,#toast,#btnAdd,.chedo-bar,.filters,.pager,#docTable th:last-child,#docTable td.acts,.fab-btns{display:none!important}
   body{padding:0!important;background:#fff}
 }
 /* Icon tô màu theo chỗ dùng (để các icon gần nhau khác màu): <span class="ico" style="--i:url(/assets/icons/x.svg);--c:#màu"> */
@@ -339,6 +339,9 @@ button.pri:hover:not(:disabled),.btn.pri:hover{border-color:var(--pri2)}
 button.danger:hover:not(:disabled){background:color-mix(in srgb,var(--bad) 8%,var(--input));border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
 :is(button,.btn,a,summary):focus-visible{outline:none;box-shadow:var(--ring)}
 :is(.dlg-h button,.dp-head button,.dp-foot button,.dp-days button,.isel-list button,.seg button,.chedo-seg button,.lh-seg button,.bl-apply,.bl-del,.footer-links button,.clip-more,.dp-btn,.menu-list button){box-shadow:none}
+:is(.chedo-seg button,.lh-seg button,.bl-apply,.bl-del):focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--pri)}
+:is(.chedo-seg button.on,.lh-seg button.on):focus-visible{box-shadow:inset 0 0 0 2px var(--on-pri)}
+:is(.stat,#docTable th[data-k]):focus-visible{outline:2px solid var(--pri);outline-offset:-2px}
 
 /* Ô nhập: viền nhạt, rê chuột đậm hơn, chọn vào thì viền màu chủ đạo + vòng sáng (thay khung 2px) */
 input,select,textarea,.isel-btn,.flt-chk{transition:border-color var(--ease),box-shadow var(--ease)}

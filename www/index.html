@@ -627,18 +627,18 @@
   <div class="tablewrap">
     <table id="docTable">
       <thead><tr>
-        <th data-k="soDen">STT</th>
-        <th data-k="doMat">Độ mật</th>
-        <th data-k="ngayDen">Ngày nhận</th>
-        <th data-k="soKyHieu">Số, ký hiệu</th>
-        <th data-k="ngayVB">Ngày ban hành</th>
-        <th data-k="coQuan">Cơ quan ban hành</th>
-        <th data-k="loai">Loại văn bản</th>
-        <th data-k="trichYeu">Trích yếu</th>
-        <th data-k="doKhan">Độ khẩn</th>
-        <th data-k="fileCount">Số tệp</th>
-        <th data-k="hanXL">Hạn xử lý</th>
-        <th data-k="trangThai">Trạng thái</th>
+        <th data-k="soDen" tabindex="0">STT</th>
+        <th data-k="doMat" tabindex="0">Độ mật</th>
+        <th data-k="ngayDen" tabindex="0">Ngày nhận</th>
+        <th data-k="soKyHieu" tabindex="0">Số, ký hiệu</th>
+        <th data-k="ngayVB" tabindex="0">Ngày ban hành</th>
+        <th data-k="coQuan" tabindex="0">Cơ quan ban hành</th>
+        <th data-k="loai" tabindex="0">Loại văn bản</th>
+        <th data-k="trichYeu" tabindex="0">Trích yếu</th>
+        <th data-k="doKhan" tabindex="0">Độ khẩn</th>
+        <th data-k="fileCount" tabindex="0">Số tệp</th>
+        <th data-k="hanXL" tabindex="0">Hạn xử lý</th>
+        <th data-k="trangThai" tabindex="0">Trạng thái</th>
         <th>Thao tác</th>
       </tr></thead>
       <tbody id="tbody"></tbody>
@@ -1931,7 +1931,7 @@ function render(){
   const stVien = ['#0891b2', '#f97316', '#7c3aed', '#16a34a', '#eab308', '#2563eb', '#dc2626', '#71717a'];
   const stText = ['var(--st-tong)', 'var(--st-cho)', 'var(--st-dang)', 'var(--dl-green)', 'var(--dl-yellow)', '#2563eb', 'var(--dl-red)', 'var(--st-thang)'];
   const stColor = { __soon: 'var(--dl-yellow)', __due: 'var(--dl-red)', __overdue: 'var(--dl-red)' };
-  $('#stats').innerHTML = st.map(([t,n,f], i) => `<div class="stat${stColor[f] ? ' stat-dl' : ''}" data-f="${f??''}" ${f===null?'data-month':''} style="border-top-color:${stVien[i]}"><b style="color:${stColor[f] || stText[i]}">${n}</b><span>${t}</span></div>`).join('');
+  $('#stats').innerHTML = st.map(([t,n,f], i) => `<div class="stat${stColor[f] ? ' stat-dl' : ''}" tabindex="0" role="button" data-f="${f??''}" ${f===null?'data-month':''} style="border-top-color:${stVien[i]}"><b style="color:${stColor[f] || stText[i]}">${n}</b><span>${t}</span></div>`).join('');
 
   const rows = filtered();
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
@@ -4577,6 +4577,13 @@ document.addEventListener('click', async e => {
   }
   const th = t.closest('#docTable th[data-k]');
   if (th && !t.closest('#chkAll,.chk-row')) { sortDir = sortKey === th.dataset.k ? -sortDir : 1; sortKey = th.dataset.k; render(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const el = e.target && e.target.closest ? e.target.closest('.stat, #docTable th[data-k]') : null;
+  if (!el || e.target.closest('#chkAll, .chk-row')) return;
+  e.preventDefault();
+  el.click();
 });
 const hlPicker = (() => {
   const root = $('#hlXlPicker'); if (!root) return { set(){}, commit(){}, refreshTo(){} };
