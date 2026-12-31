@@ -30,15 +30,17 @@ async function docBang(f) {
   const { z, so } = await moXlsx(f), phan = async loai => { const l = so.lk.find(l => l.loai === loai), t = l && z.file(l.dich); return t ? xml(await t.async('string')) : null; };
   const chu = el => the(el, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('').replace(/_x([0-9a-f]{4})_/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\r/g, '');
   const ss = await phan('sharedStrings'), dsChu = ss ? the(ss, 'si').map(chu) : [], st = await phan('styles');
-  const ma = {}; if (st) the(st, 'numFmt').forEach(n => ma[n.getAttribute('numFmtId')] = n.getAttribute('formatCode').replace(/"[^"]*"|\\.|\[[^\]]*\]|_./g, ''));
+  const ma = {}; if (st) the(st, 'numFmt').forEach(n => ma[n.getAttribute('numFmtId')] = (n.getAttribute('formatCode') || '').replace(/"[^"]*"|\\.|\[[^\]]*\]|_./g, '').replace(/\b[a-z]*[^dmyhsap\W\d_][a-z]*\b/gi, ''));
   const kieu = id => { const c = ma[id] ?? (id >= 14 && id <= 17 ? 'd' : id >= 18 && id <= 21 || id >= 45 && id <= 47 ? 'h' : +id === 22 ? 'dh' : ''); return !/[dmyhs]/i.test(c) ? 0 : !/[dy]/i.test(c) ? (/[hs]/i.test(c) ? 3 : 1) : /h/i.test(c) ? 2 : 1; };
   const cx = st && the(st, 'cellXfs')[0], kieuO = cx ? the(cx, 'xf').map(x => kieu(x.getAttribute('numFmtId'))) : [];
   const lech = /^(1|true)$/.test(the(so.d, 'workbookPr')[0]?.getAttribute('date1904')) ? 1462 : 0;   // tệp lưu trên máy Mac đời cũ
   const cot = r => { let n = 0; for (const c of r.replace(/\d+$/, '')) n = n * 26 + c.charCodeAt(0) - 64; return n - 1; };
   const ra = [];
   for (const t of so.trang) {
+    const tf = z.file(t.duong);
+    if (!tf) throw new Error(f.name + ': tệp Excel bị hỏng (thiếu nội dung trang tính "' + t.ten + '")');
     const hang = [];
-    for (const row of the(xml(await z.file(t.duong).async('string')), 'row')) {
+    for (const row of the(xml(await tf.async('string')), 'row')) {
       const a = [];
       the(row, 'c').forEach((c, i) => {
         const k = c.getAttribute('t'), v = the(c, 'v')[0]?.textContent, kn = kieuO[+c.getAttribute('s')];
@@ -55,7 +57,8 @@ async function docBang(f) {
 }
 // CSV: tự nhận dấu ngăn cột (; , tab). Giữ là chữ: số có số 0 đứng đầu (điện thoại, mã), 1.500 (có thể là 1500), 1.10 (số mục)
 function docCsv(buf) {
-  const s = giaiMa(buf), dong1 = s.slice(0, s.search(/[\r\n]|$/)).replace(/"[^"]*"/g, ''), ngan = [';', ',', '\t'].map(c => [dong1.split(c).length, c]).sort((x, y) => y[0] - x[0])[0][1];
+  const s = giaiMa(buf), mau = s.split(/\r?\n/).filter(l => l.trim()).slice(0, 10).map(l => l.replace(/"[^"]*"/g, ''));
+  const ngan = [';', ',', '\t'].map(c => [mau.reduce((t, l) => t + l.split(c).length - 1, 0), c]).sort((x, y) => y[0] - x[0])[0][1];
   const hang = []; let h = [], o = '', trong = false;
   const so = v => /^-?(0|[1-9]\d{0,14})(\.(?!\d{3}$)\d*[1-9])?$/.test(v) ? +v : v, xongDong = () => { h.push(so(o)); o = ''; if (h.some(v => v !== '')) hang.push(h); h = []; };
   for (let i = 0; i < s.length; i++) {
@@ -82,8 +85,9 @@ async function vietXlsx(bang) {
   const o = (v, r, dau) => v === '' || v == null ? '' : typeof v === 'number' && isFinite(v) ? `<c r="${r}"${dau ? ' s="1"' : ''}><v>${v}</v></c>` : typeof v === 'object' && v.ngay != null ? `<c r="${r}" s="${v.kieu + 1}"><v>${v.ngay}</v></c>` : `<c r="${r}"${dau ? ' s="1"' : ''} t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
   bang.forEach((b, k) => {
     const rong = []; b.hang.slice(0, 300).forEach(h => h.forEach((v, i) => rong[i] = Math.max(rong[i] || 8, Math.min(50, v == null ? 0 : typeof v === 'object' && v.ngay != null ? 12 : String(v).length + 2))));
+    const colsXml = rong.length ? `<cols>${Array.from(rong, (w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w || 8}" customWidth="1"/>`).join('')}</cols>` : '';
     z.file(`xl/worksheets/sheet${k + 1}.xml`, `${XML_DAU}<worksheet xmlns="${XL_NS}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
-      + `<cols>${Array.from(rong, (w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w || 8}" customWidth="1"/>`).join('')}</cols><sheetData>${b.hang.map((h, i) => `<row r="${i + 1}">${h.map((v, j) => o(v, chuCot(j) + (i + 1), !i)).join('')}</row>`).join('')}</sheetData></worksheet>`);
+      + `${colsXml}<sheetData>${b.hang.map((h, i) => `<row r="${i + 1}">${h.map((v, j) => o(v, chuCot(j) + (i + 1), !i)).join('')}</row>`).join('')}</sheetData></worksheet>`);
   });
   const xf = (id, phong = 0) => `<xf numFmtId="${id}" fontId="${phong}" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>`, phong = dam => `<font>${dam}<sz val="11"/><name val="Calibri"/></font>`;
   z.file('xl/styles.xml', `${XML_DAU}<styleSheet xmlns="${XL_NS}"><numFmts count="3"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy\\ hh:mm"/><numFmt numFmtId="166" formatCode="hh:mm"/></numFmts><fonts count="2">${phong('')}${phong('<b/>')}</fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5">${xf(0) + xf(0, 1) + xf(164) + xf(165) + xf(166)}</cellXfs></styleSheet>`);
