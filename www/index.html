@@ -1388,7 +1388,14 @@ const DatePick = (() => {
         if (v !== nativeVal.get.call(el)) { nativeVal.set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
         w.check();
         if (pop && cur === w && v) { viewY = +v.slice(0, 4); viewM = +v.slice(5, 7) - 1; draw(); }
-      } else { text.dataset.minErr = ''; text.setCustomValidity('Ngày không hợp lệ – nhập theo dạng dd/mm/yyyy (Ví dụ: 05/12/2026)'); }
+      } else {
+        text.dataset.minErr = ''; text.setCustomValidity('Ngày không hợp lệ – nhập theo dạng dd/mm/yyyy (Ví dụ: 05/12/2026)');
+        if (nativeVal.get.call(el) !== '') {
+          nativeVal.set.call(el, '');
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
     });
     text.addEventListener('blur', e => {
       if (pop && cur === w && !(e.relatedTarget && (wrap.contains(e.relatedTarget) || pop.contains(e.relatedTarget)))) close();
@@ -1396,7 +1403,7 @@ const DatePick = (() => {
       if (!s) return;
       const v = parseDmy(s);
       if (v) text.value = toDmy(v);   // 29091989 -> 29/09/1989;  5/1/2026 -> 05/01/2026
-      else wrap.classList.add('bad');
+      else { wrap.classList.add('bad'); el.dispatchEvent(new Event('change', { bubbles: true })); }
     });
     // rê chuột ra khỏi ô: đã gõ đủ 8 chữ số hợp lệ thì điền luôn dấu "/"
     wrap.addEventListener('mouseleave', () => {
