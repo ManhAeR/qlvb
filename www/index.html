@@ -106,8 +106,8 @@
   .flt-chk{justify-content:center}
   .flt-btns > button{flex:1}
   .filters .flt-dt .dp-text{width:9.6em}   /* đủ hiện "dd/mm/yyyy" + nút lịch (theo cỡ chữ) */
-  /* Cửa sổ "Vừa màn hình": chỉ ép 1 hàng trên màn hình rất rộng (>= 1520px); 1100–1519px và zoom 125% tự xuống 2 hàng gọn, đọc rõ nhãn. */
-  @media(min-width:1520px){
+  /* Cửa sổ "Vừa màn hình": chỉ ép 1 hàng trên màn hình rất rộng (>= 1760px); <=1759px (gồm 1920@125%=1536px và 1600px) tự xuống 2 hàng gọn, không tràn nút. */
+  @media(min-width:1760px){
     html[data-width="none"] .filters{flex-wrap:nowrap;gap:4px;padding:8px 6px}
     html[data-width="none"] .filters > input[type=search]{flex:1 1 0;min-width:120px}
     html[data-width="none"] .filters .isel{flex:0 1 auto;min-width:96px}
