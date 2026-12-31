@@ -6,6 +6,10 @@ function Check([bool]$ok, [string]$ten) {
   if ($ok) { $script:dat++; Write-Host "  ĐẠT  $ten" -ForegroundColor Green }
   else { $script:loi++; Write-Host "  SAI  $ten" -ForegroundColor Red }
 }
+function ChayPs([string[]]$argList) {
+  $p = Start-Process -FilePath 'powershell.exe' -ArgumentList (@('-NoProfile', '-ExecutionPolicy', 'Bypass') + $argList) -NoNewWindow -Wait -PassThru -RedirectStandardOutput (Join-Path $tmp 'ps-out.txt') -RedirectStandardError (Join-Path $tmp 'ps-err.txt')
+  return $p.ExitCode
+}
 
 $tmp = Join-Path $env:TEMP ("qlvb-test-ky-so-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force $tmp | Out-Null
@@ -41,6 +45,35 @@ try {
     Check $false 'Thumbprint trả về khớp tệp .cer'
     Check $false 'Đã dọn chứng chỉ tạm khỏi Cert:\CurrentUser\My'
     Check $false 'Gọi lại không có -GhiDe giữ nguyên cùng Thumbprint'
+  }
+
+  Write-Host "`n== 3. Ký Authenticode & phát hiện sửa đổi tệp (ky-exe.ps1) =="
+  $kyScript = Join-Path $goc 'cong-cu\ky-exe.ps1'
+  $exeGoc = Join-Path $goc 'Quản lý văn bản đến.exe'
+  $exeTest = Join-Path $tmp 'test-app.exe'
+  $exeTamper = Join-Path $tmp 'test-app-tampered.exe'
+  Copy-Item -LiteralPath $exeGoc -Destination $exeTest
+  if (Test-Path -LiteralPath $kyScript) {
+    & $kyScript -Exe $exeTest -CheDo pfx -Pfx (Join-Path $khoaDir 'chung-chi-ky.pfx') -TepMatKhau (Join-Path $khoaDir 'mat-khau-ky.dpapi') -KhongTimestamp -BatBuoc
+    $sig = Get-AuthenticodeSignature -LiteralPath $exeTest
+    Check ($sig.SignerCertificate -ne $null -and $sig.SignerCertificate.Thumbprint -eq $thumb1) 'Tệp exe mang đúng chữ ký của chứng chỉ vừa tạo'
+    Check ($sig.SignerCertificate -ne $null -and $sig.SignerCertificate.SignatureAlgorithm.FriendlyName -match 'sha256') 'Thuật toán chữ ký dùng SHA-256'
+    Check ($sig.Status -in @('Valid', 'UnknownError')) "Trạng thái chữ ký hợp lệ về băm ($($sig.Status))"
+
+    Copy-Item -LiteralPath $exeTest -Destination $exeTamper
+    $bytes = [IO.File]::ReadAllBytes($exeTamper)
+    $bytes[1024] = $bytes[1024] -bxor 0xFF
+    [IO.File]::WriteAllBytes($exeTamper, $bytes)
+    $sigTamper = Get-AuthenticodeSignature -LiteralPath $exeTamper
+    Check ($sigTamper.Status -eq 'HashMismatch') "Sửa 1 byte bị phát hiện ngay HashMismatch ($($sigTamper.Status))"
+
+    $rc1 = ChayPs @('-File', "`"$kyScript`"", '-Exe', "`"$exeTest`"", '-CheDo', 'pfx', '-Pfx', "`"$(Join-Path $tmp 'khong-ton-tai.pfx')`"")
+    Check ($rc1 -eq 0) 'Thiếu PFX không có -BatBuoc thì bỏ qua (exit 0)'
+
+    $rc2 = ChayPs @('-File', "`"$kyScript`"", '-Exe', "`"$exeTest`"", '-CheDo', 'pfx', '-Pfx', "`"$(Join-Path $tmp 'khong-ton-tai.pfx')`"", '-BatBuoc')
+    Check ($rc2 -ne 0) 'Thiếu PFX có -BatBuoc thì báo lỗi (exit != 0)'
+  } else {
+    Check $false 'Tồn tại cong-cu\ky-exe.ps1'
   }
 } finally {
   if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
