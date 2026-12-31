@@ -616,8 +616,10 @@ static class App
         // nét tới khi cửa sổ đóng (xem AppWindowIcon).
         if (args.Length >= 2 && args[0] == "mo-app")
         {
-            Launcher.Launch(args[1]);
-            new Thread(() => CapNhat.MayTram(args[1])).Start();   // luồng thường: đóng cửa sổ sớm vẫn thay xong tệp
+            string safeUrl = KhayMayTram.ChuanHoaUrlAnToan(args[1]);
+            if (safeUrl.Length == 0) return;
+            Launcher.Launch(safeUrl);
+            new Thread(() => CapNhat.MayTram(safeUrl)).Start();   // luồng thường: đóng cửa sổ sớm vẫn thay xong tệp
             if (Launcher.FindAppBrowser() != null) AppWindowIcon.RunUntilClosed();   // mở bằng trình duyệt mặc định: không có cửa sổ app để giữ
             return;
         }
@@ -954,8 +956,8 @@ static class App
                     res = Route(req);
                 }
                 catch (HttpError e) { res = Err(e.Status, e.Message); if (e.Status != 413) choXaLon = false; }
-                catch (DbError e) { Console.WriteLine("[CSDL] " + e.Message); res = Err(500, LoiRo(e) ?? "Lỗi cơ sở dữ liệu: " + e.Message); }
-                catch (Exception e) { Console.WriteLine("[LỖI] " + e); res = Err(500, LoiRo(e) ?? "Lỗi máy chủ: " + e.Message); }
+                catch (DbError e) { Log("[CSDL] " + e.Message); res = Err(500, LoiRo(e) ?? "Lỗi cơ sở dữ liệu. Hãy báo quản trị viên kiểm tra nhật ký máy chủ."); }
+                catch (Exception e) { Log("[LỖI] " + e); res = Err(500, LoiRo(e) ?? "Lỗi xử lý trên máy chủ. Hãy báo quản trị viên kiểm tra nhật ký máy chủ."); }
                 if (req != null && res.Body.Length > 1024 && NhanGzip(req) && !res.Headers.Contains(DA_NEN)
                     && (res.Type.StartsWith("application/json") || res.Type.StartsWith("text/") || res.Type.Contains("javascript")))
                 {
@@ -1678,7 +1680,7 @@ static class App
         {
             Require(u, "admin"); RequireServerMachine(r);
             string cu = NoiThem();
-            try { File.Delete(NoiThemFile()); } catch (Exception e) { throw new HttpError(500, "Không bỏ được nơi sao lưu thêm: " + e.Message); }
+            try { File.Delete(NoiThemFile()); } catch (Exception e) { Log("Lỗi bỏ nơi sao lưu thêm: " + e.Message); throw new HttpError(500, LoiRo(e) ?? "Không bỏ được nơi sao lưu thêm. Hãy kiểm tra nhật ký máy chủ."); }
             if (cu != null) Log(u, "Bỏ nơi sao lưu thêm", null, cu);
             return J(new Dictionary<string, object> { { "ok", true } });
         }
