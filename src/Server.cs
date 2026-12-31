@@ -4885,9 +4885,10 @@ static class App
             daKhoa = true;
             var cho = DateTime.UtcNow.AddSeconds(10);
             while (Thread.VolatileRead(ref dangXuLy) > 1 && DateTime.UtcNow < cho) Thread.Sleep(50);
+            if (Thread.VolatileRead(ref dangXuLy) > 1)
+                throw new HttpError(409, "Đang có thao tác khác chưa xong sau 10 giây, đã hủy khôi phục để tránh hỏng dữ liệu. Vui lòng thử lại.");
 
             string safety = SaoLuuCsdl(file);   // chỉ sao lưu nhanh CSDL trước khi ghi đè; đồng bộ tệp & ổ ngoài chạy nền
-            Log(u, "Sao lưu", null, safety + " (tự động trước khi khôi phục)");
             lock (db.Lock)                        // yêu cầu khác chờ tới khi dữ liệu khôi phục đã đủ cột / bảng
             {
                 db.RestoreFrom(src);
@@ -4897,6 +4898,7 @@ static class App
                 db.Exec("DELETE FROM sessions");  // mọi người đăng nhập lại theo dữ liệu vừa khôi phục
                 db.ExecPhu("DELETE FROM tram_token");  // không hồi sinh token nhắc việc máy trạm từ bản sao lưu cũ
             }
+            Log(u, "Sao lưu", null, safety + " (tự động trước khi khôi phục)");
             int[] tep = { 0, 0 };
             try { tep = KhoiPhucTep(); } catch (Exception e) { Log("Lỗi lấy lại tệp đính kèm sau khôi phục: " + e.Message); }
             ThreadPool.QueueUserWorkItem(_ => DocChuTep());   // sau khi đã lấy lại tệp: tệp PDF chưa có trên đĩa sẽ bị coi là không có chữ
