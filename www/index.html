@@ -132,9 +132,8 @@
   #docTable th,#docTable td{text-align:center;vertical-align:middle;border:1px solid var(--line);
     padding:var(--col-pad-y) var(--col-pad-x);letter-spacing:var(--col-letter);line-height:var(--col-line)}
   #docTable th{border-bottom:2px solid var(--line);letter-spacing:var(--th-letter)}
-  /* Các cột (trừ Trích yếu) co vừa khít nội dung; cột Trích yếu chiếm toàn bộ phần còn lại của bảng */
-  #docTable{width:100%}
-  @media(max-width:640px){#docTable{min-width:920px}}
+  /* Các cột (trừ Trích yếu) giữ đủ rộng để không cắt chữ ở 150% DPI & di động (bảng cuộn ngang mượt trong .tablewrap) */
+  #docTable{width:100%;min-width:1060px}
   /* Phương án B (QA-14): nút Vào sổ văn bản nằm gọn trên thanh công cụ đầu bảng, không bao giờ che nút Xem */
   .chedo-bar #btnAdd{margin-right:auto;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.14)}
   .chedo-bar #btnAdd:hover{background:#ffc766}
@@ -1394,7 +1393,6 @@ const DatePick = (() => {
         if (nativeVal.get.call(el) !== '') {
           nativeVal.set.call(el, '');
           el.dispatchEvent(new Event('input', { bubbles: true }));
-          el.dispatchEvent(new Event('change', { bubbles: true }));
         }
       }
     });
@@ -1684,8 +1682,20 @@ async function loadNames(){
   return names;
 }
 async function reload(){
-  const curUser = me && me.username, seq = ++reloadSeq;
+  const curUser = me && me.username, curRole = me && me.role, seq = ++reloadSeq;
   try {
+    const meRes = await fetch('/api/me', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (seq !== reloadSeq) return false;
+    if (meRes && (!meRes.user || meRes.user.username !== curUser || meRes.user.role !== curRole)) {
+      if (meRes.user) {
+        me = meRes.user;
+        try { if (window.parent && window.parent !== window && window.parent.capNhatMenuKhung) window.parent.capNhatMenuKhung(); } catch {}
+        await enter();
+      } else {
+        me = null; location.reload();
+      }
+      return true;
+    }
     const [docs, , gh] = await Promise.all([
       api('GET','/api/docs'), loadNames(), api('GET','/api/ghim').catch(() => null),
       typeof loadDanhMuc === 'function' ? loadDanhMuc() : null,
@@ -2008,8 +2018,10 @@ document.addEventListener('keydown', e => {
 });
 // F5, đóng cửa sổ phần mềm: trình duyệt tự hỏi
 window.addEventListener('beforeunload', e => { if (formDoDang() || dangNhapTep) { e.preventDefault(); e.returnValue = 'Nội dung đang nhập chưa lưu'; } });
+let formSeq = 0;
 async function openForm(id){
   if (!await hoiBoForm()) return;
+  const myFormSeq = ++formSeq;
   frm.querySelectorAll('option[data-tam]').forEach(o => o.remove());
   frm.querySelectorAll('.pdf-goiy').forEach(x => x.classList.remove('pdf-goiy'));
   if (typeof pdfGoiYSeq !== 'undefined') pdfGoiYSeq++;
@@ -2035,6 +2047,7 @@ async function openForm(id){
         o.dataset.tam = '1'; s.append(o); s.value = editing[s.name];
       }
   } catch(e) { return toast(e.message, true); }
+  if (myFormSeq !== formSeq || !me) return;
   $('#frmTitle').innerHTML = editing ? iconHtml('pencil') + esc(`Văn bản đến số: ${editing.soDen}/${editing.nam}`) : iconHtml('file-plus') + 'Vào sổ văn bản đến:';
   const khoa = truongKhoa(editing), trinh = laVanThu() && khoa.includes('nguoiXL');
   $('#frmNhap').hidden = !!editing || !laVanThu();
@@ -2082,7 +2095,7 @@ async function openForm(id){
   if (typeof renderYKienMauChips === 'function') renderYKienMauChips();
   renderFileList();
   frmGoc = chupForm();
-  $('#dlgForm').showModal();
+  if (!$('#dlgForm').open) $('#dlgForm').showModal();
   frm.querySelectorAll('textarea').forEach(VbdTheme.gianO);   // sau khi hiện hộp thoại mới đo được chiều cao nội dung
   if (editing && me.role === 'lanhdao' && choYK(editing)) frm.elements.yKien.focus();
 }
@@ -2537,6 +2550,15 @@ frm.addEventListener('submit', async e => {
     await reload();
     await thongBao(sua ? `Đã lưu thành công văn bản đến số ${saved.soDen}/${saved.nam}.` : `Đã lưu thành công: vào sổ văn bản đến số ${saved.soDen}/${saved.nam}.` + (saved.trinhLuc ? '\nVăn bản đã được trình lãnh đạo cho ý kiến.' : ''), 'ok');
   } catch(err) {
+    if (err.status === 409 && sua && !saved && !moiMo()) {
+      reload();
+      if (await hoiXacNhan(err.message + '\n\nBạn có muốn tải lại phiên bản mới nhất của văn bản này vào biểu mẫu không? (Nội dung đang sửa chưa lưu sẽ bị bỏ qua)', 'Tải bản mới', 'Giữ để chép lại')) {
+        frmGoc = chupForm();
+        if ($('#dlgForm').open) $('#dlgForm').close();
+        openForm(sua.id);
+      }
+      return;
+    }
     // Văn bản đã lưu nhưng tải tệp lỗi: báo rõ để người dùng đính kèm lại
     await thongBao('Không thể lưu thông tin.\n' + err.message +
       (saved && !sua ? `\n(Văn bản số đến ${saved.soDen} đã được vào sổ; hãy mở "Sửa" để đính kèm lại tệp.)` : ''), 'loi');
@@ -2850,12 +2872,13 @@ $('#fvPrint').onclick = () => {
 async function openFileFolder(id){
   let r; try { r = await api('POST', `/api/files/${id}/thu-muc`); } catch(e) { return toast(e.message, true); }
   if (r.opened) return toast('Đã mở thư mục chứa tệp trên máy chủ (tệp được chọn sẵn).');
+  if (!r.path) return toast('Tệp đính kèm được lưu trên máy chủ; hãy dùng nút Tải về hoặc Xem trực tiếp.', false);
   $('#pathTitle').textContent = 'Thư mục lưu tệp đính kèm';
   $('#pathMsg').innerHTML = 'Tệp đính kèm được lưu <b>trên máy chủ</b> tại đường dẫn dưới đây. ' +
     'Chỉ mở trực tiếp được thư mục này khi dùng phần mềm trên chính máy chủ.';
   $('#pathVal').value = r.path;
   $('#pathCopy').textContent = 'Chép đường dẫn';
-  $('#dlgPath').showModal();
+  if (!$('#dlgPath').open) $('#dlgPath').showModal();
 }
 $('#pathCopy').onclick = () => {
   const i = $('#pathVal'); i.focus(); i.select();
@@ -3566,6 +3589,7 @@ async function xacNhanTrung(){
 
 /* ---------- Nhắc hạn sau khi đăng nhập (mỗi ngày một lần trong mỗi lần mở cửa sổ phần mềm) ---------- */
 async function nhacHan(){
+  if ($('dialog[open]')) return;
   const key = 'qlvb-nhac-han:' + me.username + ':' + today();
   try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch {}
   const ten = khoaTen(me.fullname);
@@ -3652,7 +3676,7 @@ const IN_CSS = '@page{size:A4 landscape;margin:12mm 10mm}body{font-family:"Times
   + 'table{width:100%;border-collapse:collapse;margin-bottom:10px}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}th{background:#eee}'
   + 'thead{display:table-header-group}tr{page-break-inside:avoid}.c{text-align:center}.ky{width:70px}'
   + '.tk-cards{display:flex;gap:8px;margin-bottom:8px}.tk-card{flex:1;border:1px solid #000;padding:6px;text-align:center}.tk-card b{display:block;font-size:16pt}'
-  + '.tk-bar{display:flex;align-items:center;gap:4px}.tk-bar i{display:block;height:8px;background:#666}.tk-t td{text-align:center}.tk-t td:first-child{text-align:left}';
+  + '.tk-bar{display:flex;align-items:center;gap:4px}.tk-bar i{display:block;height:8px;background:#666;print-color-adjust:exact;-webkit-print-color-adjust:exact}.tk-t td{text-align:center}.tk-t td:first-child{text-align:left}';
 const IN_DOC = '@page{size:A4 portrait;margin:20mm 15mm 20mm 25mm}body{font-size:13pt;line-height:1.35}.k td{border:0;text-align:center;padding:0 4px}.p{margin:0 0 4px}.cham{border-bottom:1px dotted #000;height:22px;margin:0}h3{font-size:13pt;margin:14px 0 4px}.r{text-align:right;font-style:italic;margin:6px 0 0}';
 function inHtml(tieuDe, noiDung, css = ''){
   const f = document.createElement('iframe');
@@ -4170,7 +4194,7 @@ function ngayNhap(v){
   const s = String(v).trim(); if (!s) return '';
   let m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})(?:[ T]+\d{1,2}:\d{2}(?::\d{2})?)?$/), iso;   // có thể kèm giờ "14:30"
   if (m) iso = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-  else if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T]+\d{1,2}:\d{2}(?::\d{2})?)?$/))) iso = `${m[1]}-${m[2]}-${m[3]}`;
+  else if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T]+\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/i))) iso = `${m[1]}-${m[2]}-${m[3]}`;
   else return null;
   const d = new Date(iso + 'T00:00:00Z');
   return !isNaN(d) && iso >= '1900' && iso < '2100' && d.toISOString().slice(0, 10) === iso ? iso : null;
@@ -4637,12 +4661,12 @@ const hlPicker = (() => {
   inp.addEventListener('blur', () => setTimeout(close, 120));
   inp.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (list.hidden) return renderList(); active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % Math.max(items.length, 1); renderList(); }
-    else if (e.key === 'Enter') { e.preventDefault(); if (!list.hidden && items[active]) add([items[active].name]); else if (inp.value.trim()) add(tenNguoi(inp.value)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (!list.hidden && items[active]) add(tenNguoi(items[active].name)); else if (inp.value.trim()) add(tenNguoi(inp.value)); }
     else if (e.key === ',') { e.preventDefault(); if (inp.value.trim()) add(tenNguoi(inp.value)); }
     else if (e.key === 'Backspace' && !inp.value && sel.length) { sel.pop(); sync(); renderList(); }
     else if (e.key === 'Escape' && !list.hidden) { e.preventDefault(); close(); }
   });
-  list.addEventListener('mousedown', e => { e.preventDefault(); const o = e.target.closest('.popt'); if (o) { add([items[+o.dataset.i].name]); inp.focus(); } });
+  list.addEventListener('mousedown', e => { e.preventDefault(); const o = e.target.closest('.popt'); if (o) { add(tenNguoi(items[+o.dataset.i].name)); inp.focus(); } });
   return { set(v){ sel = [...new Set(splitTen(v))]; inp.value = ''; close(); sync(); }, commit(){ if (inp.value.trim()) add(tenNguoi(inp.value)); close(); }, refreshTo: sync };
 })();
 $('#btnChonNhieu')?.addEventListener('click', () => {
@@ -5163,7 +5187,7 @@ function iconSelect(sel, icoOf, sepBefore){
   sel.after(wrap); sel.hidden = true;
   const btn = wrap.firstChild, lbl = btn.firstChild, list = wrap.lastChild;
   if (sel.getAttribute('aria-label')) btn.setAttribute('aria-label', sel.getAttribute('aria-label'));
-  const item = o => iconHtml(icoOf(o.value) || 'list') + esc(o.textContent.trim());
+  const item = o => iconHtml(icoOf(o.value) || 'list-filter') + esc(o.textContent.trim());
   const build = () => { list.innerHTML = [...sel.options].filter(o => !o.hidden).map(o => (sepBefore && sepBefore(o.value) ? '<hr>' : '') +
     `<button type="button" role="option" data-i="${o.index}">${item(o)}</button>`).join(''); };
   const sync = () => {
@@ -5202,8 +5226,8 @@ function iconSelect(sel, icoOf, sepBefore){
   };
   list.addEventListener('keydown', e => {   // ↑/↓ di chuyển, Enter chọn, Esc / Tab đóng
     const bs = [...list.querySelectorAll('button')], i = bs.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown') { e.preventDefault(); bs[Math.min(i + 1, bs.length - 1)].focus(); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); bs[Math.max(i - 1, 0)].focus(); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (bs.length) bs[Math.min(i + 1, bs.length - 1)].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); if (bs.length) bs[Math.max(i - 1, 0)].focus(); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); btn.focus(); }
     else if (e.key === 'Tab') close();
   });
