@@ -5,11 +5,20 @@ param(
   [string]$Cer = (Join-Path $PSScriptRoot 'chung-chi-cong-khai.cer'),
   [string]$Exe = '',
   [string]$ExpectedThumbprint = '',
+  [string]$LogLoi = '',
   [switch]$ChiKiemTra,
   [switch]$KhongTuongTac,
   [switch]$GoBo
 )
 $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
+
+$expClean = ''
+if ($ExpectedThumbprint) {
+  $expClean = ($ExpectedThumbprint -replace '\s+', '').ToUpperInvariant()
+  if ($expClean -notmatch '^[0-9A-F]{40}$') {
+    throw "ExpectedThumbprint không hợp lệ (cần đúng 40 ký tự hex SHA-1): '$ExpectedThumbprint'"
+  }
+}
 
 if (-not (Test-Path -LiteralPath $Cer)) {
   throw "Không tìm thấy tệp chứng chỉ công khai: $Cer"
@@ -36,6 +45,10 @@ if (-not $GoBo) {
     elseif (Test-Path -LiteralPath $cand2) { $Exe = $cand2 }
   }
 
+  if ($expClean -and $expClean -ne $thumb) {
+    throw "CẢNH BÁO BẢO MẬT: Thumbprint của '$Cer' ($thumb) KHÔNG khớp ExpectedThumbprint ($expClean). Hủy cài đặt!"
+  }
+
   if ($Exe) {
     if (-not (Test-Path -LiteralPath $Exe)) { throw "Không tìm thấy tệp chương trình: $Exe" }
     $Exe = (Resolve-Path -LiteralPath $Exe).ProviderPath
@@ -46,12 +59,7 @@ if (-not $GoBo) {
     if ($sig.SignerCertificate.Thumbprint.ToUpperInvariant() -ne $thumb) {
       throw "CẢNH BÁO BẢO MẬT: Chứng chỉ '$Cer' ($thumb) KHÔNG khớp chữ ký của '$Exe' ($($sig.SignerCertificate.Thumbprint)). Hủy cài đặt!"
     }
-  } elseif ($ExpectedThumbprint) {
-    $exp = ($ExpectedThumbprint -replace '\s+', '').ToUpperInvariant()
-    if ($exp -ne $thumb) {
-      throw "CẢNH BÁO BẢO MẬT: Thumbprint của '$Cer' ($thumb) KHÔNG khớp ExpectedThumbprint ($exp). Hủy cài đặt!"
-    }
-  } else {
+  } elseif (-not $expClean) {
     throw "Không tìm thấy 'Quản lý văn bản đến.exe' cạnh kịch bản để đối chiếu chứng chỉ. Hãy đặt chung thư mục với tệp .exe, hoặc truyền -Exe / -ExpectedThumbprint."
   }
 }
@@ -85,30 +93,49 @@ if (-not $isAdmin) {
     throw "Cần chạy với quyền Administrator (hoặc triển khai qua GPO Computer Startup Script)."
   }
   Write-Host "Đang yêu cầu quyền Quản trị viên (UAC) để cập nhật kho chứng chỉ máy..." -ForegroundColor Yellow
-  $elevArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Cer', "`"$Cer`"", '-KhongTuongTac')
+  $tmpErr = Join-Path $env:TEMP ("qlvb-tin-cay-err-" + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.txt')
+  $elevArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Cer', "`"$Cer`"", '-LogLoi', "`"$tmpErr`"", '-KhongTuongTac')
   if ($Exe) { $elevArgs += @('-Exe', "`"$Exe`"") }
-  if ($ExpectedThumbprint) { $elevArgs += @('-ExpectedThumbprint', "`"$ExpectedThumbprint`"") }
+  if ($expClean) { $elevArgs += @('-ExpectedThumbprint', $expClean) }
   if ($GoBo) { $elevArgs += '-GoBo' }
-  $p = Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $elevArgs -Wait -PassThru
-  if ($p.ExitCode -ne 0) { throw "Thao tác với quyền Quản trị viên không thành công (mã $($p.ExitCode))." }
-  exit 0
-}
-
-if ($GoBo) {
-  if ($coRoot) { Remove-Item -LiteralPath "Cert:\LocalMachine\Root\$thumb" -Force }
-  if ($coPub)  { Remove-Item -LiteralPath "Cert:\LocalMachine\TrustedPublisher\$thumb" -Force }
-  Write-Host "Đã gỡ sạch chứng chỉ ($thumb) khỏi máy này." -ForegroundColor Green
-  exit 0
-}
-
-Import-Certificate -FilePath $Cer -CertStoreLocation 'Cert:\LocalMachine\Root' | Out-Null
-Import-Certificate -FilePath $Cer -CertStoreLocation 'Cert:\LocalMachine\TrustedPublisher' | Out-Null
-Write-Host "Đã cài đặt tin cậy chứng chỉ thành công cho máy này." -ForegroundColor Green
-
-if ($Exe) {
-  $sigSau = Get-AuthenticodeSignature -LiteralPath $Exe
-  Write-Host "Xác minh chữ ký '$Exe': $($sigSau.Status)" -ForegroundColor $(if ($sigSau.Status -eq 'Valid') { 'Green' } else { 'Yellow' })
-  if ($sigSau.Status -ne 'Valid') {
-    throw "Sau khi cài chứng chỉ, trạng thái chữ ký vẫn là '$($sigSau.Status)' ($($sigSau.StatusMessage))."
+  try {
+    $p = Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $elevArgs -Wait -PassThru
+    if ($p.ExitCode -ne 0) {
+      $chiTiet = if (Test-Path -LiteralPath $tmpErr) { ([IO.File]::ReadAllText($tmpErr, [Text.Encoding]::UTF8)).Trim() } else { '' }
+      throw ("Thao tác với quyền Quản trị viên không thành công (mã $($p.ExitCode))" + $(if ($chiTiet) { ": $chiTiet" } else { '.' }))
+    }
+  } finally {
+    if (Test-Path -LiteralPath $tmpErr) { Remove-Item -LiteralPath $tmpErr -Force -ErrorAction SilentlyContinue }
   }
+  exit 0
+}
+
+try {
+  if ($GoBo) {
+    if ($coRoot) { Remove-Item -LiteralPath "Cert:\LocalMachine\Root\$thumb" -Force }
+    if ($coPub)  { Remove-Item -LiteralPath "Cert:\LocalMachine\TrustedPublisher\$thumb" -Force }
+    Write-Host "Đã gỡ sạch chứng chỉ ($thumb) khỏi máy này." -ForegroundColor Green
+    exit 0
+  }
+
+  $certAdd = New-Object Security.Cryptography.X509Certificates.X509Certificate2($Cer)
+  try {
+    foreach ($storeName in @([Security.Cryptography.X509Certificates.StoreName]::Root, [Security.Cryptography.X509Certificates.StoreName]::TrustedPublisher)) {
+      $st = New-Object Security.Cryptography.X509Certificates.X509Store($storeName, [Security.Cryptography.X509Certificates.StoreLocation]::LocalMachine)
+      $st.Open([Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+      try { $st.Add($certAdd) } finally { $st.Close() }
+    }
+  } finally { $certAdd.Dispose() }
+  Write-Host "Đã cài đặt tin cậy chứng chỉ thành công cho máy này." -ForegroundColor Green
+
+  if ($Exe) {
+    $sigSau = Get-AuthenticodeSignature -LiteralPath $Exe
+    Write-Host "Xác minh chữ ký '$Exe': $($sigSau.Status)" -ForegroundColor $(if ($sigSau.Status -eq 'Valid') { 'Green' } else { 'Yellow' })
+    if ($sigSau.Status -ne 'Valid') {
+      throw "Sau khi cài chứng chỉ, trạng thái chữ ký vẫn là '$($sigSau.Status)' ($($sigSau.StatusMessage))."
+    }
+  }
+} catch {
+  if ($LogLoi) { try { [IO.File]::WriteAllText($LogLoi, $_.Exception.Message, [Text.Encoding]::UTF8) } catch {} }
+  throw
 }
