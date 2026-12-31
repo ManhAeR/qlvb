@@ -48,11 +48,12 @@ function vungTha(duoi, nhan, daCo) {
     if (duoc.length) nhan(nhieu ? duoc : duoc.slice(0, os.length), i);
   };
   const laTep = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
-  const sang = e => os.forEach(o => o.classList.toggle('tren', !!e && (os.length === 1 || o.contains(e.target))));
+  const oCua = el => os.findIndex(o => o.contains(el) || (os.length > 1 && o.closest('.card')?.contains(el)));
+  const sang = e => { const idx = e ? oCua(e.target) : -1; os.forEach((o, i) => o.classList.toggle('tren', !!e && (os.length === 1 || i === idx))); };
   os.forEach((o, i) => { const chon = o.querySelector('input'); chon.onchange = () => { vao(chon.files, i); chon.value = ''; }; });
   addEventListener('dragover', e => { if (laTep(e)) { e.preventDefault(); sang(e); } });
   addEventListener('dragleave', e => { if (!e.relatedTarget) sang(); });
-  addEventListener('drop', e => { if (laTep(e)) { e.preventDefault(); sang(); vao(e.dataTransfer.files, os.findIndex(o => o.contains(e.target))); } });
+  addEventListener('drop', e => { if (laTep(e)) { e.preventDefault(); sang(); vao(e.dataTransfer.files, oCua(e.target)); } });
   // chép từ Excel, Word có cả chữ lẫn hình: để ô nhập tự nhận chữ
   addEventListener('paste', e => { if (e.clipboardData.files.length && !e.clipboardData.types.includes('text/plain')) { e.preventDefault(); vao(e.clipboardData.files, -1); } });
 }

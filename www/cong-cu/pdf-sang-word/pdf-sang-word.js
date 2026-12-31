@@ -6,6 +6,7 @@ motTep(t => {
   const chu = trang.map(t => t.map(d => d.chu).join('\n')).join('\n\n— Hết trang —\n\n');
   $('#khungXem').hidden = !t; $('#xem').textContent = chu;
   $('#soTu').textContent = trang.flat().reduce((s, d) => s + d.chu.split(/\s+/).length, 0).toLocaleString('vi-VN');
+  $('#ten').value = '';
   $('#ten').placeholder = t ? t.ten : 'Tự đặt theo tệp PDF';
 }, async f => {
   const pdf = await moPdf(f);

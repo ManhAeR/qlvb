@@ -12,14 +12,16 @@ function ve() {
 }
 // Vẽ hình thu nhỏ lần lượt từng trang; chọn tệp khác thì thôi vẽ tệp cũ
 async function veHinh(pdf) {
-  for (let i = 0; i < pdf.numPages && t?.xem === pdf; i++) {
-    let c; try { c = await veTrang(pdf, i, v => 220 / Math.max(v.width, v.height)); } catch (e) { console.warn(e); continue; }
-    const u = URL.createObjectURL(await thanhBlob(c, 'image/jpeg', .8));
-    if (t?.xem !== pdf) { URL.revokeObjectURL(u); break; }
-    hinh[i] = u;
-    const k = ds.findIndex(x => x.goc === i); if (k >= 0) veLaiHinh(k);
-  }
-  pdf.destroy();
+  try {
+    for (let i = 0; i < pdf.numPages && t?.xem === pdf; i++) {
+      let c, b;
+      try { c = await veTrang(pdf, i, v => 220 / Math.max(v.width, v.height)); b = await thanhBlob(c, 'image/jpeg', .8); } catch (e) { console.warn(e); continue; }
+      const u = URL.createObjectURL(b);
+      if (t?.xem !== pdf) { URL.revokeObjectURL(u); break; }
+      hinh[i] = u;
+      const k = ds.findIndex(x => x.goc === i); if (k >= 0) veLaiHinh(k);
+    }
+  } finally { pdf.destroy(); }
 }
 const tuDau = () => { ds = t ? Array.from({ length: t.trang }, (_, goc) => ({ goc, xoay: 0 })) : []; ve(); };
 

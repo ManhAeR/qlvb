@@ -39,10 +39,13 @@ async function thanhTrangAnh(chu) {
       chu(`Đang chuyển trang ${i + 1}/${pdf.numPages}…`);
       const p = await pdf.getPage(i + 1);
       try {
-        const v = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: 130 / 72 });
+        const v = p.getViewport({ scale: 1 });
+        const sc = Math.min(130 / 72, Math.sqrt(60e6 / Math.max(1, v.width * v.height)), 32000 / Math.max(1, v.width, v.height));
+        const vp = p.getViewport({ scale: sc });
         const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(vp.width)); c.height = Math.max(1, Math.round(vp.height));
-        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-        await p.render({ canvasContext: g, viewport: vp }).promise;
+        const g = c.getContext('2d'); if (!g) throw new Error('Không đủ bộ nhớ trình duyệt để nén trang ' + (i + 1) + '.');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        await p.render({ canvasContext: g, viewport: vp, intent: 'print' }).promise;
         const a = await nhungJpg(d, c, .6);
         d.addPage([v.width, v.height]).drawImage(a, { x: 0, y: 0, width: v.width, height: v.height });
       } finally { p.cleanup(); }
