@@ -53,23 +53,29 @@ function DocMatKhauPfx {
 }
 
 function KyBangSetAuthenticode([Security.Cryptography.X509Certificates.X509Certificate2]$cert) {
+  $safePath = [Management.Automation.WildcardPattern]::Escape($Exe)
   if ($KhongTimestamp) {
-    $r = Set-AuthenticodeSignature -FilePath $Exe -Certificate $cert -HashAlgorithm SHA256
-    if ($r.Status -in @('NotSigned', 'HashMismatch')) { throw "Ký Authenticode thất bại: $($r.Status) - $($r.StatusMessage)" }
+    $r = Set-AuthenticodeSignature -FilePath $safePath -Certificate $cert -HashAlgorithm SHA256
+    if ($null -eq $r.SignerCertificate -or $r.Status -in @('NotSigned', 'HashMismatch')) { throw "Ký Authenticode thất bại: $($r.Status) - $($r.StatusMessage)" }
     return
   }
+  $lastMsg = ''
   foreach ($ts in $TimestampServers) {
-    $r = Set-AuthenticodeSignature -FilePath $Exe -Certificate $cert -HashAlgorithm SHA256 -TimestampServer $ts
+    $r = Set-AuthenticodeSignature -FilePath $safePath -Certificate $cert -HashAlgorithm SHA256 -TimestampServer $ts
     if ($r.SignerCertificate -ne $null -and $r.Status -notin @('NotSigned', 'HashMismatch') -and $r.TimeStamperCertificate -ne $null) {
       return
     }
+    $lastMsg = "$($r.Status): $($r.StatusMessage)"
+    if ($r.SignerCertificate -eq $null -and $r.StatusMessage -and ($r.StatusMessage -notmatch 'time\s*-?\s*stamp')) {
+      throw "Ký Authenticode thất bại: $lastMsg"
+    }
   }
   if ($BatBuoc) {
-    throw "Không gắn được dấu thời gian từ các máy chủ timestamp ($($TimestampServers -join ', ')). Kiểm tra mạng hoặc dùng -KhongTimestamp."
+    throw "Không gắn được dấu thời gian từ các máy chủ timestamp ($($TimestampServers -join ', ')). Chi tiết: $lastMsg"
   }
   Write-Host "Cảnh báo: không kết nối được máy chủ dấu thời gian, ký cục bộ không kèm timestamp." -ForegroundColor Yellow
-  $r = Set-AuthenticodeSignature -FilePath $Exe -Certificate $cert -HashAlgorithm SHA256
-  if ($r.Status -in @('NotSigned', 'HashMismatch')) { throw "Ký Authenticode thất bại: $($r.Status) - $($r.StatusMessage)" }
+  $r = Set-AuthenticodeSignature -FilePath $safePath -Certificate $cert -HashAlgorithm SHA256
+  if ($null -eq $r.SignerCertificate -or $r.Status -in @('NotSigned', 'HashMismatch')) { throw "Ký Authenticode thất bại: $($r.Status) - $($r.StatusMessage)" }
 }
 
 function KyBangSignTool([string]$signTool, [string[]]$baseArgs) {
@@ -92,7 +98,12 @@ function KyBangSignTool([string]$signTool, [string[]]$baseArgs) {
 
 # Xác định chế độ ký
 if ($CheDo -eq 'auto') {
-  if ($env:QLVB_SIGN_MODE -in @('pfx', 'store', 'trusted-signing')) { $CheDo = $env:QLVB_SIGN_MODE }
+  if ($env:QLVB_SIGN_MODE) {
+    if ($env:QLVB_SIGN_MODE -notin @('pfx', 'store', 'trusted-signing')) {
+      throw "Biến môi trường QLVB_SIGN_MODE='$($env:QLVB_SIGN_MODE)' không hợp lệ (chỉ chấp nhận: pfx, store, trusted-signing)."
+    }
+    $CheDo = $env:QLVB_SIGN_MODE
+  }
   elseif ($MetadataJson -and (Test-Path -LiteralPath $MetadataJson)) { $CheDo = 'trusted-signing' }
   elseif ($Thumbprint) { $CheDo = 'store' }
   elseif ($Pfx -and (Test-Path -LiteralPath $Pfx)) { $CheDo = 'pfx' }
@@ -106,14 +117,12 @@ switch ($CheDo) {
     if (-not $Pfx -or -not (Test-Path -LiteralPath $Pfx)) {
       BoQuaHoacLoi "Không tìm thấy tệp chứng chỉ PFX: $Pfx"
     }
+    $Pfx = (Resolve-Path -LiteralPath $Pfx).ProviderPath
     $pass = DocMatKhauPfx
-    if ($signTool) {
-      KyBangSignTool $signTool @('sign', '/fd', 'SHA256', '/f', $Pfx, '/p', $pass)
-    } else {
-      $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2(
-        $Pfx, $pass, [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::DefaultKeySet)
-      try { KyBangSetAuthenticode $cert } finally { $cert.Dispose() }
-    }
+    # Nạp chứng chỉ trong bộ nhớ và ký qua Set-AuthenticodeSignature để KHÔNG lộ mật khẩu PFX trên dòng lệnh tiến trình
+    $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2(
+      $Pfx, $pass, [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::DefaultKeySet)
+    try { KyBangSetAuthenticode $cert } finally { $cert.Dispose() }
   }
   'store' {
     if (-not $Thumbprint) { BoQuaHoacLoi 'Chế độ store yêu cầu -Thumbprint hoặc biến QLVB_SIGN_THUMBPRINT.' }

@@ -55,9 +55,11 @@ Quản trị viên Domain cấu hình **Computer Configuration → Policies → 
   ```
 
 ### Gỡ bỏ chứng chỉ nội bộ (khi nâng cấp sang chứng chỉ CA công cộng hoặc ngừng dùng)
+Chạy tại thư mục giải nén bộ cài tin cậy (nếu chạy trong kho mã thì thêm `cong-cu\` phía trước):
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File cong-cu\cai-tin-cay-may-moi.ps1 -GoBo
+powershell -NoProfile -ExecutionPolicy Bypass -File cai-tin-cay-may-moi.ps1 -GoBo
 ```
+> **Lưu ý ổ mạng ánh xạ (`Z:\`):** Nếu đang mở thư mục phần mềm qua ổ mạng ánh xạ, hãy chép bộ cài tin cậy về ổ cục bộ (ví dụ `C:\Temp`) trước khi nhấp đúp để Windows UAC đọc được tệp.
 
 ---
 

@@ -91,6 +91,12 @@ try {
 
     $rcSua = ChayPs @('-File', "`"$caiPs`"", '-Cer', "`"$cerPath`"", '-Exe', "`"$exeTamper`"", '-ChiKiemTra')
     Check ($rcSua -ne 0) 'Từ chối cài tin cậy khi .exe bị sửa đổi (HashMismatch)'
+
+    $rcPinSai = ChayPs @('-File', "`"$caiPs`"", '-Cer', "`"$cerPath`"", '-Exe', "`"$exeTest`"", '-ExpectedThumbprint', '0000000000000000000000000000000000000000', '-ChiKiemTra')
+    Check ($rcPinSai -ne 0) 'Từ chối khi -ExpectedThumbprint không khớp dù có -Exe hợp lệ (QA3-01)'
+
+    $rcPinXau = ChayPs @('-File', "`"$caiPs`"", '-Cer', "`"$cerPath`"", '-Exe', "`"$exeTest`"", '-ExpectedThumbprint', 'khong-phai-hex', '-ChiKiemTra')
+    Check ($rcPinXau -ne 0) 'Từ chối -ExpectedThumbprint sai định dạng hex 40 ký tự (NG-01)'
   } else {
     Check $false 'Tồn tại cong-cu\cai-tin-cay-may-moi.ps1'
   }
@@ -127,7 +133,17 @@ try {
     Check $false 'cai-tin-cay-may-moi.zip KHÔNG chứa bất kỳ khóa bí mật nào'
   }
 
+  $outTamper = Join-Path $tmp 'out-tamper'
+  & (Join-Path $goc 'cong-cu\dong-goi.ps1') -Exe $exeTamper -Goc $goc -Ra $outTamper -Khoa $khoaCapNhat -Cer $cerPath | Out-Null
+  Check (-not (Test-Path -LiteralPath (Join-Path $outTamper 'cai-tin-cay-may-moi.zip'))) 'dong-goi.ps1 KHÔNG tạo cai-tin-cay-may-moi.zip cho exe bị HashMismatch (QA3-13)'
+
+  Copy-Item -LiteralPath $cerGia -Destination $cerPath -Force
+  & $taoScript -ThuMucKhoa $khoaDir -TepCer $cerPath | Out-Null
+  $cerResync = New-Object Security.Cryptography.X509Certificates.X509Certificate2($cerPath)
+  try { Check ($cerResync.Thumbprint -eq $thumb1) 'tao-chung-chi-ky.ps1 tự đồng bộ lại .cer khi bị lệch Thumbprint (QA3-14)' } finally { $cerResync.Dispose() }
+
   Check ([IO.File]::ReadAllText((Join-Path $goc 'src\build.bat')).Contains('ky-exe.ps1')) 'src\build.bat đã tích hợp gọi ky-exe.ps1'
+  Check ([IO.File]::ReadAllText((Join-Path $goc 'cong-cu\phat-hanh.ps1')).Contains('(^|/)data/')) 'cong-cu\phat-hanh.ps1 chặn cả thư mục gốc data/ (QA3-03)'
   Check ([IO.File]::ReadAllText((Join-Path $goc 'cong-cu\phat-hanh.ps1')).Contains('kiem-tra-ky-so.ps1')) 'cong-cu\phat-hanh.ps1 đã thêm kiem-tra-ky-so.ps1'
   Check (Test-Path -LiteralPath (Join-Path $goc 'HUONG-DAN-CHU-KY-SO.md')) 'Tồn tại tài liệu HUONG-DAN-CHU-KY-SO.md'
 } finally {

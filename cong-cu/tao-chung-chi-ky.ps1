@@ -25,10 +25,21 @@ if ((Test-Path -LiteralPath $pfxPath) -and -not $GhiDe) {
     $pfxPath, $pass, [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::DefaultKeySet)
   try {
     $thumb = $c.Thumbprint
-    if (-not (Test-Path -LiteralPath $TepCer)) {
+    if ($c.NotAfter -lt (Get-Date)) {
+      Write-Host "CẢNH BÁO: Chứng chỉ ký số hiện tại đã HẾT HẠN ($($c.NotAfter.ToString('yyyy-MM-dd'))). Nên chạy lại với -GhiDe để gia hạn." -ForegroundColor Yellow
+    }
+    $canXuatCer = -not (Test-Path -LiteralPath $TepCer)
+    if (-not $canXuatCer) {
+      try {
+        $cerCu = New-Object Security.Cryptography.X509Certificates.X509Certificate2($TepCer)
+        try { if ($cerCu.Thumbprint -ne $thumb) { $canXuatCer = $true } } finally { $cerCu.Dispose() }
+      } catch { $canXuatCer = $true }
+    }
+    if ($canXuatCer) {
       $cerDir = Split-Path -Parent $TepCer
       if ($cerDir) { New-Item -ItemType Directory -Force $cerDir | Out-Null }
       [IO.File]::WriteAllBytes($TepCer, $c.Export([Security.Cryptography.X509Certificates.X509ContentType]::Cert))
+      Write-Host "Đã đồng bộ lại tệp chứng chỉ công khai: $TepCer" -ForegroundColor Yellow
     }
     Write-Host "Đã có chứng chỉ ký số nội bộ (Thumbprint: $thumb, hết hạn: $($c.NotAfter.ToString('yyyy-MM-dd')))."
     $thumb
@@ -39,7 +50,7 @@ if ((Test-Path -LiteralPath $pfxPath) -and -not $GhiDe) {
 }
 
 New-Item -ItemType Directory -Force $ThuMucKhoa | Out-Null
-icacls $ThuMucKhoa /inheritance:r /grant:r "$([Security.Principal.WindowsIdentity]::GetCurrent().Name):(OI)(CI)F" | Out-Null
+icacls $ThuMucKhoa /inheritance:r /grant:r "$([Security.Principal.WindowsIdentity]::GetCurrent().Name):(OI)(CI)F" /T | Out-Null
 if ($LASTEXITCODE) { throw "Không đặt được quyền truy cập riêng cho thư mục khóa $ThuMucKhoa" }
 
 $rng = New-Object Security.Cryptography.RNGCryptoServiceProvider
@@ -61,13 +72,19 @@ $cert = New-SelfSignedCertificate -Type CodeSigningCert `
   -FriendlyName 'QLVB Code Signing'
 
 $thumb = $cert.Thumbprint
+$pfxTmp = "$pfxPath.tmp"
+$dpapiTmp = "$dpapiPath.tmp"
 try {
-  Export-PfxCertificate -Cert $cert -FilePath $pfxPath -Password $secPass -Force | Out-Null
-  [IO.File]::WriteAllBytes($dpapiPath, $encPass)
+  Export-PfxCertificate -Cert $cert -FilePath $pfxTmp -Password $secPass -Force | Out-Null
+  [IO.File]::WriteAllBytes($dpapiTmp, $encPass)
+  Move-Item -LiteralPath $pfxTmp -Destination $pfxPath -Force
+  Move-Item -LiteralPath $dpapiTmp -Destination $dpapiPath -Force
   $cerDir = Split-Path -Parent $TepCer
   if ($cerDir) { New-Item -ItemType Directory -Force $cerDir | Out-Null }
   Export-Certificate -Cert $cert -FilePath $TepCer -Type CERT -Force | Out-Null
 } finally {
+  Remove-Item -LiteralPath $pfxTmp -Force -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $dpapiTmp -Force -ErrorAction SilentlyContinue
   Remove-Item -LiteralPath "Cert:\CurrentUser\My\$thumb" -Force -ErrorAction SilentlyContinue
 }
 
