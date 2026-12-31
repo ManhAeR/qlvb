@@ -53,10 +53,10 @@ static class PdfPhanTich
     static readonly Regex RE_KHOANG_TRANG = new Regex(@"[ \t]+", RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_DAU_GACH_SO = new Regex(@"\s*/\s*", RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_SO = new Regex(
-        @"(?i)(?:^|\s)(?:Số\s*[:\.]?|So\s*[:\.])\s*([0-9]{1,6}(?:\s*/\s*[A-Za-zÀ-ỹ0-9\-\u2013\u2014._]+)+)",
+        @"(?i)(?:^|\s)(?:Số\s*[:\.]?|So\s*[:\.])\s*([0-9]{1,6}(?:\s*-\s*[A-Za-zÀ-ỹ0-9._]+)?(?:\s*/\s*[A-Za-zÀ-ỹ0-9\-\u2013\u2014._]+)+)",
         RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_SO_DONG = new Regex(
-        @"(?i)^(?:Số\s*[:\.]?|So\s*[:\.])\s*[0-9]{1,6}\s*/",
+        @"(?i)^(?:Số\s*[:\.]?|So\s*[:\.])\s*[0-9]{1,6}(?:\s*-\s*[A-Za-zÀ-ỹ0-9._]+)?\s*/",
         RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_NGAY = new Regex(
         @"(?i)(?:^|[\s,;])(?:ngày|ngay)\s+(\d{1,2})\s+(?:tháng|thang)\s+(\d{1,2})\s+(?:năm|nam)\s+(\d{4})(?:\b|$)",
