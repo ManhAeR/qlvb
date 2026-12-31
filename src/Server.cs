@@ -1075,8 +1075,8 @@ static class App
         string cl = r.H("Content-Length");
         if (cl != null && (!long.TryParse(cl, NumberStyles.None, CultureInfo.InvariantCulture, out len) || len < 0)) throw new HttpError(400, "Content-Length sai");
         // Chỉ yêu cầu tải tệp đính kèm, gói cập nhật (đã đăng nhập, đúng quyền) được gửi dữ liệu lớn; yêu cầu khác tối đa 2 MB (chưa đăng nhập tối đa 64 KB)
-        bool upload = r.Method == "POST" && Regex.IsMatch(r.Path, @"^/api/(docs/\d+/files|cap-nhat/tep)/?$");
-        bool goiYPdf = r.Method == "POST" && Regex.IsMatch(r.Path, @"^/api/docs/goi-y-pdf/?$");
+        bool upload = r.Method == "POST" && Regex.IsMatch(r.Path, @"^/api/(docs/\d+/files|cap-nhat/tep)/*$");
+        bool goiYPdf = r.Method == "POST" && Regex.IsMatch(r.Path, @"^/api/docs/goi-y-pdf/*$");
         long maxBody = goiYPdf ? MAX_PDF_GOI_Y : (upload ? MAX_BODY : (daDangNhap ? MAX_JSON : 64 * 1024));
         if (len > maxBody) throw new HttpError(413, goiYPdf ? "Tệp PDF phân tích gợi ý tối đa 20 MB" : "Dữ liệu gửi lên quá lớn");
         if (!daDangNhap && upload && len > 64 * 1024)
@@ -1092,14 +1092,14 @@ static class App
                 string role = (string)u["role"];
                 if (role != "admin" && role != "vanthu") throw new HttpError(403, "Bạn không có quyền thực hiện thao tác này");
             }
-            else if (Regex.IsMatch(r.Path, @"^/api/cap-nhat/tep/?$"))
+            else if (Regex.IsMatch(r.Path, @"^/api/cap-nhat/tep/*$"))
             {
                 if ((string)u["role"] != "admin") throw new HttpError(403, "Bạn không có quyền thực hiện thao tác này");
                 if (len > MAX_CAP_NHAT) throw new HttpError(413, "Gói cập nhật quá lớn (tối đa " + (MAX_CAP_NHAT / 1024 / 1024) + " MB)");
             }
             else
             {
-                var mDoc = Regex.Match(r.Path, @"^/api/docs/(\d+)/files/?$");
+                var mDoc = Regex.Match(r.Path, @"^/api/docs/(\d+)/files/*$");
                 if (mDoc.Success)
                 {
                     long docId = ParseId(mDoc.Groups[1].Value);
@@ -1553,7 +1553,7 @@ static class App
         }
         if (a == "files" && id > 0)
         {
-            if (seg.Length == 3 && seg[2] == "thu-muc" && m == "POST") return OpenFileFolder(r, id);
+            if (seg.Length == 3 && seg[2] == "thu-muc" && m == "POST") return OpenFileFolder(r, u, id);
             if (m == "GET") return Download(id);
             if (m == "DELETE") return DeleteFile(u, id);
         }
@@ -3142,11 +3142,11 @@ static class App
     static readonly string[] MAT_THUONG = { "", "Thường" };
     static int BacMat(string doMat)
     {
-        string s = (doMat ?? "").Trim();
-        if (s.Length == 0 || s == "Thường") return 0;
-        if (s == "Mật") return 1;
-        if (s == "Tối mật") return 2;
-        if (s == "Tuyệt mật") return 3;
+        string s = Regex.Replace(Nfc((doMat ?? "").Trim()), @"\s+", " ");
+        if (s.Length == 0 || string.Equals(s, "Thường", StringComparison.OrdinalIgnoreCase)) return 0;
+        if (string.Equals(s, "Mật", StringComparison.OrdinalIgnoreCase)) return 1;
+        if (string.Equals(s, "Tối mật", StringComparison.OrdinalIgnoreCase)) return 2;
+        if (string.Equals(s, "Tuyệt mật", StringComparison.OrdinalIgnoreCase)) return 3;
         return 1;
     }
     static string CanhBaoMat(string doMat) { return "Văn bản có độ \"" + doMat + "\": cần xác nhận cảnh báo về bí mật nhà nước trước khi đính kèm tệp. Hãy tải lại trang (F5) rồi làm lại."; }
@@ -3769,19 +3769,25 @@ static class App
         try { return Dns.GetHostAddresses(Dns.GetHostName()).Any(x => x.Equals(a)); } catch { return false; }
     }
 
-    // "Mở đường dẫn": trên máy chủ thì mở thư mục chứa tệp (chọn sẵn tệp); máy trạm thì trả về đường dẫn để hiển thị.
-    static Resp OpenFileFolder(Req r, long id)
+    // "Mở đường dẫn": trên máy chủ thì mở thư mục chứa tệp (chọn sẵn tệp); chỉ quản trị viên được xem đường dẫn ổ đĩa tuyệt đối.
+    static Resp OpenFileFolder(Req r, Dictionary<string, object> u, long id)
     {
         var rows = db.Query("SELECT id FROM files WHERE id=?", id);
         string path = FilePath(id);
         if (rows.Count == 0 || !File.Exists(path)) throw new HttpError(404, "Không tìm thấy tệp");
+        string role = (string)u["role"];
+        bool isAdmin = role == "admin";
         bool opened = false;
-        if (IsLocalRequest(r))
+        if (IsLocalRequest(r) && (isAdmin || role == "vanthu"))
         {
             try { OpenExplorerOnTop(Path.GetDirectoryName(path), path); opened = true; }
             catch (Exception e) { Console.WriteLine("[" + LogNow() + "] Không mở được thư mục: " + e.Message); }
         }
-        return J(new Dictionary<string, object> { { "path", path }, { "folder", Path.GetDirectoryName(path) }, { "opened", opened } });
+        return J(new Dictionary<string, object> {
+            { "path", isAdmin ? path : "" },
+            { "folder", isAdmin ? Path.GetDirectoryName(path) : "" },
+            { "opened", opened }
+        });
     }
 
     // Giữ n ký tự cuối (còn phần mở rộng), không cắt đôi một ký tự 2 mã
@@ -3805,10 +3811,11 @@ static class App
     }
 
     // Tệp chạy được (mở nhầm là chạy chương trình): không nhận làm tệp đính kèm
-    static readonly string[] DUOI_CAM = { ".exe", ".com", ".bat", ".cmd", ".msi", ".scr", ".pif", ".vbs", ".vbe", ".js", ".jse",
-        ".wsf", ".wsh", ".ps1", ".hta", ".lnk", ".cpl", ".reg", ".jar", ".dll", ".msc", ".chm", ".application", ".msp",
+    static readonly string[] DUOI_CAM = { ".exe", ".com", ".bat", ".cmd", ".msi", ".scr", ".pif", ".vbs", ".vbe", ".vb", ".js", ".jse",
+        ".ws", ".wsf", ".wsh", ".ps1", ".hta", ".lnk", ".cpl", ".reg", ".jar", ".dll", ".msc", ".chm", ".application", ".msp",
         ".url", ".appref-ms", ".xll", ".msix", ".msixbundle", ".appx", ".appxbundle", ".appinstaller", ".scf", ".wsc", ".sct", ".mst", ".inf", ".settingcontent-ms", ".library-ms",
-        ".docm", ".xlsm", ".pptm", ".iso", ".img", ".vhd", ".vhdx", ".jnlp", ".search-ms", ".psm1", ".psd1", ".ps1xml" };
+        ".docm", ".dotm", ".xlsm", ".xltm", ".xlam", ".pptm", ".potm", ".ppsm", ".ppam", ".sldm",
+        ".iso", ".img", ".vhd", ".vhdx", ".jnlp", ".search-ms", ".psm1", ".psd1", ".ps1xml" };
     static long SaveFile(Dictionary<string, object> u, long docId, string soDen, string name, byte[] data, string ghiThem, bool xacNhanMat)
     {
         if (DUOI_CAM.Contains(Path.GetExtension(name).ToLowerInvariant()))
