@@ -2157,6 +2157,19 @@ static class App
             args.Add(id);
             string pw = asAdmin ? S(b, "password") : "";
             if (pw.Length > 0) CheckPassword(pw);
+            bool xoaDoiMk = false;
+            if (PhaiDoiMk(old))
+            {
+                bool trungMkCu = pw.Length > 0 && VerifyPw(pw, S(old["salt"]), S(old["pwhash"]));
+                if (role == "admin")
+                {
+                    if (pw.Length == 0)
+                        throw new HttpError(400, "Tài khoản này đang dùng mật khẩu mặc định (chưa đổi lần đầu): hãy đặt mật khẩu mới hoặc yêu cầu người dùng đổi mật khẩu trước khi cấp quyền Quản trị viên");
+                    if (trungMkCu)
+                        throw new HttpError(400, "Mật khẩu mới cho Quản trị viên phải khác mật khẩu mặc định");
+                }
+                if (pw.Length > 0 && !trungMkCu) xoaDoiMk = true;
+            }
 
             // Từ đây chỉ ghi, không kiểm tra nữa: báo lỗi giữa chừng sẽ để lại dữ liệu sửa dở
             if (un != oldUn)
@@ -2191,7 +2204,8 @@ static class App
             if (pw.Length > 0)
             {
                 string salt = NewSalt();
-                db.Exec("UPDATE users SET pwhash=?, salt=? WHERE id=?", HashPw(pw, salt), salt, id);
+                if (xoaDoiMk) db.Exec("UPDATE users SET pwhash=?, salt=?, doiMk=0 WHERE id=?", HashPw(pw, salt), salt, id);
+                else db.Exec("UPDATE users SET pwhash=?, salt=? WHERE id=?", HashPw(pw, salt), salt, id);
                 changes.Add("đặt lại mật khẩu");
             }
             if (active == 0 || pw.Length > 0)
