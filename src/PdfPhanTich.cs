@@ -53,7 +53,7 @@ static class PdfPhanTich
     static readonly Regex RE_KHOANG_TRANG = new Regex(@"[ \t]+", RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_DAU_GACH_SO = new Regex(@"\s*/\s*", RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_SO = new Regex(
-        @"(?i)(?:^|\s)(?:Số\s*[:\.]?|So\s*[:\.])\s*([0-9]{1,6}(?:\s*/\s*[A-Za-zÀ-ỹ0-9\-._]+)+)",
+        @"(?i)(?:^|\s)(?:Số\s*[:\.]?|So\s*[:\.])\s*([0-9]{1,6}(?:\s*/\s*[A-Za-zÀ-ỹ0-9\-\u2013\u2014._]+)+)",
         RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_SO_DONG = new Regex(
         @"(?i)^(?:Số\s*[:\.]?|So\s*[:\.])\s*[0-9]{1,6}\s*/",
@@ -142,7 +142,7 @@ static class PdfPhanTich
     {
         foreach (Match m in RE_SO.Matches(dau))
         {
-            string kq = RE_DAU_GACH_SO.Replace(m.Groups[1].Value.Trim(), "/").TrimEnd(',', ';', '.');
+            string kq = RE_DAU_GACH_SO.Replace(m.Groups[1].Value.Trim(), "/").Replace('\u2013', '-').Replace('\u2014', '-').TrimEnd(',', ';', '.');
             if (RE_NGAY_SO.IsMatch(kq) || RE_PHAN_SO.IsMatch(kq)) continue;
             return Cat(kq, 100);
         }
@@ -151,16 +151,18 @@ static class PdfPhanTich
 
     static string TachNgayVB(string dau)
     {
-        var m = RE_NGAY.Match(dau);
-        if (!m.Success) return "";
-        int d, mo, y;
-        if (!int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out d) ||
-            !int.TryParse(m.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out mo) ||
-            !int.TryParse(m.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out y))
-            return "";
-        if (y < 1900 || y > 2099 || mo < 1 || mo > 12 || d < 1 || d > DateTime.DaysInMonth(y, mo))
-            return "";
-        return string.Format(CultureInfo.InvariantCulture, "{0:0000}-{1:00}-{2:00}", y, mo, d);
+        foreach (Match m in RE_NGAY.Matches(dau))
+        {
+            int d, mo, y;
+            if (!int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out d) ||
+                !int.TryParse(m.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out mo) ||
+                !int.TryParse(m.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out y))
+                continue;
+            if (y < 1900 || y > 2099 || mo < 1 || mo > 12 || d < 1 || d > DateTime.DaysInMonth(y, mo))
+                continue;
+            return string.Format(CultureInfo.InvariantCulture, "{0:0000}-{1:00}-{2:00}", y, mo, d);
+        }
+        return "";
     }
 
     static string TachLoai(string[] lines, string dau, string soKyHieu, out int chiSoTieuDe)
