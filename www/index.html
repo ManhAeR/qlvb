@@ -133,7 +133,7 @@
     padding:var(--col-pad-y) var(--col-pad-x);letter-spacing:var(--col-letter);line-height:var(--col-line)}
   #docTable th{border-bottom:2px solid var(--line);letter-spacing:var(--th-letter)}
   /* Các cột (trừ Trích yếu) giữ đủ rộng để không cắt chữ ở 150% DPI & di động (bảng cuộn ngang mượt trong .tablewrap) */
-  #docTable{width:100%;min-width:1060px}
+  #docTable{width:100%;min-width:1280px}
   /* Phương án B (QA-14): nút Vào sổ văn bản nằm gọn trên thanh công cụ đầu bảng, không bao giờ che nút Xem */
   .chedo-bar #btnAdd{margin-right:auto;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.14)}
   .chedo-bar #btnAdd:hover{background:#ffc766}
@@ -1688,9 +1688,8 @@ async function reload(){
     if (seq !== reloadSeq) return false;
     if (meRes && (!meRes.user || meRes.user.username !== curUser || meRes.user.role !== curRole)) {
       if (meRes.user) {
-        me = meRes.user;
         try { if (window.parent && window.parent !== window && window.parent.capNhatMenuKhung) window.parent.capNhatMenuKhung(); } catch {}
-        await enter();
+        await enter(meRes.user);
       } else {
         me = null; location.reload();
       }
