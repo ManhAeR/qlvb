@@ -75,6 +75,25 @@ try {
   } else {
     Check $false 'Tồn tại cong-cu\ky-exe.ps1'
   }
+
+  Write-Host "`n== 4. Công cụ cài tin cậy máy mới & chống tráo .cer giả =="
+  $caiPs = Join-Path $goc 'cong-cu\cai-tin-cay-may-moi.ps1'
+  $caiBat = Join-Path $goc 'cong-cu\cai-tin-cay-may-moi.bat'
+  Check (Test-Path -LiteralPath $caiBat) 'Tồn tại cong-cu\cai-tin-cay-may-moi.bat'
+  if (Test-Path -LiteralPath $caiPs) {
+    $rcHopLe = ChayPs @('-File', "`"$caiPs`"", '-Cer', "`"$cerPath`"", '-Exe', "`"$exeTest`"", '-ChiKiemTra')
+    Check ($rcHopLe -eq 0) 'cai-tin-cay-may-moi.ps1 chấp nhận .cer khớp với .exe đã ký'
+
+    $cerGia = Join-Path $tmp 'gia.cer'
+    & $taoScript -ThuMucKhoa (Join-Path $tmp 'khoa-gia') -TepCer $cerGia -TenChuThe 'CN=Chung Chi Gia Mao' | Out-Null
+    $rcGia = ChayPs @('-File', "`"$caiPs`"", '-Cer', "`"$cerGia`"", '-Exe', "`"$exeTest`"", '-ChiKiemTra')
+    Check ($rcGia -ne 0) 'Từ chối .cer giả không khớp Thumbprint của .exe'
+
+    $rcSua = ChayPs @('-File', "`"$caiPs`"", '-Cer', "`"$cerPath`"", '-Exe', "`"$exeTamper`"", '-ChiKiemTra')
+    Check ($rcSua -ne 0) 'Từ chối cài tin cậy khi .exe bị sửa đổi (HashMismatch)'
+  } else {
+    Check $false 'Tồn tại cong-cu\cai-tin-cay-may-moi.ps1'
+  }
 } finally {
   if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 }
