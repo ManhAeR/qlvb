@@ -19,8 +19,9 @@ dia-chi-may-chu.txt
 graphify-out/
 .graphifyignore
 
-# Thư mục tạm SDD
+# Thư mục tạm SDD & kiểm thử QA (chứa bản sao dữ liệu / ảnh chụp)
 .superpowers/
+qa-audit/
 
 # Tệp rác của Windows / Office
 Thumbs.db
