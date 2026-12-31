@@ -1,4 +1,4 @@
-let ds = [], luot = 0;   // [{ ten, nguon: tên tệp, hang }] – mỗi trang tính có dữ liệu là một dòng
+let ds = [], xoaLuot = 0, hangDoi = Promise.resolve();   // [{ ten, nguon: tên tệp, hang }] – mỗi trang tính có dữ liệu là một dòng
 const chuO = v => {
   if (v == null || v === '') return '';
   if (typeof v === 'object' && v.ngay != null) {
@@ -30,7 +30,7 @@ function noiBang(ds, hangDau, themNguon) {
 }
 danhSach($('#ds'), () => ds, ve);
 $('#cach').onchange = () => { $('#oNoi').hidden = $('#cach').value !== 'noi'; };
-$('#xoaHet').onclick = () => { luot++; ds = []; baoLoi(''); ve(); };
+$('#xoaHet').onclick = () => { xoaLuot++; ds = []; baoLoi(''); ve(); };
 $('#lam').onclick = () => dangLam($('#lam'), 'Đang gộp…', async () => {
   let bang;
   if ($('#cach').value === 'noi') {
@@ -41,15 +41,20 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang gộp…', async () => {
   if (bang.some(b => b.hang.length > 1048576)) throw new Error('Bảng gộp dài quá 1.048.576 dòng, Excel không mở được. Hãy gộp ít tệp hơn.');
   taiVe(await vietXlsx(bang), 'Bảng gộp.xlsx');
 });
-vungTha(/\.(xlsx|xlsm|xls|csv)$/i, async tep => {
-  const l = ++luot, loi = [];
-  for (const f of tep) try {
-    const b = await docBang(f);
-    if (l !== luot) return;
-    if (!b.length) loi.push(f.name + ': không có dữ liệu');
-    ds.push(...b.map(x => ({ ten: b.length > 1 ? boDuoi(f.name) + ' - ' + x.ten : boDuoi(f.name), nguon: f.name, hang: x.hang })));
-  } catch (e) { if (l !== luot) return; loi.push(e.message); }
-  if (l !== luot) return;
-  if (loi.length) baoLoi(loi.join('\n'));
-  ve();
+vungTha(/\.(xlsx|xlsm|xls|csv)$/i, tep => {
+  const l = xoaLuot;
+  hangDoi = hangDoi.then(async () => {
+    if (l !== xoaLuot) return;
+    const loi = [];
+    for (const f of tep) try {
+      const b = await docBang(f);
+      if (l !== xoaLuot) return;
+      if (!b.length) loi.push(f.name + ': không có dữ liệu');
+      ds.push(...b.map(x => ({ ten: b.length > 1 ? boDuoi(f.name) + ' - ' + x.ten : boDuoi(f.name), nguon: f.name, hang: x.hang })));
+    } catch (e) { if (l !== xoaLuot) return; loi.push(e.message); }
+    if (l !== xoaLuot) return;
+    if (loi.length) baoLoi(loi.join('\n'));
+    ve();
+  });
+  return hangDoi;
 });

@@ -1,7 +1,9 @@
 // So sánh hai danh sách đoạn văn, hiện kết quả vào #kq: chữ bỏ đi trong <del>, chữ thêm vào trong <ins> (cần diff.min.js)
 const chuanDoan = ds => ds.map(d => d.normalize('NFC').replace(/[\s\u00a0]+/g, ' ').trim()).filter(Boolean);
 function soSanh(cu, moi) {
-  const a = chuanDoan(cu), b = chuanDoan(moi), khoi = Diff.diffArrays(a, b, { timeout: 15000 }), ra = [];
+  const a = chuanDoan(cu), b = chuanDoan(moi);
+  if (a.length + b.length > 25000) throw new Error('Hai văn bản quá dài (vượt quá 25.000 đoạn), hãy chia nhỏ để so sánh.');
+  const khoi = Diff.diffArrays(a, b, { timeout: 6000 }), ra = [];
   if (!khoi) throw new Error('Hai văn bản quá dài và khác nhau quá nhiều, không so sánh được.');
   let cho = 0;
   const danh = (chu, the) => `<${the}>${thoat(chu)}</${the}>`, giuNguyen = [];
@@ -23,7 +25,7 @@ function soSanh(cu, moi) {
       if (bo[j] == null) ra.push(`<p>${danh(them[j], 'ins')}</p>`);
       else if (them[j] == null) ra.push(`<p>${danh(bo[j], 'del')}</p>`);
       else {
-        const d = Diff.diffWordsWithSpace(bo[j], them[j], { timeout: 3000 });
+        const d = Diff.diffWordsWithSpace(bo[j], them[j], { timeout: 1500 });
         ra.push(`<p>${d ? d.map(x => x.added ? danh(x.value, 'ins') : x.removed ? danh(x.value, 'del') : thoat(x.value)).join('') : danh(bo[j], 'del') + ' ' + danh(them[j], 'ins')}</p>`);
       }
     }

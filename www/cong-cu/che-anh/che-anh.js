@@ -1,4 +1,4 @@
-let tep = null, goc = null, vung = [];
+let tep = null, goc = null, vung = [], luot = 0;
 const c = $('#c');
 
 function ve() {
@@ -17,7 +17,9 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang tạo ảnh…', async () =>
   taiVe(await thanhBlob(c, png ? 'image/png' : 'image/jpeg', .93), boDuoi(tep.name) + ' - đã che.' + (png ? 'png' : 'jpg'));
 });
 vungTha(DUOI_ANH, async ([f]) => {
-  let b; try { b = await docAnh(f); } catch (e) { return baoLoi(e.message); }
+  const l = ++luot;
+  let b; try { b = await docAnh(f); } catch (e) { if (l === luot) baoLoi(e.message); return; }
+  if (l !== luot) { b.close(); return; }
   if (b.width * b.height > 60e6 || b.width > 32767 || b.height > 32767) { b.close(); return baoLoi('Ảnh quá lớn (trên 60 triệu điểm ảnh hoặc cạnh vượt 32.767 px).'); }
   if (goc) goc.close();
   tep = f; goc = b; vung = []; ve();
