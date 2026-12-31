@@ -3313,6 +3313,7 @@ static class App
             }
             else if (hanhDong == "hoSo")
             {
+                if (S(old["hoSo"]) == hoSo) continue;
                 db.Exec("UPDATE docs SET hoSo=?, capNhat=?, capNhatBoi=? WHERE id=?",
                     hoSo, LucSua(), u["username"], id);
                 Log(u, "Sửa hàng loạt", id, "Số đến " + old["soDen"] + "/" + old["nam"] + ": Lưu hồ sơ số: " + Short(S(old["hoSo"])) + " → " + Short(hoSo));
@@ -3333,6 +3334,11 @@ static class App
                 catch (HttpError ex) { throw new HttpError(ex.Status, docTag + ": " + ex.Message); }
                 db.Exec("UPDATE docs SET trangThai=?, ngayXong=?, hoSo=?, capNhat=?, capNhatBoi=? WHERE id=?",
                     v["trangThai"], v["ngayXong"], v["hoSo"], LucSua(), u["username"], id);
+                if (choYK)
+                {
+                    if (role == "lanhdao") db.Exec("UPDATE docs SET ykLuc=?, ykBoi=? WHERE id=?", Now(), u["username"], id);
+                    else if (!coLD) db.Exec("UPDATE docs SET trinhLuc=NULL, trinhCho='' WHERE id=?", id);
+                }
                 var dongGH = DongXinGiaHan(id, v).ToList();
                 Log(u, "Sửa hàng loạt", id, "Số đến " + old["soDen"] + "/" + old["nam"] + ": Trạng thái → Lưu hồ sơ" +
                     (hoSo.Length > 0 ? "; Lưu hồ sơ số → " + Short(hoSo) : "") +
@@ -3379,6 +3385,7 @@ static class App
                 if (oldNguoiXL != newNguoiXL) changes.Add(LABEL["nguoiXL"] + ": " + Short(oldNguoiXL) + " → " + Short(newNguoiXL));
                 if (S(old["hanXL"]) != newHanXL) changes.Add(LABEL["hanXL"] + ": " + Short(S(old["hanXL"])) + " → " + Short(newHanXL));
                 if (S(old["yKien"]) != newYKien) changes.Add(LABEL["yKien"] + ": " + Short(S(old["yKien"])) + " → " + Short(newYKien));
+                if (changes.Count == 0 && !chiDao) continue;
 
                 if (S(old["hanXL"]).Length > 0 && newHanXL.Length > 0 && S(old["hanXL"]) != newHanXL)
                 {
