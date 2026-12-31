@@ -4235,7 +4235,8 @@ function phanTichNhap(hang){
     for (const f in v) if (!NHAP_NGAY.includes(f) && f !== 'soDen') v[f] = String(v[f]).trim();
     if (v.soKyHieu) v.soKyHieu = v.soKyHieu.toLocaleUpperCase('vi');   // như ô Số, ký hiệu khi vào sổ
     // Ô chọn: chấp nhận khác hoa/thường, dấu ("khẩn", "hoả tốc") -> đúng giá trị trong phần mềm; giá trị lạ thì báo lỗi
-    for (const f in MUC) if (v[f]) {
+    // Bỏ qua cột trangThai vì bị khóa và luôn tự gán 'Chờ xử lý' ở dưới
+    for (const f in MUC) if (f !== 'trangThai' && v[f]) {
       const k = MUC[f].find(o => boDau(o) === boDau(v[f]));
       if (k) v[f] = k; else loi.push(LABELS[f].replace(':', '') + ' phải là: ' + MUC[f].join(', '));
     }
