@@ -7,10 +7,10 @@
 .cc h3{margin:0 0 10px;font-size:1.05em}
 .cc-tha{display:flex;flex-direction:column;align-items:center;gap:6px;padding:30px 18px;text-align:center;cursor:pointer;border:2px dashed color-mix(in srgb,#0ea5e9 50%,var(--line))!important}
 .cc-tha:hover,.cc-tha.tren{border-color:#38bdf8!important}
-.cc-tha:focus-within{box-shadow:var(--ring)}
+.cc-tha:focus-within{box-shadow:var(--ring)!important}
 .cc-tha input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
 .cc-tha .ico{width:34px;height:34px}
-.cc-tha b{font-size:1.12em}
+.cc-tha b{font-size:1.12em;max-width:100%;overflow-wrap:anywhere}
 .cc-tha small{color:var(--muted);font-size:.93em}
 .cc-co-tep .cc-tha{padding:14px 18px}
 .cc-co-tep .cc-tha .ico{width:24px;height:24px}
@@ -22,7 +22,7 @@
 .cc-o > span{color:var(--muted);font-size:.93em}
 .cc-nut{width:100%;padding:10px}
 .cc-canh{border-left:4px solid var(--han-vang,#eab308)!important}
-.cc-canh p,.cc-loi p{margin:0;line-height:1.5}
+.cc-canh p,.cc-loi p{margin:0;line-height:1.5;max-width:100%;overflow-wrap:anywhere}
 .cc-loi{border-left:4px solid var(--bad)!important;white-space:pre-line}
 
 .cc-ds{list-style:none;margin:0;padding:0}
@@ -39,6 +39,7 @@
 .cc-ds .ten small.sai{color:var(--bad)}
 .cc-ds .nut{flex:none;display:flex;gap:4px}
 .cc-ds .nut button{padding:5px 8px}
+:root .cc-ds .nut .ico{margin:0}
 .cc-xem{max-height:46vh;overflow:auto;white-space:pre-wrap;line-height:1.55;overflow-wrap:anywhere}
 .cc-dau{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
 .cc-dau h3{margin:0}
