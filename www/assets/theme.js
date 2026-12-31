@@ -554,7 +554,6 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
       canGiuaLucMo();
       setInterval(doiDoPhanGiai, 1000);
     }
-    ganNutVaoSo();
   });
 
   // ---- Menu "Khác" (dựng ở khung ngoài /khung/, xem VbdTheme.menuKhac) ----
@@ -611,17 +610,6 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
   ];
   // Vai trò được thấy một mục: 0 mọi tài khoản, 1 quản trị viên, 2 quản trị viên và văn thư, 3 quản trị viên, văn thư và lãnh đạo
   const duocThay = (m, vai) => !m[4] || vai === 'admin' || (m[4] === 2 && vai === 'vanthu') || (m[4] === 3 && (vai === 'vanthu' || vai === 'lanhdao'));
-  // Trang Giới thiệu, Liên hệ (<body data-vao-so>): nút "Vào sổ văn bản" ở góc dưới bên phải giống Trang chính
-  async function ganNutVaoSo() {
-    if (!document.body.hasAttribute('data-vao-so')) return;
-    let u = null;
-    try { u = (await (await fetch('/api/me')).json()).user; } catch (e) {}
-    if (!u || (u.role !== 'admin' && u.role !== 'vanthu')) return;   // chưa đăng nhập / cán bộ, lãnh đạo không vào sổ văn bản (giống Trang chính)
-    const fab = document.createElement('div');
-    fab.className = 'fab-btns';
-    fab.innerHTML = `<a class="btn light" href="/?mo=them">${iconHtml('file-plus')}Vào sổ văn bản</a>`;
-    document.body.append(fab);
-  }
 
 
   // Mở app: đưa cửa sổ vào giữa vùng làm việc của màn hình (trên-dưới, trái-phải). Trình duyệt có thể không theo
