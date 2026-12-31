@@ -297,7 +297,8 @@
   #dlgProfile.over[open]{display:flex;flex-direction:column;max-width:none;max-height:none}
   #dlgProfile.over form{display:flex;flex-direction:column;flex:1;min-height:0}
   #dlgProfile.over .dlg-b{flex:1;max-height:none}
-  #userTable{border-collapse:collapse}
+  .tbl-scroll{overflow-x:auto;max-width:100%}
+  #userTable{border-collapse:collapse;min-width:560px}
   /* Bảng tự chia cột (coBang): cột giãn/co theo nội dung cho vừa khung; chữ dài thu gọn "…" (rê chuột hiện đủ) */
   table.bang-do th, table.bang-do td{white-space:nowrap}
   table.bang-gon, #dlgUsers table.bang-gon{table-layout:fixed;width:100%}
@@ -321,13 +322,13 @@
   :root[data-mode=dark] .bk-canh-bao{background:rgba(239,68,68,.16);color:#fecaca;border-color:rgba(248,113,113,.45)}
   :root[data-mode=dark] .bk-canh-bao.tin{background:rgba(59,130,246,.16);color:#bfdbfe;border-color:rgba(96,165,250,.45)}
   .bk-canh-bao .cn-chu{flex:1;min-width:220px;white-space:pre-line}
-  #trTable{table-layout:fixed;width:100%}
+  #trTable{table-layout:fixed;width:100%;min-width:680px}
   #trTable th, #trTable td{border:1px solid var(--line);padding:6px 8px;vertical-align:middle;overflow-wrap:anywhere}
   #trTable th{text-align:center}
   #trTable td:nth-child(1), #trTable td:nth-child(4), #trTable td:nth-child(5){text-align:center}
   #trTable td:last-child button{display:flex;width:100%;justify-content:center;margin:3px 0;white-space:nowrap}
   .xem-line .chua{color:var(--muted);font-style:italic}
-  #logTable{table-layout:fixed;width:100%}
+  #logTable{table-layout:fixed;width:100%;min-width:680px}
   #logTable col.c-time{width:165px}
   #logTable col.c-user{width:160px}
   #logTable col.c-act{width:185px}   /* cột Chi tiết không đặt độ rộng: tự giãn cho vừa khung */
@@ -831,10 +832,10 @@
     </section>
     <section class="ubox">
       <h4><img class="ico" src="/assets/icons/list-ordered.svg" alt="">Danh sách tài khoản <span class="muted" id="userCount"></span></h4>
-      <table id="userTable">
+      <div class="tbl-scroll"><table id="userTable">
         <thead><tr><th>Tên đăng nhập</th><th>Họ tên</th><th>Tổ công tác</th><th>Cơ quan/đơn vị</th><th>Vai trò</th><th class="nw">Hoạt động</th><th class="nw giu">Thao tác</th></tr></thead>
         <tbody id="userRows"></tbody>
-      </table>
+      </table></div>
       <div class="upager" id="userPager"></div>
     </section>
   </div>
@@ -893,11 +894,11 @@
         <select id="logSize"><option value="25">25</option><option value="50">50</option><option value="100">100</option></select>
         dòng/trang</label>
     </div>
-    <table id="logTable">
+    <div class="tbl-scroll"><table id="logTable">
       <colgroup><col class="c-time"><col class="c-user"><col class="c-act"><col class="c-detail"></colgroup>
       <thead><tr><th>Thời gian</th><th>Tài khoản</th><th>Thao tác</th><th>Chi tiết</th></tr></thead>
       <tbody id="logRows"></tbody>
-    </table>
+    </table></div>
     <div class="log-foot"><span class="muted" id="logInfo"></span><div class="upager" id="logPager"></div></div>
   </div>
   <div class="dlg-f"><button type="button" data-close>Đóng</button></div>
@@ -973,11 +974,11 @@
   <div class="dlg-h"><span><img class="ico" src="/assets/icons/trash-2.svg" alt="">Thùng rác</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
   <div class="dlg-b">
     <p class="muted" id="trNote" style="margin-top:0"></p>
-    <table id="trTable">
+    <div class="tbl-scroll"><table id="trTable">
       <colgroup><col style="width:90px"><col style="width:22%"><col><col style="width:130px"><col style="width:130px"><col style="width:160px"></colgroup>
       <thead><tr><th>Số đến</th><th>Số, ký hiệu · Cơ quan</th><th>Trích yếu</th><th>Xóa lúc</th><th>Người xóa</th><th>Thao tác</th></tr></thead>
       <tbody id="trRows"></tbody>
-    </table>
+    </table></div>
   </div>
   <div class="dlg-f"><button type="button" data-close>Đóng</button></div>
 </dialog>
@@ -2880,7 +2881,7 @@ const TRICH_MIN = 240;                      // Trích yếu tối thiểu trư�
 const COT_THO = 8;                          // thêm vào mỗi cột cho chữ không sát viền
 let cotRong = null;                         // { cột: px } vừa đủ nội dung; null = chưa đo (dùng độ rộng mặc định trong CSS)
 function chiaCot(){
-  const t = $('#docTable'), W = t.parentElement.clientWidth;
+  const t = $('#docTable'), W = Math.max(t.parentElement.clientWidth, window.innerWidth <= 640 ? 920 : 0);
   const w1 = (t.tHead && t.tHead.rows[0] && t.tHead.rows[0].cells[0] ? t.tHead.rows[0].cells[0].getBoundingClientRect().width : 0) || (t.classList.contains('chon-nhieu') ? 86 : 60);
   const w13 = (t.tHead && t.tHead.rows[0] && t.tHead.rows[0].cells[12] ? t.tHead.rows[0].cells[12].getBoundingClientRect().width : 0) || 117;
   const giu = w1 + w13 + 1;                   // STT + Thao tác + viền: không co giãn
