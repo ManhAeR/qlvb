@@ -2980,6 +2980,7 @@ static class App
         if ((string)u["role"] != "canbo") throw new HttpError(403, "Chỉ cán bộ xử lý cần xin gia hạn; vai trò của bạn sửa hạn xử lý trực tiếp");
         if (DA_XONG.Contains(S(d["trangThai"]))) throw new HttpError(400, "Văn bản này đã xử lý xong");
         if (CoLanhDao() && ChoYKien(d)) throw new HttpError(400, "Văn bản đang chờ lãnh đạo cho ý kiến, chưa thể xin gia hạn");
+        if (S(d["hanXL"]).Length == 0) throw new HttpError(400, "Văn bản chưa có hạn xử lý để xin gia hạn");
         if (!IsDate(han) || string.CompareOrdinal(han, "2100") >= 0 || string.CompareOrdinal(han, S(d["hanXL"])) <= 0) throw new HttpError(400, "Hạn mới phải sau hạn xử lý hiện tại");
         if (string.CompareOrdinal(han, Today()) < 0) throw new HttpError(400, "Hạn mới không được trước ngày hôm nay");
         if (S(d["ngayVB"]).Length > 0 && string.CompareOrdinal(han, S(d["ngayVB"])) < 0)
@@ -3105,7 +3106,7 @@ static class App
         {
             db.Exec("UPDATE ho_so SET so=?, tieuDe=?, thoiHan=?, nguoiLap=?, ghiChu=? WHERE id=?", v["so"], v["tieuDe"], v["thoiHan"], v["nguoiLap"], v["ghiChu"], id);
             if (S(cu[0]["so"]) != v["so"])
-                foreach (var d in db.Query("SELECT id, hoSo FROM docs WHERE xoaLuc IS NULL AND IFNULL(hoSo,'')<>''"))
+                foreach (var d in db.Query("SELECT id, hoSo FROM docs WHERE IFNULL(hoSo,'')<>''"))
                     if (NameKey(S(d["hoSo"])) == NameKey(S(cu[0]["so"]))) { db.Exec("UPDATE docs SET hoSo=?, capNhat=?, capNhatBoi=? WHERE id=?", v["so"], LucSua(), u["username"], d["id"]); n++; }
         }
         Log(u, id == 0 ? "Thêm hồ sơ" : "Sửa hồ sơ", null, (id > 0 && S(cu[0]["so"]) != v["so"] ? cu[0]["so"] + " → " : "") + v["so"] + " – " + Short(v["tieuDe"]) + (n > 0 ? "; đổi số hồ sơ trong " + n + " văn bản" : ""));
