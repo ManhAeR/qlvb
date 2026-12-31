@@ -1,6 +1,12 @@
-# Khóa ký bản cập nhật – lộ là người khác giả được bản cập nhật
+# Khóa ký bản cập nhật & chữ ký số Authenticode – lộ là người khác giả được bản phát hành
 .qlvb-khoa*/
 khoa-ky*
+*.pfx
+*.p12
+*.pvk
+*.dpapi
+mat-khau-ky*
+chung-chi-ky*
 
 # Dữ liệu thật của người dùng (CSDL, tệp đính kèm, sao lưu, nhật ký) – KHÔNG BAO GIỜ đẩy lên
 data/
