@@ -2257,7 +2257,7 @@ $('#frmFileList').addEventListener('click', async e => {
 // mà khớp đúng một tài khoản thì lấy họ tên của tài khoản đó (gõ "nguyen van a" rồi bấm Lưu vẫn giao đúng cán bộ)
 function tenNguoi(chu){
   return String(chu).split(',').map(s => s.trim().replace(/\s+/g, ' ')).filter(Boolean).map(s => {
-    const k = s.normalize().toLowerCase(), dung = names.filter(u => u.fullname.toLowerCase() === k);
+    const k = khoaTen(s), dung = names.filter(u => khoaTen(u.fullname) === k);
     const gan = dung.length ? dung : names.filter(u => boDau(u.fullname) === boDau(s) || u.username.toLowerCase() === k);
     return gan.length === 1 ? gan[0].fullname : s;
   });
@@ -2303,7 +2303,7 @@ const picker = (() => {
   let sel = [], items = [], active = 0, off = false;
   // bỏ dấu để tìm "nguyen van a" vẫn ra "Nguyễn Văn A"
   const norm = boDau;
-  const userOf = n => names.find(u => u.fullname === n);
+  const userOf = n => names.find(u => khoaTen(u.fullname) === khoaTen(n));
 
   function sync(){
     hidden.value = sel.join(', ');
@@ -2315,16 +2315,16 @@ const picker = (() => {
     veToChips(toChips, sel, off);
   }
   function add(ds){
-    for (const n of ds) if (!sel.some(s => s.toLowerCase() === n.toLowerCase())) sel.push(n);
+    for (const n of ds) if (!sel.some(s => khoaTen(s) === khoaTen(n))) sel.push(n);
     inp.value = ''; active = 0; sync(); render();
   }
   function render(){
     const raw = inp.value.trim(), q = norm(raw);
-    const users = names.filter(u => !sel.includes(u.fullname) && (!q || norm(u.fullname + ' ' + u.username).includes(q)));
+    const users = names.filter(u => !sel.some(s => khoaTen(s) === khoaTen(u.fullname)) && (!q || norm(u.fullname + ' ' + u.username).includes(q)));
     const used = [...new Set(data.flatMap(r => String(r.nguoiXL || '').split(',')).map(s => s.trim()).filter(Boolean))];
-    const others = q ? used.filter(n => !userOf(n) && !sel.includes(n) && norm(n).includes(q)).slice(0, 6) : [];
+    const others = q ? used.filter(n => !userOf(n) && !sel.some(s => khoaTen(s) === khoaTen(n)) && norm(n).includes(q)).slice(0, 6) : [];
     items = [...users.map(u => ({ name: u.fullname, u })), ...others.map(n => ({ name: n }))];
-    if (raw && !items.some(i => i.name.toLowerCase() === raw.toLowerCase()) && !sel.some(s => s.toLowerCase() === raw.toLowerCase()))
+    if (raw && !items.some(i => khoaTen(i.name) === khoaTen(raw)) && !sel.some(s => khoaTen(s) === khoaTen(raw)))
       items.push({ name: raw, free: true });
     active = Math.max(0, Math.min(active, items.length - 1));
     let html = '', grp = '';
@@ -3181,6 +3181,7 @@ $('#fProfile').addEventListener('submit', async e => {
       toast('Đã lưu thông tin cá nhân.'); return xong(true);
     }
     if ($('#dlgUsers').open) openUsers();
+    if (pfAdmin && pfUser.id !== me.id) reload();
     await openProfile(pfAdmin ? pfUser.id : null);   // nạp lại giá trị đã chuẩn hóa từ máy chủ
     await thongBao('Đã lưu thành công thông tin ' + (pfAdmin ? 'tài khoản ' + pfUser.username : 'cá nhân') + '.', 'ok');
   } catch(err) { await thongBao('Không thể lưu thông tin.\n' + err.message, 'loi'); }
@@ -4028,7 +4029,7 @@ $('#tkExcel').addEventListener('click', async () => {
   $('#tkBody').querySelectorAll('h4.tk-h').forEach(h => {
     const bang = h.nextElementSibling?.querySelector('table'); if (!bang) return;
     hang.push([[h.textContent.trim(), 1]]);
-    bang.querySelectorAll('tr').forEach((tr, i) => hang.push([...tr.cells].map(c => { const v = c.textContent.trim(); return [i && /^\d+$/.test(v) ? +v : v, i ? 3 : 2]; })));
+    bang.querySelectorAll('tr').forEach((tr, i) => hang.push([...tr.cells].map((c, ci) => { const v = c.textContent.trim(); return [i && ci > 0 && /^\d+$/.test(v) ? +v : v, i ? 3 : 2]; })));
     hang.push([]);
   });
   const col = i => String.fromCharCode(65 + i);
@@ -4761,9 +4762,10 @@ function capNhatBgSang(){
   if (cu && dich.some(u => u.fullname === cu)) selSang.value = cu;
   capNhatBgNut();
 }
+let bgBusy = false;
 function capNhatBgNut(){
   const nChon = document.querySelectorAll('#bgRows .bg-chk:checked').length;
-  const ok = !!($('#bgTu')?.value && $('#bgSang')?.value && khoaTen($('#bgTu').value) !== khoaTen($('#bgSang').value) && nChon > 0);
+  const ok = !bgBusy && !!($('#bgTu')?.value && $('#bgSang')?.value && khoaTen($('#bgTu').value) !== khoaTen($('#bgSang').value) && nChon > 0);
   const b = $('#bgSubmit'); if (b) b.disabled = !ok;
   const all = $('#bgChkAll'), rows = [...document.querySelectorAll('#bgRows .bg-chk')];
   if (all) { all.checked = rows.length > 0 && nChon === rows.length; all.indeterminate = nChon > 0 && nChon < rows.length; }
@@ -4837,11 +4839,17 @@ $('#bgChkAll')?.addEventListener('change', e => {
 });
 $('#bgRows')?.addEventListener('change', e => { if (e.target.classList?.contains('bg-chk')) capNhatBgNut(); });
 $('#bgSubmit')?.addEventListener('click', async () => {
+  if (bgBusy) return;
   const tu = $('#bgTu').value, sang = $('#bgSang').value, ghiChu = $('#bgGhiChu').value.trim();
   const docIds = [...document.querySelectorAll('#bgRows .bg-chk:checked')].map(cb => +cb.dataset.id);
   if (!tu || !sang || !docIds.length) return;
   if (!await hoiXacNhan(`Bàn giao ${docIds.length} văn bản từ "${tu}" sang "${sang}"?`, 'Thực hiện bàn giao', 'Hủy')) return;
-  const btn = $('#bgSubmit'); btn.disabled = true;
+  bgBusy = true;
+  const khoaCtrls = b => {
+    ['#bgTu', '#bgSang', '#bgChkAll', '#bgGhiChu'].forEach(s => { const el = $(s); if (el) el.disabled = b; });
+    document.querySelectorAll('#bgRows .bg-chk').forEach(cb => { cb.disabled = b; });
+  };
+  khoaCtrls(true); capNhatBgNut();
   try {
     const res = await api('POST', '/api/ban-giao', { tu, sang, docIds, ghiChu });
     const boQua = res.boQuaChoYKien ? ` (bỏ qua ${res.boQuaChoYKien} văn bản chờ ý kiến)` : '';
@@ -4850,7 +4858,8 @@ $('#bgSubmit')?.addEventListener('click', async () => {
     await taiBanGiao();
   } catch (err) {
     await thongBao(err.message, 'loi', 'Bàn giao công việc');
-    capNhatBgNut();
+  } finally {
+    bgBusy = false; khoaCtrls(false); capNhatBgNut();
   }
 });
 /* ---------- Đợt 3: Danh mục gợi ý chuẩn hóa, Ý kiến chỉ đạo mẫu & Bộ lọc lưu sẵn ---------- */
