@@ -133,7 +133,7 @@
     padding:var(--col-pad-y) var(--col-pad-x);letter-spacing:var(--col-letter);line-height:var(--col-line)}
   #docTable th{border-bottom:2px solid var(--line);letter-spacing:var(--th-letter)}
   /* Các cột (trừ Trích yếu) giữ đủ rộng để không cắt chữ ở 150% DPI & di động (bảng cuộn ngang mượt trong .tablewrap) */
-  #docTable{width:100%;min-width:1280px}
+  #docTable{width:100%;min-width:1350px}
   /* Phương án B (QA-14): nút Vào sổ văn bản nằm gọn trên thanh công cụ đầu bảng, không bao giờ che nút Xem */
   .chedo-bar #btnAdd{margin-right:auto;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.14)}
   .chedo-bar #btnAdd:hover{background:#ffc766}
@@ -1230,7 +1230,7 @@ let hlHanhDong = '', bgNames = [], bgDs = [];
 const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
 const dsLanhDao = () => names.filter(n => n.role === 'lanhdao');
 // Giống DUOI_CAM trong Server.cs
-const DUOI_CAM = /\.(exe|com|bat|cmd|msi|scr|pif|vbs|vbe|js|jse|wsf|wsh|ps1|hta|lnk|cpl|reg|jar|dll|msc|chm|application|msp|url|appref-ms|xll|msix|msixbundle|appx|appxbundle|appinstaller|scf|wsc|sct|mst|inf|settingcontent-ms|library-ms|docm|xlsm|pptm|iso|img|vhd|vhdx|jnlp|search-ms|psm1|psd1|ps1xml)[.\s]*$/i;
+const DUOI_CAM = /\.(exe|com|bat|cmd|msi|scr|pif|vbs|vbe|vb|js|jse|ws|wsf|wsh|ps1|hta|lnk|cpl|reg|jar|dll|msc|chm|application|msp|url|appref-ms|xll|msix|msixbundle|appx|appxbundle|appinstaller|scf|wsc|sct|mst|inf|settingcontent-ms|library-ms|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppsm|ppam|sldm|iso|img|vhd|vhdx|jnlp|search-ms|psm1|psd1|ps1xml)[.\s]*$/i;
 const $ = s => document.querySelector(s);
 
 /* ---------- Tiện ích ---------- */
@@ -2017,10 +2017,9 @@ document.addEventListener('keydown', e => {
 });
 // F5, đóng cửa sổ phần mềm: trình duyệt tự hỏi
 window.addEventListener('beforeunload', e => { if (formDoDang() || dangNhapTep) { e.preventDefault(); e.returnValue = 'Nội dung đang nhập chưa lưu'; } });
-let formSeq = 0;
 async function openForm(id){
   if (!await hoiBoForm()) return;
-  const myFormSeq = ++formSeq;
+  const myFormSeq = openForm._seq = (openForm._seq || 0) + 1;
   frm.querySelectorAll('option[data-tam]').forEach(o => o.remove());
   frm.querySelectorAll('.pdf-goiy').forEach(x => x.classList.remove('pdf-goiy'));
   if (typeof pdfGoiYSeq !== 'undefined') pdfGoiYSeq++;
@@ -2046,7 +2045,7 @@ async function openForm(id){
         o.dataset.tam = '1'; s.append(o); s.value = editing[s.name];
       }
   } catch(e) { return toast(e.message, true); }
-  if (myFormSeq !== formSeq || !me) return;
+  if (myFormSeq !== openForm._seq || !me) return;
   $('#frmTitle').innerHTML = editing ? iconHtml('pencil') + esc(`Văn bản đến số: ${editing.soDen}/${editing.nam}`) : iconHtml('file-plus') + 'Vào sổ văn bản đến:';
   const khoa = truongKhoa(editing), trinh = laVanThu() && khoa.includes('nguoiXL');
   $('#frmNhap').hidden = !!editing || !laVanThu();
