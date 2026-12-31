@@ -77,7 +77,8 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     dich = new URL(dau, location.origin);
     const rawPath = dich.pathname;
     const dec = decodeURIComponent(rawPath);
-    hopLe = dich.origin === location.origin
+    hopLe = dich.protocol === location.protocol
+      && dich.origin === location.origin
       && !/%2f|%5c|%25/i.test(rawPath)
       && !/^\/khung(\/|$)/i.test(rawPath)
       && !/^\/khung(\/|$)/i.test(dec);
@@ -151,6 +152,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     const so = document.getElementById('chuongSo'), cl = document.getElementById('chuongList');
     if (so) { so.hidden = true; so.textContent = ''; }
     if (cl) { cl.hidden = true; cl.innerHTML = ''; }
+    document.getElementById('btnChuong')?.setAttribute('aria-expanded', 'false');
   }
   async function dungMenu() {
     const seq = ++menuSeq, truoc = user && user.username;
@@ -277,6 +279,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     const btn = document.getElementById('btnChuong'), list = document.getElementById('chuongList');
     btn.onclick = e => {
       e.stopPropagation(); dongMenu('chuongList'); list.hidden = !list.hidden;
+      btn.setAttribute('aria-expanded', String(!list.hidden));
       const z = parseFloat(document.documentElement.style.zoom) || 1;
       list.style.setProperty('--tb-top', (btn.getBoundingClientRect().bottom / z + 6) + 'px');   // màn hình hẹp: bảng chuông đặt ngay dưới nút (xem theme.css)
       if (!list.hidden) taiChuong();
@@ -285,13 +288,13 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
       e.stopPropagation();
       if (e.target.closest('#tbXemCu')) { tbXemCu = !tbXemCu; return taiChuong(); }
       if (e.target.closest('#tbDaDoc')) {
-        list.hidden = true;
+        list.hidden = true; btn.setAttribute('aria-expanded', 'false');
         try { const r = await fetch('/api/thong-bao/da-doc', { method: 'POST', headers: { 'X-VBD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ luc: tbLucDs }) }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Lỗi ' + r.status); }
         catch (err) { return thongBao('Chưa đánh dấu đã đọc được.\n' + err.message, 'loi', 'Thông báo'); }
         return taiChuong();
       }
       const m = e.target.closest('[data-doc]'); if (!m) return;
-      list.hidden = true;
+      list.hidden = true; btn.setAttribute('aria-expanded', 'false');
       if (user && user.doiMk) return;
       let w, path = '';
       try { w = cuaSoCon(); path = w.location.pathname; } catch (err) {}
@@ -315,6 +318,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     if (m === 'logout') {
       if (!await roiForm()) return;
       try { await VbdTheme.luuNgay(); await fetch('/api/logout', { method: 'POST', headers: { 'X-VBD': '1' } }); } catch (e) {}
+      try { for (let i = sessionStorage.length - 1; i >= 0; i--) { const k = sessionStorage.key(i); if (k && k.startsWith('qlvb-yk:')) sessionStorage.removeItem(k); } } catch (e) {}
       menuSeq++; user = null; datLaiChuong();
       moDi(); fr.src = '/'; return;
     }

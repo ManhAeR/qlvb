@@ -70,7 +70,7 @@
   .ico.sort-ico{width:16px;height:16px;vertical-align:-3px;margin:0 0 0 4px}
   /* Thanh tìm kiếm: các ô chọn (năm, loại, trạng thái, độ khẩn) hiện đủ chữ, không co; thiếu chỗ thì ô tìm kiếm co lại, rồi mới xuống hàng */
   .filters .isel{flex:0 0 auto}
-  .isel-list{position:fixed;z-index:1000;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 6px 18px rgba(0,0,0,.18);padding:4px;white-space:nowrap;overflow-y:auto;color:var(--text);font-size:calc(var(--fs,15px)*1)}
+  .isel-list{position:fixed;z-index:1000;max-width:calc(100vw - 16px);background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 6px 18px rgba(0,0,0,.18);padding:4px;white-space:nowrap;overflow-x:auto;overflow-y:auto;color:var(--text);font-size:calc(var(--fs,15px)*1)}
   .isel-list button{display:flex;align-items:center;width:100%;border:none;background:none;padding:6px 10px;text-align:left;border-radius:var(--radius);color:var(--text)}
   .isel-list button:hover,.isel-list button:focus{background:var(--pri-soft);outline:none}
   .isel-list button.on{font-weight:600;background:var(--pri-soft)}
@@ -132,8 +132,8 @@
   #docTable th,#docTable td{text-align:center;vertical-align:middle;border:1px solid var(--line);
     padding:var(--col-pad-y) var(--col-pad-x);letter-spacing:var(--col-letter);line-height:var(--col-line)}
   #docTable th{border-bottom:2px solid var(--line);letter-spacing:var(--th-letter)}
-  /* Các cột (trừ Trích yếu) giữ đủ rộng để không cắt chữ ở 150% DPI & di động (bảng cuộn ngang mượt trong .tablewrap) */
-  #docTable{width:100%;min-width:1350px}
+  /* Độ rộng các cột do coCotBang() tính theo nội dung; khi khung hẹp/150% DPI, chiaCot() giữ tỉ lệ tối thiểu 0.85 để cuộn ngang mượt trong .tablewrap */
+  #docTable{width:100%}
   /* Phương án B (QA-14): nút Vào sổ văn bản nằm gọn trên thanh công cụ đầu bảng, không bao giờ che nút Xem */
   .chedo-bar #btnAdd{margin-right:auto;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.14)}
   .chedo-bar #btnAdd:hover{background:#ffc766}
@@ -193,7 +193,7 @@
     #docTable :is(th,td):nth-child(10){--w:58px}  #docTable :is(th,td):nth-child(11){--w:var(--w11,110px)}
     #docTable :is(th,td):nth-child(12){--w:var(--w12,100px)}
     /* Chế độ đo (bật / tắt ngay trong JS, không hiện ra): mỗi cột co về bề rộng nhỏ nhất mà nội dung không bị cắt */
-    #docTable.do-cot{width:1px!important}
+    #docTable.do-cot{width:1px!important;min-width:0!important}
     #docTable.do-cot :is(th,td){width:auto!important;min-width:0!important;max-width:none!important}
     #docTable.do-cot :is(th,td):nth-child(8){display:none}
     #docTable.do-cot td .badge,#docTable.do-cot td .dl{max-width:none!important}
@@ -1470,7 +1470,7 @@ async function api(method, url, body, raw){
   catch { throw new Error('Không kết nối được máy chủ. Kiểm tra máy chủ còn chạy và mạng nội bộ.'); }
   let j = null; try { j = await res.json(); } catch {}
   // Hết phiên: đóng các hộp thoại đang mở, bỏ bộ lọc của phiên trước; form đang nhập dở thì để nguyên phía sau cửa sổ đăng nhập (xem enter)
-  if (res.status === 401 && me) { chuForm = formDoDang() ? me.username : ''; me = null; data = []; document.querySelectorAll('dialog[open]').forEach(d => { if (!chuForm || d.id !== 'dlgForm') d.close(); }); xoaLoc(); showView('vLogin'); toast('Phiên làm việc đã hết hạn, vui lòng đăng nhập lại.', true); }
+  if (res.status === 401 && me) { chuForm = formDoDang() ? me.username : ''; me = null; data = []; xoaNhapYKien(); document.querySelectorAll('dialog[open]').forEach(d => { if (!chuForm || d.id !== 'dlgForm') d.close(); }); xoaLoc(); showView('vLogin'); toast('Phiên làm việc đã hết hạn, vui lòng đăng nhập lại.', true); }
   if (!res.ok) throw Object.assign(new Error(j?.error || ('Lỗi ' + res.status)), { status: res.status });
   return j;
 }
@@ -1507,6 +1507,8 @@ async function enter(user){
   if ($('#dlgForm').open && user.username !== chuForm) $('#dlgForm').close();   // người khác đăng nhập: không thấy nội dung của người trước
   pwBatBuoc = pfBatBuoc = null; $('#dlgPw').classList.remove('bat-buoc');   // hết phiên lúc đang bắt đổi mật khẩu: không giữ sang lần đăng nhập này
   if (user.username !== nguoiTruoc) {
+    document.querySelectorAll('dialog[open]').forEach(d => { if (d.id !== 'dlgForm') d.close(); });
+    xoaNhapYKien(); xoaLoc();
     nhapDs = nhapTk = []; ghimIds = new Set(); ghimSeq++; ghimDangGui.clear(); viewBackStack = [];
     cheDoXem = 'so'; lichCheDo = 'thang'; lichMoc = new Date();
     chonNhieu = false; chonIds.clear(); bgSeq++; bgOpenSeq++; bgDs = [];
@@ -1531,6 +1533,7 @@ async function enter(user){
   if ($('#fTrinhToi')) $('#fTrinhToi').checked = false;
   if ($('#lblTrinhToi')) $('#lblTrinhToi').hidden = true;
   $('#fTT option[value="__chuaGiao"]').hidden = me.role === 'canbo';   // cán bộ chỉ thấy văn bản đã giao cho mình
+  if (me.role === 'canbo' && $('#fTT').value === '__chuaGiao') $('#fTT').value = '';
   $('#scopeNote').hidden = me.role !== 'canbo';
   $('#scopeNote').innerHTML = `Bạn đang xem các văn bản được giao cho <b>${esc(me.fullname)}</b>.`;
   document.querySelectorAll('.nv').forEach(b => b.hidden = !laVanThu());
@@ -1643,15 +1646,24 @@ setInterval(async () => {
   try { meRes = await api('GET', '/api/me'); } catch { return; }
   if (seq !== reloadSeq || !me || me.username !== curUser) return;
   if (!meRes || !meRes.user) {
-    chuForm = formDoDang() ? me.username : ''; me = null; data = [];
+    chuForm = formDoDang() ? me.username : ''; me = null; data = []; xoaNhapYKien();
     document.querySelectorAll('dialog[open]').forEach(d => { if (!chuForm || d.id !== 'dlgForm') d.close(); });
     xoaLoc(); showView('vLogin'); toast('Phiên làm việc đã kết thúc ở thẻ khác, vui lòng đăng nhập lại.', true);
     return;
   }
   if (String(meRes.user.username || '').toLowerCase() !== curUser.toLowerCase()) {
     if (!formDoDang()) { await enter(meRes.user); toast('Phiên làm việc đã chuyển sang tài khoản ' + meRes.user.fullname + '.'); }
-    else { chuForm = me.username; me = null; data = []; xoaLoc(); showView('vLogin'); toast('Tài khoản đã đổi ở thẻ khác, vui lòng đăng nhập lại.', true); }
+    else { chuForm = me.username; me = null; data = []; xoaNhapYKien(); xoaLoc(); showView('vLogin'); toast('Tài khoản đã đổi ở thẻ khác, vui lòng đăng nhập lại.', true); }
     return;
+  }
+  if (meRes.user.role !== me.role) {
+    await enter(meRes.user); toast('Vai trò tài khoản của bạn vừa được quản trị viên cập nhật.');
+    return;
+  }
+  if (meRes.user.fullname !== me.fullname) {
+    me.fullname = meRes.user.fullname;
+    $('#scopeNote').innerHTML = `Bạn đang xem các văn bản được giao cho <b>${esc(me.fullname)}</b>.`;
+    if (window.capNhatTieuDe) capNhatTieuDe();
   }
   if (document.querySelector('dialog[open]')) return;
   let moi, gh;
@@ -1688,10 +1700,9 @@ async function reload(){
     if (seq !== reloadSeq) return false;
     if (meRes && (!meRes.user || meRes.user.username !== curUser || meRes.user.role !== curRole)) {
       if (meRes.user) {
-        try { if (window.parent && window.parent !== window && window.parent.capNhatMenuKhung) window.parent.capNhatMenuKhung(); } catch {}
         await enter(meRes.user);
       } else {
-        me = null; location.reload();
+        xoaNhapYKien(); me = null; location.reload();
       }
       return true;
     }
@@ -2188,7 +2199,7 @@ async function docGoiYPdf(file, btn){
     } catch { throw new Error('Không kết nối được máy chủ khi đọc tệp PDF.'); }
     let j = null; try { j = await res.json(); } catch {}
     if (res.status === 401 && me) {
-      chuForm = formDoDang() ? me.username : ''; me = null; data = [];
+      chuForm = formDoDang() ? me.username : ''; me = null; data = []; xoaNhapYKien();
       document.querySelectorAll('dialog[open]').forEach(d => { if (!chuForm || d.id !== 'dlgForm') d.close(); });
       xoaLoc(); showView('vLogin'); toast('Phiên làm việc đã hết hạn, vui lòng đăng nhập lại.', true);
       return;
@@ -2467,7 +2478,9 @@ frm.addEventListener('change', e => {
 
 frm.addEventListener('change', async e => {
   if (e.target.name === 'ngayDen' && !editing && e.target.value) {
+    const seq = (e.target._soSeq = (e.target._soSeq || 0) + 1);
     let so; try { so = (await api('GET', '/api/docs/next?nam=' + e.target.value.slice(0,4))).soDen; } catch { return; }
+    if (seq !== e.target._soSeq) return;
     if (!editing && (!frm.soDen.value || frm.soDen.value === soGoiY)) frm.soDen.value = soGoiY = String(so);
   }
 });
@@ -2548,7 +2561,7 @@ frm.addEventListener('submit', async e => {
     await reload();
     await thongBao(sua ? `Đã lưu thành công văn bản đến số ${saved.soDen}/${saved.nam}.` : `Đã lưu thành công: vào sổ văn bản đến số ${saved.soDen}/${saved.nam}.` + (saved.trinhLuc ? '\nVăn bản đã được trình lãnh đạo cho ý kiến.' : ''), 'ok');
   } catch(err) {
-    if (err.status === 409 && sua && !saved && !moiMo()) {
+    if (err.status === 409 && /vừa được .* sửa/i.test(err.message || '') && sua && !saved && !moiMo()) {
       reload();
       if (await hoiXacNhan(err.message + '\n\nBạn có muốn tải lại phiên bản mới nhất của văn bản này vào biểu mẫu không? (Nội dung đang sửa chưa lưu sẽ bị bỏ qua)', 'Tải bản mới', 'Giữ để chép lại')) {
         frmGoc = chupForm();
@@ -2631,7 +2644,7 @@ async function openView(id, opts){
       + (xem.length ? 'Đã xem: ' + xem.map(x => `${esc(x.fullname)} (${esc(fmtStamp(x.at))})`).join('; ') + '. ' : '')
       + (chua.length ? `<span class="chua">Chưa xem: ${chua.map(x => esc(x.fullname)).join(', ')}.</span>` : '') + '</div>');
   }
-  ganYKien(r.id);
+  ganYKien(r.id, laMat(r.doMat));
   $('#btnViewBack')?.addEventListener('click', async () => {
     const btn = $('#btnViewBack'), prev = viewBackStack[viewBackStack.length - 1];
     if (!prev || btn.disabled) return;
@@ -2908,12 +2921,12 @@ function chiaCot(){
   const giu = w1 + w13 + 1;                   // STT + Thao tác + viền: không co giãn
   if (!cotRong) {
     [...COT_DO, 8].forEach(c => t.style.removeProperty('--w' + c));
-    t.style.setProperty('--k', Math.max(0.3, (W - giu) / (1458 - giu)));
+    t.style.setProperty('--k', Math.min(1, Math.max(0.85, (W - giu) / (1458 - giu))));
     return 1;
   }
-  // Trích yếu lấy phần còn lại; xuống dưới TRICH_MIN thì mọi cột (trừ STT, Thao tác) co cùng tỷ lệ k
+  // Trích yếu lấy phần còn lại; xuống dưới TRICH_MIN thì mọi cột (trừ STT, Thao tác) co cùng tỷ lệ k (tối thiểu 0.85, hẹp hơn thì cuộn ngang mượt trong .tablewrap)
   const O = COT_DO.reduce((s, c) => s + cotRong[c], 0), trich = W - giu - O;
-  const k = trich >= TRICH_MIN ? 1 : Math.max(0.3, (W - giu) / (O + TRICH_MIN));
+  const k = trich >= TRICH_MIN ? 1 : Math.max(0.85, (W - giu) / (O + TRICH_MIN));
   COT_DO.forEach(c => t.style.setProperty('--w' + c, cotRong[c] + 'px'));
   t.style.setProperty('--w8', Math.max(trich, TRICH_MIN) + 'px');
   t.style.setProperty('--k', k);
@@ -3088,8 +3101,10 @@ $('#pfThoat').addEventListener('click', async () => {
   xong?.(false);
 });
 async function openProfile(uid){
+  const seq = (openProfile._seq = (openProfile._seq || 0) + 1);
   let u;
   try { u = await api('GET', uid ? '/api/users/' + uid : '/api/profile'); } catch(e) { return toast(e.message, true); }
+  if (seq !== openProfile._seq) return;
   pfUser = u; pfAdmin = !!uid;
   const f = $('#fProfile'), dlg = $('#dlgProfile');
   dlg.classList.toggle('bat-buoc', !!pfBatBuoc); $('#pfLanDau').hidden = !pfBatBuoc;
@@ -3148,6 +3163,7 @@ $('#pfDel').addEventListener('click', async () => {
     $('#dlgProfile').close();
     toast('Đã xóa tài khoản ' + u.username);
     if ($('#dlgUsers').open) openUsers();
+    reload();
   } catch(err) { toast(err.message, true); }
 });
 // Hai ô "Đang hoạt động" / "Khóa tài khoản" luôn ngược nhau: tích ô này thì bỏ tích ô kia
@@ -3309,7 +3325,10 @@ async function taiLog(){
   }
   const tu = $('#logTu').value, den = $('#logDen').value;
   if (tu && den && tu > den) return toast('Khoảng ngày Nhật ký không hợp lệ (“Từ ngày” phải nhỏ hơn hoặc bằng “Đến ngày”).', true);
-  logData = await api('GET', '/api/log?tu=' + encodeURIComponent(tu) + '&den=' + encodeURIComponent(den));
+  const seq = (taiLog._seq = (taiLog._seq || 0) + 1);
+  const rows = await api('GET', '/api/log?tu=' + encodeURIComponent(tu) + '&den=' + encodeURIComponent(den));
+  if (seq !== taiLog._seq) return;
+  logData = rows;
   logPage = 1; renderLog();
 }
 ['#logTu', '#logDen'].forEach(k => $(k).addEventListener('change', () => taiLog().catch(e => toast(e.message, true))));
@@ -3629,15 +3648,24 @@ function veYKien(list, o){
     + (me.role === 'admin' || String(y.username).toLowerCase() === toi ? `<button type="button" class="yk-xoa" data-yk="${y.id}" title="Xóa ý kiến" aria-label="Xóa ý kiến">${iconHtml('trash-2')}</button>` : '')
     + `</div><div class="yk-nd">${esc(y.noiDung)}</div></div>`).join('') || 'Chưa có ý kiến nào.';
 }
-function ganYKien(id){
+function xoaNhapYKien(){
+  try {
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith('qlvb-yk:')) sessionStorage.removeItem(k);
+    }
+  } catch {}
+}
+function ganYKien(id, mat){
   // giữ đúng các ô của văn bản này: kết quả về trễ, lúc đã mở văn bản khác, không ghi vào văn bản đó
   const oYk = $('#ykList'), oLs = $('#lsList'), hop = $('#lsBox');
   let lsDaTai = false;
-  // Ý kiến đang gõ dở: giữ theo tài khoản + văn bản (đóng, mở văn bản khác rồi quay lại vẫn còn); đóng cửa sổ phần mềm thì mất
+  // Ý kiến đang gõ dở: giữ theo tài khoản + văn bản thường (không lưu bản nháp vào sessionStorage cho văn bản Mật)
   const oGo = $('#ykText'), khoa = `qlvb-yk:${me.username}:${id}`;
-  try { oGo.value = sessionStorage.getItem(khoa) || ''; } catch {}
+  if (mat) { try { sessionStorage.removeItem(khoa); } catch {} oGo.value = ''; }
+  else { try { oGo.value = sessionStorage.getItem(khoa) || ''; } catch {} }
   VbdTheme.gianO(oGo);
-  oGo.oninput = () => { try { oGo.value ? sessionStorage.setItem(khoa, oGo.value) : sessionStorage.removeItem(khoa); } catch {} };
+  oGo.oninput = () => { if (mat) return; try { oGo.value ? sessionStorage.setItem(khoa, oGo.value) : sessionStorage.removeItem(khoa); } catch {} };
   const ykMoi = ds => { veYKien(ds, oYk); lsDaTai = false; hop.ontoggle(); };   // lịch sử đang mở thì tải lại luôn
   api('GET', `/api/docs/${id}/y-kien`).then(ds => veYKien(ds, oYk)).catch(e => { oYk.textContent = e.message; });
   const nut = $('#ykGui'), gui = async () => {
@@ -4312,21 +4340,30 @@ function doiChieu(ds, tim){
 // dòng đó và các dòng sau vẫn nhập tiếp được khi bấm lại
 // Lần nhập trước dừng giữa chừng: mở lại thì giữ nguyên bảng để nhập tiếp, khỏi chọn lại tệp (chọn lại dễ nhập trùng)
 const dangDo = ds => ds.some(d => !d.xong && !d.loi.length && d.kq);
-async function chayNhap(ds, btn, chu, gui){
+async function chayNhap(ds, btn, chu, gui, dlg){
   let ok = 0;
+  const khoaNut = dlg ? [...dlg.querySelectorAll('#nhapChon,#nhapMau,#nhapTkChon,#nhapTkMau,[data-close]')] : [];
+  if (dlg) dlg.dataset.busy = '1';
+  khoaNut.forEach(b => b.disabled = true);
   dangNhapTep++;
-  for (const [i, d] of ds.entries()) {
-    btn.textContent = `${chu} ${i + 1}/${ds.length}…`;
-    try { d.kq = await gui(d); d.xong = true; ok++; }
-    catch (e) {
-      if (e.status && e.status < 500 && e.status !== 401) { d.loi = [e.message]; continue; }
-      d.kq = 'Chưa nhập được: ' + e.message;
-      if (!e.status || e.status === 401) { d.chuaRo = !e.status; break; }
+  try {
+    for (const [i, d] of ds.entries()) {
+      btn.textContent = `${chu} ${i + 1}/${ds.length}…`;
+      try { d.kq = await gui(d); d.xong = true; ok++; }
+      catch (e) {
+        if (e.status && e.status < 500 && e.status !== 401) { d.loi = [e.message]; continue; }
+        d.kq = 'Chưa nhập được: ' + e.message;
+        if (!e.status || e.status === 401) { d.chuaRo = !e.status; break; }
+      }
     }
+  } finally {
+    dangNhapTep--;
+    if (dlg) delete dlg.dataset.busy;
+    khoaNut.forEach(b => b.disabled = false);
   }
-  dangNhapTep--;
   return ok;
 }
+['#dlgNhap', '#dlgNhapTk'].forEach(s => $(s)?.addEventListener('cancel', e => { if (e.currentTarget.dataset.busy) e.preventDefault(); }));
 function veNhap(){
   const hop = nhapDs.filter(d => !d.loi.length && !d.xong).length, loi = nhapDs.filter(d => d.loi.length).length, xong = nhapDs.filter(d => d.xong).length;
   $('#nhapXem').innerHTML = `<p><b>${nhapDs.length}</b> dòng văn bản · <b>${hop}</b> dòng sẽ nhập${loi ? ` · <span style="color:var(--bad)"><b>${loi}</b> dòng lỗi (không nhập)</span>` : ''}${xong ? ` · <span style="color:var(--ok)"><b>${xong}</b> đã nhập</span>` : ''}</p>`
@@ -4361,7 +4398,7 @@ $('#nhapChay').addEventListener('click', async () => {
   const trung = ds.filter(d => d.trung).length;
   if (!ds.length || !await hoiXacNhan(`Nhập ${ds.length} văn bản vào sổ văn bản đến?` + (trung ? `\n\n⚠ Có ${trung} văn bản có thể ĐÃ ĐƯỢC VÀO SỔ hoặc bị lặp trong tệp (xem cột "Kiểm tra").` : ''), 'Nhập', 'Không')) return;
   const btn = $('#nhapChay'); btn.disabled = true;
-  const ok = await chayNhap(ds, btn, 'Đang nhập', async d => { const r = await nhapMot(d); d.v.soDen = r.soDen; return `Đã nhập: số đến ${r.soDen}/${r.nam}`; });
+  const ok = await chayNhap(ds, btn, 'Đang nhập', async d => { const r = await nhapMot(d); d.v.soDen = r.soDen; return `Đã nhập: số đến ${r.soDen}/${r.nam}`; }, $('#dlgNhap'));
   veNhap(); await reload();
   const loi = ds.filter(d => d.loi.length).length, con = ds.length - ok - loi;
   thongBao(`Đã nhập ${ok} văn bản vào sổ.` + (loi ? `\n${loi} văn bản không nhập được (xem cột "Kiểm tra" trong bảng).` : '')
@@ -4504,7 +4541,7 @@ $('#nhapTkChay').addEventListener('click', async () => {
   const ds = nhapTk.filter(d => !d.loi.length && !d.xong);
   if (!ds.length || !await hoiXacNhan(`Tạo ${ds.length} tài khoản? Mật khẩu ban đầu của các tài khoản này là ${NHAP_TK_MK}.`, 'Tạo', 'Không')) return;
   const btn = $('#nhapTkChay'); btn.disabled = true;
-  const ok = await chayNhap(ds, btn, 'Đang tạo', async d => { await api('POST', '/api/users', d.v); return 'Đã tạo'; });
+  const ok = await chayNhap(ds, btn, 'Đang tạo', async d => { await api('POST', '/api/users', d.v); return 'Đã tạo'; }, $('#dlgNhapTk'));
   veNhapTk(); await openUsers(1);
   const loi = ds.filter(d => d.loi.length).length, con = ds.length - ok - loi;
   thongBao(dam(`Đã tạo **${ok}** tài khoản (mật khẩu ban đầu: **${NHAP_TK_MK}**).`
@@ -4546,6 +4583,7 @@ async function chayMenu(m){
     if (m === 'thongke') moThongKe();
     if (m === 'logout') {
       await VbdTheme.luuNgay(); await api('POST', '/api/logout');
+      xoaNhapYKien();
       me = null; data = []; chonNhieu = false; chonIds.clear(); bgSeq++; bgOpenSeq++; bgDs = []; tkSeq++; tkNamesAll = null; inbgOpenSeq++; inbgDungChon = false;
       pdfGoiYSeq++; pdfDaTuDoc = false; pdfDangDoc = false;
       dmSeq++; dmOpenSeq++; dmLoaded = false; danhMuc = { chuan: { coQuan: [], nguoiKy: [], yKienMau: [] }, lichSu: { coQuan: [], nguoiKy: [] } };
@@ -4698,6 +4736,7 @@ $('#barHangLoat')?.addEventListener('click', e => {
 });
 async function openHangLoat(hanhDong){
   if (!chonIds.size) return toast('Chưa chọn văn bản nào.', true);
+  const seq = (openHangLoat._seq = (openHangLoat._seq || 0) + 1);
   hlHanhDong = hanhDong;
   const f = $('#fHangLoat');
   f.reset();
@@ -4721,6 +4760,7 @@ async function openHangLoat(hanhDong){
     : `Trình ${n} văn bản đã chọn cho lãnh đạo cho ý kiến.`) + phuSo;
   if (hanhDong === 'giao') {
     await loadNames().catch(() => {});
+    if (seq !== openHangLoat._seq) return;
     hlPicker.refreshTo();
     const khoaYk = coLanhDao() && me.role !== 'lanhdao';
     $('#hlYKienWrap').hidden = khoaYk;
@@ -4728,9 +4768,11 @@ async function openHangLoat(hanhDong){
     f.querySelector('input[name=cheDoNguoiXL][value=thay]').checked = true;
   } else if (hanhDong === 'hoSo' || hanhDong === 'luuHoSo') {
     await loadHoSo().catch(() => {});
+    if (seq !== openHangLoat._seq) return;
     $('#hlHoSoLbl').textContent = hanhDong === 'luuHoSo' ? 'Lưu hồ sơ số (tùy chọn):' : 'Lưu hồ sơ số:';
   } else if (hanhDong === 'trinh') {
     await loadNames().catch(() => {});
+    if (seq !== openHangLoat._seq) return;
     const lds = dsLanhDao();
     $('#hlTrinhCho').innerHTML = '<option value="">Tất cả lãnh đạo</option>' + lds.map(u => `<option value="${esc(u.username)}">${esc(u.fullname)}${u.username ? ` (@${esc(u.username)})` : ''}</option>`).join('');
     $('#hlSecTrinh').hidden = lds.length < 2;
