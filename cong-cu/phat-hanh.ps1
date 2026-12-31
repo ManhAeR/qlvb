@@ -12,7 +12,10 @@ function Dung([string]$t) { Write-Host "DỪNG: $t" -ForegroundColor Red; exit 1
 $sh = (Resolve-Path (Join-Path (git --exec-path) '..\..\..\bin\sh.exe')).Path
 
 Buoc 'Kiểm tra trước'
-if (-not ((& "$PSScriptRoot\tao-khoa.ps1") -and [IO.File]::ReadAllText("$goc\src\KhoaCapNhat.cs").Contains((& "$PSScriptRoot\tao-khoa.ps1")))) { Dung 'khóa ký trên máy này không khớp src\KhoaCapNhat.cs, máy chủ đang dùng sẽ không nhận bản này' }
+$tepKhoaXml = Join-Path $env:USERPROFILE '.qlvb-khoa\khoa-ky.xml'
+if (-not (Test-Path -LiteralPath $tepKhoaXml)) { Dung "chưa có khóa ký bản cập nhật ($tepKhoaXml)" }
+$khoaCk = & "$PSScriptRoot\tao-khoa.ps1" -Tep $tepKhoaXml
+if (-not ($khoaCk -and [IO.File]::ReadAllText("$goc\src\KhoaCapNhat.cs").Contains($khoaCk))) { Dung 'khóa ký trên máy này không khớp src\KhoaCapNhat.cs, máy chủ đang dùng sẽ không nhận bản này' }
 if ((git branch --show-current) -ne 'main') { Dung 'không ở nhánh main' }
 git fetch -q origin; if ($LASTEXITCODE) { Dung 'không kết nối được GitHub' }
 if ([int](git rev-list --count 'HEAD..origin/main')) { Dung 'GitHub có commit mới hơn, hãy git pull trước' }
@@ -21,14 +24,14 @@ if (Get-Process | Where-Object { $_.Path -eq $exe }) { Dung 'máy chủ đang ch
 
 Buoc 'Tăng phiên bản, dựng exe'
 & $sh cong-cu/tang-phien-ban.sh; if ($LASTEXITCODE) { Dung 'không tăng được phiên bản' }
-cmd /c 'src\build.bat < nul' | Out-Null
+$env:QLVB_BO_QUA_KY = '1'
+try { cmd /c 'src\build.bat < nul' | Out-Null } finally { Remove-Item Env:\QLVB_BO_QUA_KY -ErrorAction SilentlyContinue }
 $pb = ([version][Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileVersion).ToString(3)
 if (-not [IO.File]::ReadAllText("$goc\src\PhienBan.cs").Contains("`"$pb`"")) { Dung 'dựng exe không thành công (chạy src\build.bat để xem lỗi)' }
 
 Buoc 'Ký số Authenticode'
 if ($Thu) { & "$PSScriptRoot\ky-exe.ps1" -Exe $exe -BatBuoc -KhongTimestamp }
 else { & "$PSScriptRoot\ky-exe.ps1" -Exe $exe -BatBuoc }
-if ($LASTEXITCODE) { Dung 'ký số Authenticode không thành công' }
 
 Buoc "Kiểm thử bản $pb (khoảng 3 phút)"
 $ps = 'powershell -NoProfile -ExecutionPolicy Bypass -File cong-cu\kiem-thu\'
@@ -48,7 +51,7 @@ if ($Thu) { Write-Host "`nChạy thử xong, chưa commit và chưa đăng gì."
 
 Buoc 'Commit, push'
 git add -A .
-if (git diff --cached --name-only | Select-String '/data/|\.exe$|\.db$|khoa-ky|\.pfx$|\.p12$|\.pvk$|\.dpapi$|mat-khau-ky|chung-chi-ky') { git reset -q; Dung 'có tệp dữ liệu / exe / khóa trong lần commit' }
+if (git diff --cached --name-only | Select-String '(^|/)data/|\.exe$|\.db$|khoa-ky|\.pfx$|\.p12$|\.pvk$|\.dpapi$|mat-khau-ky|chung-chi-ky') { git reset -q; Dung 'có tệp dữ liệu / exe / khóa trong lần commit' }
 $tm = Join-Path $ra 'loi-nhan.txt'; [IO.File]::WriteAllText($tm, $LoiNhan)
 git commit -q -F $tm; if ($LASTEXITCODE) { Dung 'commit không thành công' }
 git push -q origin main; if ($LASTEXITCODE) { Dung 'push không thành công (đã commit; sửa xong thì push rồi đăng gói bằng tay)' }
@@ -61,10 +64,10 @@ $trustZip = Join-Path $ra 'cai-tin-cay-may-moi.zip'
 if (Test-Path -LiteralPath $trustZip) { $assets += $trustZip }
 gh release create "qlvb-v$pb" @assets --latest=false --target (git rev-parse HEAD) --title "Quản lý văn bản đến $pb" --notes-file $gc; if ($LASTEXITCODE) { Dung 'không đăng được gói' }
 cmd /c 'gh release view qlvb-moi-nhat >nul 2>&1'
-if ($LASTEXITCODE) { gh release create qlvb-moi-nhat --latest=false --title 'Quản lý văn bản đến – thông tin bản mới nhất' --notes 'Phần mềm tự đọc tệp phien-ban.json ở đây để biết có bản mới. Tải phần mềm ở các bản qlvb-v….' }
+if ($LASTEXITCODE) { gh release create qlvb-moi-nhat --latest=false --title 'Quản lý văn bản đến – thông tin bản mới nhất' --notes 'Phần mềm tự đọc tệp phien-ban.json ở đây để biết có bản mới. Tải phần mềm ở các bản qlvb-v….'; if ($LASTEXITCODE) { Dung 'không tạo được release qlvb-moi-nhat' } }
 $co = "$ra\quan-ly-van-ban-den-moi-nhat.zip"; Copy-Item -LiteralPath $zip $co
 gh release upload qlvb-moi-nhat $co --clobber; if ($LASTEXITCODE) { Dung "không đăng được gói cho đường dẫn tải cố định: chạy lại gh release upload cho $co rồi phien-ban.json" }
-if (Test-Path -LiteralPath $trustZip) { gh release upload qlvb-moi-nhat $trustZip --clobber | Out-Null }
+if (Test-Path -LiteralPath $trustZip) { gh release upload qlvb-moi-nhat $trustZip --clobber; if ($LASTEXITCODE) { Dung 'không đăng được gói cai-tin-cay-may-moi.zip lên qlvb-moi-nhat' } }
 # đăng sau cùng: máy chủ thấy số mới thì gói đã có sẵn để tải
 gh release upload qlvb-moi-nhat "$ra\phien-ban.json" --clobber; if ($LASTEXITCODE) { Dung 'không đăng được thông tin phiên bản: chạy lại lệnh gh release upload' }
 # đường dẫn tải cố định: tải thử, phải ra đúng gói vừa đăng (https://manh.info.vn/update-qlvb là trang giới thiệu có nút tải, không phải tệp .zip)

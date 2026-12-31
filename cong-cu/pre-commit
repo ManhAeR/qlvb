@@ -1,4 +1,5 @@
 #!/bin/sh
 # Hook của git: chép tệp này vào .git/hooks/pre-commit (làm một lần trên mỗi máy tải kho mã về)
-f=quan-ly-van-ban-den/cong-cu/tang-phien-ban.sh
-[ ! -f $f ] || sh $f --hook
+for f in cong-cu/tang-phien-ban.sh quan-ly-van-ban-den/cong-cu/tang-phien-ban.sh; do
+  if [ -f "$f" ]; then sh "$f" --hook || exit $?; break; fi
+done

@@ -10,7 +10,7 @@ if errorlevel 1 (
   echo.
   echo BIEN DICH THAT BAI. Neu bao "dang duoc dung" thi hay tat may chu truoc: chuot phai bieu tuong o khay he thong, chon Tat may chu.
 ) else (
-  if exist "cong-cu\ky-exe.ps1" (
+  if not "%QLVB_BO_QUA_KY%"=="1" if exist "cong-cu\ky-exe.ps1" (
     powershell -NoProfile -ExecutionPolicy Bypass -File "cong-cu\ky-exe.ps1" -Exe "%TEN%"
     if errorlevel 1 echo CANH BAO: Ky so Authenticode khong thanh cong ^(xem thong bao loi o tren^).
   )
