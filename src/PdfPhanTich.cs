@@ -52,6 +52,7 @@ static class PdfPhanTich
 
     static readonly Regex RE_KHOANG_TRANG = new Regex(@"[ \t]+", RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_DAU_GACH_SO = new Regex(@"\s*/\s*", RegexOptions.None, HAN_REGEX);
+    static readonly Regex RE_DAU_GACH_NGANG = new Regex(@"\s*[-\u2013\u2014]\s*", RegexOptions.None, HAN_REGEX);
     static readonly Regex RE_SO = new Regex(
         @"(?i)(?:^|\s)(?:Số\s*[:\.]?|So\s*[:\.])\s*([0-9]{1,6}(?:\s*-\s*[A-Za-zÀ-ỹ0-9._]+)?(?:\s*/\s*[A-Za-zÀ-ỹ0-9\-\u2013\u2014._]+)+)",
         RegexOptions.None, HAN_REGEX);
@@ -142,7 +143,7 @@ static class PdfPhanTich
     {
         foreach (Match m in RE_SO.Matches(dau))
         {
-            string kq = RE_DAU_GACH_SO.Replace(m.Groups[1].Value.Trim(), "/").Replace('\u2013', '-').Replace('\u2014', '-').TrimEnd(',', ';', '.');
+            string kq = RE_DAU_GACH_NGANG.Replace(RE_DAU_GACH_SO.Replace(m.Groups[1].Value.Trim(), "/"), "-").TrimEnd(',', ';', '.');
             if (RE_NGAY_SO.IsMatch(kq) || RE_PHAN_SO.IsMatch(kq)) continue;
             return Cat(kq, 100);
         }
