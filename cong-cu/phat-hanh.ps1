@@ -71,7 +71,7 @@ if (Test-Path -LiteralPath $trustZip) { gh release upload qlvb-moi-nhat $trustZi
 # đăng sau cùng: máy chủ thấy số mới thì gói đã có sẵn để tải
 gh release upload qlvb-moi-nhat "$ra\phien-ban.json" --clobber; if ($LASTEXITCODE) { Dung 'không đăng được thông tin phiên bản: chạy lại lệnh gh release upload' }
 # đường dẫn tải cố định: tải thử, phải ra đúng gói vừa đăng (https://manh.info.vn/update-qlvb là trang giới thiệu có nút tải, không phải tệp .zip)
-$url = 'https://github.com/ManhAeR/cac-du-an-cua-toi/releases/download/qlvb-moi-nhat/quan-ly-van-ban-den-moi-nhat.zip'
+$url = 'https://github.com/ManhAeR/qlvb/releases/download/qlvb-moi-nhat/quan-ly-van-ban-den-moi-nhat.zip'
 $tai = "$ra\tai-thu.zip"; curl.exe -sfL -m 120 -o $tai $url
 if ($LASTEXITCODE -or (Get-FileHash -LiteralPath $tai).Hash -ne (Get-FileHash -LiteralPath $zip).Hash) { Write-Host "CHÚ Ý: $url chưa tải về đúng bản này" -ForegroundColor Yellow }
 # máy chủ chạy từ chính thư mục này: trang Giới thiệu đọc được lần cập nhật gần nhất, máy trạm lấy được exe mới
