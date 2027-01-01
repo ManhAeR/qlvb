@@ -1470,7 +1470,7 @@ async function api(method, url, body, raw){
   catch { throw new Error('Không kết nối được máy chủ. Kiểm tra máy chủ còn chạy và mạng nội bộ.'); }
   let j = null; try { j = await res.json(); } catch {}
   // Hết phiên: đóng các hộp thoại đang mở, bỏ bộ lọc của phiên trước; form đang nhập dở thì để nguyên phía sau cửa sổ đăng nhập (xem enter)
-  if (res.status === 401 && me) { chuForm = formDoDang() ? me.username : ''; me = null; data = []; xoaNhapYKien(); document.querySelectorAll('dialog[open]').forEach(d => { if (!chuForm || d.id !== 'dlgForm') d.close(); }); xoaLoc(); showView('vLogin'); toast('Phiên làm việc đã hết hạn, vui lòng đăng nhập lại.', true); }
+  if (res.status === 401 && me) { chuForm = formDoDang() ? me.username : ''; me = null; data = []; if (typeof xoaNhapYKien === 'function') xoaNhapYKien(); document.querySelectorAll('dialog[open]').forEach(d => { if (!chuForm || d.id !== 'dlgForm') d.close(); }); xoaLoc(); showView('vLogin'); toast('Phiên làm việc đã hết hạn, vui lòng đăng nhập lại.', true); }
   if (!res.ok) throw Object.assign(new Error(j?.error || ('Lỗi ' + res.status)), { status: res.status });
   return j;
 }
@@ -1508,7 +1508,8 @@ async function enter(user){
   pwBatBuoc = pfBatBuoc = null; $('#dlgPw').classList.remove('bat-buoc');   // hết phiên lúc đang bắt đổi mật khẩu: không giữ sang lần đăng nhập này
   if (user.username !== nguoiTruoc) {
     document.querySelectorAll('dialog[open]').forEach(d => { if (d.id !== 'dlgForm') d.close(); });
-    xoaNhapYKien(); xoaLoc();
+    if (typeof xoaNhapYKien === 'function') xoaNhapYKien();
+    xoaLoc();
     nhapDs = nhapTk = []; ghimIds = new Set(); ghimSeq++; ghimDangGui.clear(); viewBackStack = [];
     cheDoXem = 'so'; lichCheDo = 'thang'; lichMoc = new Date();
     chonNhieu = false; chonIds.clear(); bgSeq++; bgOpenSeq++; bgDs = [];
