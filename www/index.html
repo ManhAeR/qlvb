@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quản lý văn bản</title>
-<link rel="icon" href="/favicon.ico?v=4">
+<link rel="icon" href="/favicon.ico?v=5">
 <script src="/assets/theme.js"></script>
 <script src="/assets/lich-han.js"></script>
 <link rel="stylesheet" href="/assets/theme.css">
@@ -556,7 +556,7 @@
 <!-- ============ Thiết lập lần đầu ============ -->
 <div class="auth" id="vSetup" hidden>
   <form id="fSetup" class="stack">
-    <div class="auth-brand"><img src="/assets/logo.png?v=2" alt="Biểu trưng"><h2>Thiết lập lần đầu</h2><p>Tạo tài khoản <b>quản trị</b> để bắt đầu sử dụng hệ thống. Chỉ tạo được trên chính máy chủ.</p></div>
+    <div class="auth-brand"><img src="/assets/logo.png?v=3" alt="Biểu trưng"><h2>Thiết lập lần đầu</h2><p>Tạo tài khoản <b>quản trị</b> để bắt đầu sử dụng hệ thống. Chỉ tạo được trên chính máy chủ.</p></div>
     <label><span class="req">Họ và tên</span><input placeholder="Ví dụ: Nguyễn Văn A" name="fullname" required></label>
     <label><span class="req">Tên đăng nhập</span><input placeholder="Ví dụ: tkquantri" name="username" required pattern="[A-Za-z0-9._\-]{3,32}" title="3–32 ký tự: chữ không dấu, số, . _ -"></label>
     <label><span class="req">Mật khẩu (ít nhất 6 ký tự)</span><input name="password" type="password" minlength="6" required autocomplete="new-password"></label>
@@ -602,13 +602,11 @@
   </div>
   <div id="boLocBar" class="bl-bar" hidden></div>
 
-  <div class="chedo-bar">
+  <div class="chedo-bar" role="toolbar" aria-label="Thao tác danh sách và chế độ xem">
     <button type="button" id="btnAdd" class="light btn-add-bar">Vào sổ văn bản</button>
     <button type="button" id="btnChonNhieu" aria-pressed="false" hidden>Chọn nhiều</button>
-    <div class="chedo-seg" role="group" aria-label="Chế độ xem">
-      <button type="button" id="btnCheDoSo" class="on" aria-pressed="true">Sổ văn bản</button>
-      <button type="button" id="btnCheDoLich" aria-pressed="false">Lịch hạn</button>
-    </div>
+    <button type="button" id="btnCheDoSo" class="on" aria-pressed="true">Sổ văn bản</button>
+    <button type="button" id="btnCheDoLich" aria-pressed="false">Lịch hạn</button>
   </div>
 
   <div id="barHangLoat" class="hl-bar" hidden>
