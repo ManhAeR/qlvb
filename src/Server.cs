@@ -5259,7 +5259,8 @@ static class Launcher
         string sub = name == "msedge" ? "Edge" : name == "chrome" ? "Chrome" : name == "browser" ? "CocCoc" : name;
         string prof = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"QuanLyVanBan\" + sub);
         // --lang=vi: giao diện của trình duyệt trong cửa sổ app (hộp xác nhận, trình xem PDF, in...) bằng tiếng Việt
-        return "--user-data-dir=\"" + prof + "\" --no-first-run --lang=vi --app=" + url +
+        // --start-maximized: mở toàn màn hình dạng cửa sổ phóng to (Maximized, vẫn còn thanh tiêu đề và thanh tác vụ Windows, không phải F11 fullscreen)
+        return "--user-data-dir=\"" + prof + "\" --no-first-run --lang=vi --start-maximized --app=" + url +
                " --window-size=" + w + "," + h + " --window-position=" + x + "," + y;
     }
 
@@ -5544,6 +5545,8 @@ static class AppWindowIcon
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int nCmdShow);
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, int m, IntPtr w, IntPtr l, int flags, int ms, out IntPtr res);
     [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, out IPropStore ps);
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -5552,8 +5555,9 @@ static class AppWindowIcon
     [StructLayout(LayoutKind.Explicit)] struct PropVar { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; [FieldOffset(8)] public long pad1; [FieldOffset(16)] public long pad2; }
     [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVar v);
 
-    const int WM_GETICON = 0x7F, WM_SETICON = 0x80, SMTO_ABORTIFHUNG = 2;
+    const int WM_GETICON = 0x7F, WM_SETICON = 0x80, SMTO_ABORTIFHUNG = 2, SW_MAXIMIZE = 3;
     static System.Drawing.Icon big, small;   // giữ suốt đời tiến trình: cửa sổ trình duyệt dùng chung HICON này
+    static readonly HashSet<IntPtr> daPhongTo = new HashSet<IntPtr>();   // mỗi cửa sổ phần mềm chỉ phóng to tự động 1 lần lúc mới mở
 
     // Máy chủ: chạy nền suốt thời gian máy chủ bật
     public static void Start()
@@ -5584,6 +5588,7 @@ static class AppWindowIcon
             big = Tray.AppIcon(24 * dpi / 96); small = Tray.AppIcon(16 * dpi / 96);
         }
         int n = 0;
+        var seen = new HashSet<IntPtr>();
         EnumWindows((h, l) =>
         {
             if (!IsWindowVisible(h)) return true;
@@ -5593,6 +5598,10 @@ static class AppWindowIcon
             sb.Clear(); GetWindowText(h, sb, sb.Capacity);
             if (sb.ToString().IndexOf(Launcher.AppName, StringComparison.OrdinalIgnoreCase) < 0 || !IsAppWindow(h)) return true;
             n++;
+            seen.Add(h);
+            // Tự động mở rộng toàn màn hình dạng Maximized (không phải F11 fullscreen) đúng 1 lần khi cửa sổ vừa mở,
+            // kể cả khi hồ sơ Edge/Chrome trước đó từng đóng ở kích thước nhỏ; người dùng vẫn thu nhỏ / kéo lại tự do.
+            if (daPhongTo.Add(h) && !IsZoomed(h)) ShowWindow(h, SW_MAXIMIZE);
             IntPtr cur;
             SendMessageTimeout(h, WM_GETICON, (IntPtr)1, IntPtr.Zero, SMTO_ABORTIFHUNG, 300, out cur);
             if (cur != big.Handle)
@@ -5603,6 +5612,7 @@ static class AppWindowIcon
             }
             return true;
         }, IntPtr.Zero);
+        daPhongTo.RemoveWhere(x => !seen.Contains(x));
         return n;
     }
 

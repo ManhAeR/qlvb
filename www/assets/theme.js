@@ -612,14 +612,13 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
   const duocThay = (m, vai) => !m[4] || vai === 'admin' || (m[4] === 2 && vai === 'vanthu') || (m[4] === 3 && (vai === 'vanthu' || vai === 'lanhdao'));
 
 
-  // Mở app: đưa cửa sổ vào giữa vùng làm việc của màn hình (trên-dưới, trái-phải). Trình duyệt có thể không theo
-  // --window-position (nhớ chỗ cũ, tỷ lệ hiển thị 125%/150%...), nên trang tự căn lại. Chỉ làm một lần cho mỗi
-  // cửa sổ (sessionStorage), chuyển trang sau đó không kéo cửa sổ về giữa nữa. Tab trình duyệt thường bỏ qua moveTo.
+  // Mở app: mặc định cửa sổ mở ở trạng thái phóng to toàn màn hình (Maximized, không phải fullscreen), nên KHÔNG gọi moveTo
+  // để tránh hủy trạng thái phóng to của Windows; chỉ thu hẹp & căn giữa khi người dùng đang lưu Độ rộng cửa sổ = "Hẹp".
   function canGiuaLucMo() {
     try {
       if (sessionStorage.getItem('vbd_can_giua')) return;
       sessionStorage.setItem('vbd_can_giua', '1');
-      canGiua(window.outerWidth, window.outerHeight);
+      if (cur.width === 'half') doiCuaSo('half');
     } catch (e) {}
   }
   // Đưa cửa sổ kích thước w x h vào giữa vùng làm việc của màn hình (trừ thanh tác vụ)
@@ -635,11 +634,17 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
   const beNgangMD = () => Math.min(Math.max(screen.width * 5 / 6, 1280), screen.availWidth);
   const beCaoMD = () => Math.min(Math.max(screen.height * 5 / 6, 720), screen.availHeight);
   const beNgangMin = () => Math.round(beNgangMD() / 2);
-  // Chọn "Hẹp": cửa sổ app thu về beNgangMin(); "Vừa màn hình": về bề ngang mặc định. Rồi căn giữa màn hình (trên-dưới, trái-phải).
+  // Chọn "Hẹp": cửa sổ app thu về beNgangMin() và căn giữa; "Vừa màn hình": mở rộng kín vùng làm việc (trừ thanh tác vụ Windows).
   // Sau đó người dùng kéo cửa sổ rộng/hẹp tùy ý (không nhỏ hơn beNgangMin()), nội dung giãn theo.
   function doiCuaSo(v, h = window.outerHeight) {
-    const w = Math.round(v === 'half' ? beNgangMin() : beNgangMD()), cu = window.outerWidth;
+    const cu = window.outerWidth;
     if (!cu) return;   // không đo được cửa sổ
+    if (v !== 'half') {
+      const w = screen.availWidth, ch = screen.availHeight;
+      try { window.moveTo(screen.availLeft || 0, screen.availTop || 0); window.resizeTo(w, ch); } catch (e) {}
+      return;
+    }
+    const w = Math.round(beNgangMin());
     try { if (cu !== w || h !== window.outerHeight) window.resizeTo(w, h); } catch (e) {}
     canGiua(w, h);
   }
