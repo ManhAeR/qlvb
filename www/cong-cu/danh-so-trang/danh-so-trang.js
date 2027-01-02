@@ -17,6 +17,6 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang đánh số…', async () =>
     const [u, v] = { 0: [a, b], 90: [w - b, a], 180: [w - a, h - b], 270: [b, h - a] }[goc];
     p.drawText(chu, { x: x + u, y: y + v, size: CO, font: phong, rotate: PDFLib.degrees(goc) });
   });
-  await luuPdf(doc, boDuoi(tep.name) + ' - đánh số.pdf');
+  await luuPdf(doc, tenAnToan(boDuoi(tep.name)) + ' - đánh số.pdf');
 });
 motTep(t => { tep = t && t.tep; });

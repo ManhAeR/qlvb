@@ -64,7 +64,7 @@ $goi.khoaLa = & "$goc\cong-cu\dong-goi.ps1" -Exe "$TAM\exe\tot.exe" -Goc "$TAM\m
 # ---------- Máy chủ tải giả: chế độ đọc từ tai\che-do.txt (tot | loi500 | cat) ----------
 Set-Content "$TAM\tai.js" @"
 const http=require('http'),fs=require('fs'),p=require('path'),d=process.argv[2];
-http.createServer((q,r)=>{const cd=fs.readFileSync(p.join(d,'che-do.txt'),'utf8').trim(),f=p.join(d,q.url.replace(/\.\./g,''));
+http.createServer((q,r)=>{const cd=fs.readFileSync(p.join(d,'che-do.txt'),'utf8').trim(),f=p.join(d,q.url.split('?')[0].replace(/\.\./g,''));
  if(cd==='loi500'){r.writeHead(500);return r.end();} if(!fs.existsSync(f)){r.writeHead(404);return r.end();}
  const b=fs.readFileSync(f);r.writeHead(200,{'Content-Length':b.length});
  if(cd==='cat'&&f.endsWith('.zip')){r.write(b.subarray(0,b.length>>1));setTimeout(()=>r.destroy(),200);}else r.end(b);

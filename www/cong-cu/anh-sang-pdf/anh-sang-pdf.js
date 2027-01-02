@@ -16,6 +16,6 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang tạo PDF…', async chu => 
     const k = Math.min((W - 2 * le) / c.width, (H - 2 * le) / c.height), w = c.width * k, h = c.height * k;
     d.addPage([W, H]).drawImage(a, { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h });
   }
-  await luuPdf(d, boDuoi(ds[0].tep.name) + '.pdf');
+  await luuPdf(d, tenAnToan(boDuoi(ds[0].tep.name)) + '.pdf');
 });
 vungTha(DUOI_ANH, tep => { ds.push(...tep.map(t => ({ tep: t, url: URL.createObjectURL(t) }))); ve(); });

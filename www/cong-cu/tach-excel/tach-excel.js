@@ -59,7 +59,7 @@ async function tach(k) {
   ra.file('_rels/.rels', `${XML_DAU}<Relationships xmlns="${LK_NS}"><Relationship Id="rId1" Type="${LOAI_LK}/officeDocument" Target="${so.duong}"/></Relationships>`);
   the(ct, 'Override').forEach(o => { const p = giaiMaDuong(o.getAttribute('PartName').slice(1)); if (p === so.duong) o.setAttribute('ContentType', XL_CT + 'sheet.main+xml'); else if (!da.has(p)) o.remove(); });
   ra.file('[Content_Types].xml', vietXml(ct));
-  return [`${boDuoi(tep.name)} - ${tenAnToan(t.ten)}.xlsx`, await luuXlsx(ra)];
+  return [`${tenAnToan(boDuoi(tep.name))} - ${tenAnToan(t.ten)}.xlsx`, await luuXlsx(ra)];
 }
 function ve() {
   const ds = so ? so.trang : [];
@@ -69,6 +69,6 @@ $('#ds').onclick = e => { const b = e.target.closest('button'); if (b) dangLam(b
 $('#lam').onclick = () => dangLam($('#lam'), 'Đang tách…', async chu => {
   const ra = [];
   for (let k = 0; k < so.trang.length; k++) { chu(`Đang tách trang tính ${k + 1}/${so.trang.length}…`); ra.push(await tach(k)); }
-  await taiNhieu(ra, boDuoi(tep.name) + ' - tách sheet.zip');
+  await taiNhieu(ra, tenAnToan(boDuoi(tep.name)) + ' - tách sheet.zip');
 });
 motTep(t => { ({ tep, z, so } = t || { tep: null, z: null, so: null }); ve(); }, async f => ({ tep: f, ...await moXlsx(f) }), /\.(xlsx|xlsm|xls)$/i);

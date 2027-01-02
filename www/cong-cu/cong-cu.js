@@ -3,8 +3,21 @@
 const $ = s => document.querySelector(s);
 const thoat = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const co = n => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1024 / 1024).toFixed(1).replace('.', ',') + ' MB';
-const boDuoi = t => t.replace(/\.[^.]+$/, '');
-const tenAnToan = t => t.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/[. ]+$/, '').trim() || 'tai-lieu';
+const boDuoi = t => String(t || '').replace(/\.[^.]+$/, '');
+const tenAnToan = t => {
+  let s = String(t || '').replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '-').replace(/[. ]+$/, '').trim();
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(s)) s += '_';
+  return s || 'tai-lieu';
+};
+const tenTepAnToan = ten => {
+  const s = String(ten || '').trim();
+  const i = s.lastIndexOf('.');
+  if (i > 0 && i < s.length - 1) {
+    const duoi = s.slice(i + 1).replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069\\/:*?"<>|\u0000-\u001f\u007f.\s]/g, '');
+    return tenAnToan(s.slice(0, i)) + (duoi ? '.' + duoi : '');
+  }
+  return tenAnToan(s);
+};
 
 // Chữ trong tệp .txt, .csv: tự nhận UTF-8, UTF-16 hoặc bảng mã Windows tiếng Việt cũ
 function giaiMa(buf) {
@@ -23,7 +36,7 @@ const chuXml = s => thoat(boSurrogateLe(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\
 const thanhBlob = (c, loai = 'image/jpeg', q = .9) => new Promise((ok, hong) => c.toBlob(b => b ? ok(b) : hong(new Error('Máy không đủ bộ nhớ cho ảnh này')), loai, q));
 function taiVe(blob, ten) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = ten; a.click();
+  a.href = URL.createObjectURL(blob); a.download = tenTepAnToan(ten); a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 // ds: [[tên, blob]]. Một tệp thì tải thẳng, nhiều tệp thì gói thành .zip (trùng tên thì thêm số); cần jszip.min.js
@@ -31,11 +44,14 @@ async function taiNhieu(ds, tenZip) {
   if (ds.length === 1) return taiVe(ds[0][1], ds[0][0]);
   const z = new JSZip(), da = new Set();
   for (const [ten, blob] of ds) {
-    let t = ten, n = 2;
-    while (da.has(t.toLowerCase())) t = ten.replace(/(\.\w+)$/, ` (${n++})$1`);
+    const tenSach = tenTepAnToan(ten);
+    const i = tenSach.lastIndexOf('.');
+    const goc = i > 0 ? tenSach.slice(0, i) : tenSach, duoi = i > 0 ? tenSach.slice(i) : '';
+    let t = tenSach, n = 2;
+    while (da.has(t.toLowerCase())) t = `${goc} (${n++})${duoi}`;
     da.add(t.toLowerCase()); z.file(t, blob);
   }
-  taiVe(await z.generateAsync({ type: 'blob' }), tenZip);
+  taiVe(await z.generateAsync({ type: 'blob' }), tenTepAnToan(tenZip));
 }
 function baoLoi(chu) { const o = $('#loi'); o.hidden = !chu; o.firstElementChild.textContent = chu || ''; }
 

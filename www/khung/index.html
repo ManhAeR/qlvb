@@ -21,7 +21,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
 #khung.chuyen{opacity:0}
 @media(prefers-reduced-motion:reduce){#khung{transition:none}}
 /* Cửa sổ đăng nhập nổi trên cả app (khung ngoài), thay cho màn hình đăng nhập trong khung giữa */
-#dlgLogin{width:min(400px,94vw)}
+#dlgLogin{width:min(400px,94vw);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto}
 #dlgLogin form{padding:26px 28px 24px}
 #dlgLogin .auth-brand img{height:84px}
 #dlgLogin .auth-brand h2{margin:0 0 4px}
@@ -88,7 +88,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   // hộp hỏi / báo nhỏ (Đồng ý-Hủy, thông báo, đường dẫn) vẫn nổi như cũ
   // (Nhập Excel, Sửa thông tin cá nhân, Đổi mật khẩu, Sửa thông tin liên hệ, Sao lưu: cửa sổ nổi, rộng bằng "Sửa giao diện mặc định" – theme.css)
   const TRONG_KHUNG = 'dialog:is(#dlgForm,#dlgView,#dlgUsers,#dlgLog,#dlgTK,#dlgTR,#dlgHS,#dlgBanGiao)';
-  // 5 cửa sổ nổi đó: khi cửa sổ app đang ở "Hẹp" thì phủ kín khung giữa như các trang trên
+  // Các cửa sổ nổi phụ (9 hộp thoại): khi cửa sổ app đang ở "Hẹp" thì phủ kín khung giữa như các trang trên
   const NOI_HEP = ':root[data-width=half] dialog:is(#dlgNhap,#dlgNhapTk,#dlgProfile,#dlgPw,#dlgContact,#dlgBackup,#dlgCapNhat,#dlgInBG,#dlgDanhMuc)';
   // Các trang của menu Khác: bỏ nút X góc trên phải (đã có nút Đóng / Hủy ở đáy)
   const MENU_KHAC_DLG = 'dialog:is(#dlgUsers,#dlgProfile,#dlgLog,#dlgBackup,#dlgCapNhat,#dlgPw,#dlgContact,#dlgTK,#dlgTR,#dlgHS,#dlgBanGiao,#dlgInBG,#dlgDanhMuc,#dlgNhap,#dlgNhapTk)';

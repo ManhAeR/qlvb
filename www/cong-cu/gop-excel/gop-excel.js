@@ -39,6 +39,7 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang gộp…', async () => {
     bang = [{ ten: 'Bảng gộp', hang: noiBang(ds, hang, $('#nguon').checked) }];
   } else bang = ds;
   if (bang.some(b => b.hang.length > 1048576)) throw new Error('Bảng gộp dài quá 1.048.576 dòng, Excel không mở được. Hãy gộp ít tệp hơn.');
+  if (bang.some(b => b.hang.some(h => h.length > 16384))) throw new Error('Bảng gộp vượt quá 16.384 cột, Excel không mở được. Hãy gộp ít tệp hơn.');
   taiVe(await vietXlsx(bang), 'Bảng gộp.xlsx');
 });
 vungTha(/\.(xlsx|xlsm|xls|csv)$/i, tep => {

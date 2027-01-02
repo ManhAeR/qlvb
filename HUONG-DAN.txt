@@ -39,8 +39,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
              biểu tượng đó nếu lần trước bị ngắt đột ngột;
            · riêng Windows 10: gỡ thêm mọi biểu tượng sót của chương trình khác đã tắt.
            (Biểu tượng sót từ bản phần mềm cũ hơn trên Windows 11: rê chuột qua là Windows tự xóa.)
-       + tự mở phần mềm trong cửa sổ riêng, kích thước tự theo độ phân giải màn hình, nằm giữa màn hình
-         (bằng 5/6 màn hình, VD 1920 x 1080 → 1600 x 900; tối thiểu 1280 x 720 nếu màn hình đủ chỗ).
+       + tự mở phần mềm trong cửa sổ riêng, nằm giữa màn hình với kích thước mặc định bằng 99,9% vùng làm việc
+         (khung cửa sổ bình thường không Maximized; tối thiểu bằng kích thước khả dụng của màn hình).
    - Chuột phải biểu tượng ở khay hệ thống:
        Mở phần mềm                    : mở lại cửa sổ phần mềm (hoặc bấm đúp biểu tượng)
        Thông tin máy chủ và nhật ký   : xem địa chỉ cho máy trạm, ví dụ
@@ -592,9 +592,9 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      (Kiểm tra bộ tạo mã: node cong-cu\kiem-thu\kiem-tra-qr.js)
    - Bấm "🎨 Giao diện" ở CHÂN TRANG (góc dưới bên phải, có trên mọi trang) để đổi màu chủ đạo,
      kiểu giao diện (Cổ điển / Hiện đại / Bento kính), sáng/tối, cỡ chữ, độ rộng cửa sổ, mật độ bảng, bo góc, nền tiêu đề và chân trang ("Nền màu chủ đạo" hoặc "Nền sáng": thanh tiêu đề và chân trang cùng đổi; "Nền sáng" luôn là nền trắng, kể cả ở chế độ Tối). Chân trang luôn ở dưới cùng.
-     Độ rộng cửa sổ: "Vừa màn hình" (mặc định) hoặc "Hẹp". Chọn "Hẹp" thì cửa sổ phần mềm thu còn
-     một nửa bề ngang mặc định (VD 800 px với màn hình 1920 x 1080); chọn "Vừa màn hình" thì cửa sổ về
-     lại bề ngang mặc định. Nội dung luôn trải hết bề ngang cửa sổ: kéo cửa sổ rộng/hẹp thì nội dung
+     Độ rộng cửa sổ: "Vừa màn hình" (mặc định, chiếm 99,9% vùng làm việc) hoặc "Hẹp". Chọn "Hẹp" thì cửa sổ phần mềm thu gọn
+     về bề ngang tối thiểu (VD 800 px trên màn hình 1920 x 1080); chọn "Vừa màn hình" thì cửa sổ về
+     lại kích thước mặc định 99,9% vùng làm việc. Nội dung luôn trải hết bề ngang cửa sổ: kéo cửa sổ rộng/hẹp thì nội dung
      giãn/co theo. Ai đang chọn "Vừa" của bản cũ sẽ tự chuyển sang "Vừa màn hình".
      Ở mọi độ rộng (kể cả "Hẹp"), thanh tiêu đề chỉ một hàng: logo "QUẢN LÝ VĂN BẢN" bên trái; Trang chính,
      Giới thiệu, Công cụ hỗ trợ, Liên hệ, chuông và nút Khác sát lề phải. Cửa sổ quá hẹp thì tên phần mềm bị cắt bớt, các nút giữ nguyên.
@@ -621,12 +621,11 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      thanh tiêu đề và chân trang đứng yên. Máy đặt "giảm hiệu ứng chuyển động" thì không có hiệu ứng này.
      Rê chuột hoặc dùng phím Tab tới liên kết (menu, Giới thiệu, Liên hệ, tệp đính kèm...): trình duyệt không hiện đường dẫn ở góc
      dưới cửa sổ nữa, kể cả lúc đang giữ chuột; bấm vẫn mở bình thường.
-     Nút "Vào sổ văn bản" nằm ở góc dưới bên phải, ngay trên chân trang, và luôn hiện
-     khi cuộn trang (cuộn tới cuối thì dừng trên chân trang, không che bảng); tài khoản lãnh đạo, cán bộ không có nút này.
+     Nút "Vào sổ văn bản" đặt ngay trên thanh công cụ phía trên bảng văn bản ở Trang chính (cạnh các nút
+     Sổ văn bản, Lịch hạn và Chọn nhiều); tài khoản lãnh đạo, cán bộ không có nút này.
      Xuất Excel: Khác → Xuất danh sách Excel (nhóm Văn bản), mọi tài khoản đều dùng được; tệp
      xuất ra theo đúng bộ lọc đang chọn trên trang chính.
-     Menu Khác nằm trên thanh tiêu đề chung nên dùng được ở mọi trang (Trang chính, Giới thiệu, Liên hệ, Hướng dẫn sử dụng). Trang
-     Giới thiệu và Liên hệ cũng có nút "Vào sổ văn bản" ở góc dưới bên phải, theo đúng quyền của tài khoản. Các
+     Menu Khác nằm trên thanh tiêu đề chung nên dùng được ở mọi trang (Trang chính, Giới thiệu, Liên hệ, Hướng dẫn sử dụng). Các
      mục cần Trang chính (tài khoản, thông tin cá nhân, mật khẩu, nhật ký, sao lưu, Thùng rác, Cập nhật phần mềm, Xuất/Nhập Excel, In sổ, In phiếu bàn giao, Danh mục hồ sơ, Danh mục gợi ý, Bàn giao công việc, Thống kê,
      Vào sổ văn bản) tự chuyển về Trang
      chính và mở đúng chức năng. Chưa đăng nhập thì chỗ menu Khác là nút "Đăng nhập".
@@ -652,10 +651,10 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      chuông, Khác) luôn ở trên cùng, chân trang luôn ở dưới cùng và không tải lại; bấm nút nào thì nội dung hiện ở khoảng giữa.
        + Đăng nhập: hiện thành cửa sổ nổi giữa màn hình (dưới nút Đăng nhập có liên kết Giới thiệu · Liên
          hệ để xem khi chưa đăng nhập). Ở Trang chính, chưa đăng nhập thì không đóng được cửa sổ này.
-       + Vào sổ văn bản, Chi tiết, Sửa văn bản, Quản lý tài khoản, Nhật ký hệ thống, Danh mục hồ sơ, Thùng rác, Thống kê trải đầy
+       + Vào sổ văn bản, Chi tiết, Sửa văn bản, Quản lý tài khoản, Nhật ký hệ thống, Danh mục hồ sơ, Thùng rác, Thống kê, Bàn giao công việc trải đầy
          khoảng giữa. Hộp hỏi / thông báo nhỏ (Đồng ý – Hủy, xác nhận xóa) vẫn nổi.
-       + Nhập văn bản từ Excel, Sửa thông tin cá nhân, Đổi mật khẩu, Sửa thông tin liên hệ, Cập nhật phần mềm, Sao lưu và
-         Khôi phục, Sửa giao diện: cửa sổ nổi rộng bằng cửa sổ "Hẹp"; khi cửa sổ app đang ở "Hẹp" thì
+       + Nhập văn bản từ Excel, Nhập tài khoản từ Excel, Sửa thông tin cá nhân, Đổi mật khẩu, Sửa thông tin liên hệ, Cập nhật phần mềm, Sao lưu và
+         Khôi phục, In phiếu bàn giao, Danh mục gợi ý, Sửa giao diện: cửa sổ nổi rộng bằng cửa sổ "Hẹp"; khi cửa sổ app đang ở "Hẹp" thì
          (trừ Sửa giao diện) phủ kín khoảng giữa.
        + Các trang của menu Khác không có nút X góc trên; bấm "Đóng" / "Hủy" (hoặc Esc) là về Trang chính.
        + Địa chỉ: /khung/ (mở / , /gioi-thieu/ ... trực tiếp thì tự chuyển tới); F5 giữ nguyên trang đang xem.
@@ -726,6 +725,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
        node cong-cu\kiem-thu\kiem-tra-cong-cu.js        (thêm tên thư mục để chỉ thử một vài công cụ)
    - Kiểm thử cửa sổ, menu khay và cài đặt máy trạm (khoảng 1 phút): cong-cu\kiem-thu\kiem-tra-cua-so.ps1
    - Kiểm thử tự cập nhật (khoảng 3 phút, cần Node.js): cong-cu\kiem-thu\kiem-tra-cap-nhat.ps1
+   - Kiểm thử chữ ký số Authenticode và gói tin cậy máy mới: cong-cu\kiem-thu\kiem-tra-ky-so.ps1 (tài liệu: HUONG-DAN-CHU-KY-SO.md)
+   - Kiểm thử tự tăng phiên bản / pre-commit hook: sh cong-cu\kiem-thu\kiem-tra-phien-ban.sh
    - Phát hành bản mới lên GitHub: cong-cu\phat-hanh.ps1 (cách dùng ghi ở đầu tệp). Khóa ký nằm ở
      <thư mục người dùng>\.qlvb-khoa\khoa-ky.xml, chỉ có trên máy phát hành: hãy chép một bản ra USB cất kỹ. Mất khóa thì
      các máy chủ không nhận bản mới nữa, phải chép tay; lộ khóa thì người khác giả được bản cập nhật.
@@ -766,11 +767,10 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Ghim lên thanh tác vụ: mở phần mềm, chuột phải biểu tượng dưới thanh tác vụ > Ghim.
      Trên MÁY CHỦ nên ghim bằng cách: chuột phải biểu tượng "Quản lý văn bản" ngoài màn hình >
      Ghim vào thanh tác vụ (Pin to taskbar), để bấm vào là tự bật máy chủ nếu đang tắt.
-   - Cửa sổ phần mềm tự lấy kích thước theo độ phân giải màn hình (5/6 mỗi chiều, VD 1600 x 900 trên
-     màn hình 1920 x 1080; màn hình nhỏ thì tối thiểu 1280 x 720 hoặc vừa màn hình), nằm giữa
-     (có thể phóng to/kéo lại như bình thường). Bề ngang không thu nhỏ được dưới độ rộng cửa sổ
-     "Hẹp" (một nửa bề ngang mặc định, VD 800 px với màn hình 1920 x 1080): kéo hẹp hơn thì cửa sổ
-     tự nới ra lại.
+   - Cửa sổ phần mềm tự lấy kích thước theo vùng làm việc của màn hình (mặc định 99,9% vùng làm việc,
+     không ở trạng thái Maximized), nằm giữa màn hình (có thể phóng to/kéo lại như bình thường). Bề ngang
+     không thu nhỏ được dưới độ rộng cửa sổ "Hẹp" (VD 800 px trên màn hình 1920 x 1080): kéo hẹp hơn thì
+     cửa sổ tự nới ra lại.
      Màn hình nhỏ (độ phân giải 1366 x 768 trở xuống, trên máy chủ hay máy trạm): toàn bộ phần mềm
      tự thu về 90% như khi thu phóng trên trình duyệt, để thấy được nhiều nội dung hơn. Bản in vẫn
      giữ cỡ thật. Đổi độ phân giải khi đang mở phần mềm (VD từ 1366 x 768 lên 1600 x 900 hay

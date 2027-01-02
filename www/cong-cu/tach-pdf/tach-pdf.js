@@ -2,7 +2,7 @@ let t = null;
 
 $('#cach').onchange = () => { const cum = $('#cach').value === 'cum'; $('#oTrang').hidden = cum; $('#oCum').hidden = !cum; };
 $('#lam').onclick = () => dangLam($('#lam'), 'Đang tách…', async chu => {
-  const goc = boDuoi(t.ten);
+  const goc = tenAnToan(boDuoi(t.ten));
   const tach = async ds => { const d = await PDFLib.PDFDocument.create(); (await d.copyPages(t.doc, ds)).forEach(p => d.addPage(p)); return d; };
   if ($('#cach').value === 'trich') {
     if (!$('#trang').value.trim()) throw new Error('Hãy ghi các trang cần lấy, ví dụ: 1-3, 5, 8-10.');

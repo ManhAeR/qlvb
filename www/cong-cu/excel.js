@@ -1,6 +1,7 @@
 // Đọc và ghi tệp Excel .xlsx, đọc CSV (cần jszip.min.js)
 const XL_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const LOAI_LK = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', LK_NS = 'http://schemas.openxmlformats.org/package/2006/relationships', XL_CT = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+const MAX_DONG_DOC = 200000, MAX_COT_XL = 16384;
 const vietXml = d => { const s = new XMLSerializer().serializeToString(d); return s.startsWith('<?xml') ? s : XML_DAU + s; };
 
 // Mở tệp Excel: { z: tệp zip, so: sổ tính (moSo) }
@@ -27,7 +28,7 @@ async function moSo(z) {
 }
 // Mọi bảng có dữ liệu trong tệp: [{ ten, hang }]; ô là chữ, số, hoặc { ngay: số ngày kiểu Excel, kieu: 1 ngày | 2 ngày giờ | 3 giờ }
 async function docBang(f) {
-  if (/\.csv$/i.test(f.name)) { const hang = docCsv(await f.arrayBuffer()); return hang.length ? [{ ten: boDuoi(f.name), hang }] : []; }
+  if (/\.csv$/i.test(f.name)) { const hang = docCsv(await f.arrayBuffer(), f.name); return hang.length ? [{ ten: boDuoi(f.name), hang }] : []; }
   const { z, so } = await moXlsx(f), phan = async loai => { const l = so.lk.find(l => l.loai === loai), t = l && z.file(l.dich); return t ? xmlAnToan(await t.async('string'), f.name) : null; };
   const chu = el => the(el, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('').replace(/_x([0-9a-f]{4})_/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\r/g, '');
   const ss = await phan('sharedStrings'), dsChu = ss ? the(ss, 'si').map(chu) : [], st = await phan('styles');
@@ -35,7 +36,7 @@ async function docBang(f) {
   const kieu = id => { const c = ma[id] ?? (id >= 14 && id <= 17 ? 'd' : id >= 18 && id <= 21 || id >= 45 && id <= 47 ? 'h' : +id === 22 ? 'dh' : ''); return !/[dmyhs]/i.test(c) ? 0 : !/[dy]/i.test(c) ? (/[hs]/i.test(c) ? 3 : 1) : /h/i.test(c) ? 2 : 1; };
   const cx = st && the(st, 'cellXfs')[0], kieuO = cx ? the(cx, 'xf').map(x => kieu(x.getAttribute('numFmtId'))) : [];
   const lech = /^(1|true)$/.test(the(so.d, 'workbookPr')[0]?.getAttribute('date1904')) ? 1462 : 0;   // tệp lưu trên máy Mac đời cũ
-  const cot = r => { let n = 0; for (const c of r.replace(/\d+$/, '').toUpperCase()) n = n * 26 + c.charCodeAt(0) - 64; return n - 1; };
+  const cot = r => { const m = /^([A-Z]+)\d*$/i.exec(String(r || '').trim()); if (!m) return -1; let n = 0; for (const c of m[1].toUpperCase()) n = n * 26 + c.charCodeAt(0) - 64; return n - 1; };
   const ra = [];
   for (const t of so.trang) {
     const tf = z.file(t.duong);
@@ -46,7 +47,8 @@ async function docBang(f) {
       the(row, 'c').forEach((c, i) => {
         const k = c.getAttribute('t'), v = the(c, 'v')[0]?.textContent, kn = kieuO[+c.getAttribute('s')];
         const idx = c.getAttribute('r') ? cot(c.getAttribute('r')) : i;
-        if (idx < 0 || idx >= 16384) return;
+        if (!Number.isInteger(idx) || idx < 0) throw new Error(f.name + ': trang tính "' + t.ten + '" có địa chỉ ô không hợp lệ.');
+        if (idx >= MAX_COT_XL) throw new Error(f.name + ': trang tính "' + t.ten + '" vượt quá giới hạn 16.384 cột của Excel.');
         let val;
         if (k === 's') val = dsChu[+v] ?? '';
         else if (k === 'inlineStr') val = chu(c);
@@ -61,7 +63,8 @@ async function docBang(f) {
       });
       const rAttr = row.getAttribute('r');
       const rIdx = rAttr ? Number(rAttr) - 1 : hang.length;
-      if (!Number.isInteger(rIdx) || rIdx < 0 || rIdx >= 200000) continue;
+      if (!Number.isInteger(rIdx) || rIdx < 0) throw new Error(f.name + ': trang tính "' + t.ten + '" có số dòng không hợp lệ.');
+      if (rIdx >= MAX_DONG_DOC) throw new Error(f.name + ': trang tính "' + t.ten + '" vượt quá giới hạn 200.000 dòng, hãy chia nhỏ tệp trước khi xử lý.');
       hang[rIdx] = Array.from(a, v => v ?? '');
     }
     const day = Array.from(hang, h => h || []);
@@ -71,13 +74,22 @@ async function docBang(f) {
   return ra;
 }
 // CSV: tự nhận dấu ngăn cột (; , tab). Giữ là chữ: số có số 0 đứng đầu (điện thoại, mã), 1.500 (có thể là 1500), 1.10 (số mục)
-function docCsv(buf) {
+function docCsv(buf, tenTep = '') {
   const s = typeof buf === 'string' ? buf : giaiMa(buf);
   const sKhongNhay = s.replace(/"(?:[^"]|"")*"/g, '');
   const mau = sKhongNhay.split(/\r?\n/).filter(l => l.trim()).slice(0, 10);
   const ngan = [';', ',', '\t'].map(c => [mau.reduce((t, l) => t + l.split(c).length - 1, 0), c]).sort((x, y) => y[0] - x[0])[0][1];
   const hang = []; let h = [], o = '', trong = false;
-  const so = v => /^-?(0|[1-9]\d{0,14})(\.(?!\d{3}$)\d*[1-9])?$/.test(v) ? +v : v, xongDong = () => { h.push(so(o)); o = ''; if (h.some(v => v !== '')) hang.push(h); h = []; };
+  const tienTo = tenTep ? tenTep + ': ' : '';
+  const so = v => /^-?(0|[1-9]\d{0,14})(\.(?!\d{3}$)\d*[1-9])?$/.test(v) ? +v : v, xongDong = () => {
+    h.push(so(o)); o = '';
+    if (h.some(v => v !== '')) {
+      if (h.length > MAX_COT_XL) throw new Error(tienTo + 'tệp vượt quá giới hạn 16.384 cột của Excel.');
+      if (hang.length >= MAX_DONG_DOC) throw new Error(tienTo + 'tệp vượt quá giới hạn 200.000 dòng, hãy chia nhỏ tệp trước khi xử lý.');
+      hang.push(h);
+    }
+    h = [];
+  };
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (trong) { if (c !== '"') o += c; else if (s[i + 1] === '"') { o += '"'; i++; } else trong = false; }
@@ -104,6 +116,8 @@ async function vietXlsx(bang) {
   const x = s => chuXml(String(s).slice(0, 32767)), chuCot = i => (i > 25 ? chuCot(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + i % 26);
   const o = (v, r, dau) => v === '' || v == null ? '' : typeof v === 'number' && Number.isFinite(v) ? `<c r="${r}"${dau ? ' s="1"' : ''}><v>${v}</v></c>` : typeof v === 'object' && typeof v.ngay === 'number' && Number.isFinite(v.ngay) ? `<c r="${r}" s="${v.kieu + 1}"><v>${v.ngay}</v></c>` : `<c r="${r}"${dau ? ' s="1"' : ''} t="inlineStr"><is><t xml:space="preserve">${x(typeof v === 'object' ? '' : v)}</t></is></c>`;
   bang.forEach((b, k) => {
+    if (b.hang.length > 1048576) throw new Error(`Trang tính "${b.ten}" vượt quá 1.048.576 dòng, Excel không mở được.`);
+    if (b.hang.some(h => h.length > MAX_COT_XL)) throw new Error(`Trang tính "${b.ten}" vượt quá 16.384 cột, Excel không mở được.`);
     const rong = []; b.hang.slice(0, 300).forEach(h => h.forEach((v, i) => rong[i] = Math.max(rong[i] || 8, Math.min(50, v == null ? 0 : typeof v === 'object' && v.ngay != null ? 12 : String(v).length + 2))));
     const colsXml = rong.length ? `<cols>${Array.from(rong, (w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w || 8}" customWidth="1"/>`).join('')}</cols>` : '';
     z.file(`xl/worksheets/sheet${k + 1}.xml`, `${XML_DAU}<worksheet xmlns="${XL_NS}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`

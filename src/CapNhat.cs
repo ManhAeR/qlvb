@@ -39,7 +39,12 @@ static class CapNhat
     static string TepKq { get { return Path.Combine(Dir, "ket-qua.json"); } }
 
     // ===================== Xác thực =====================
-    public static bool MoiHon(string a, string b) { return new Version(a) > new Version(b); }
+    static Version ChuanPhienBan(string s)
+    {
+        var v = new Version(s);
+        return new Version(v.Major, v.Minor, v.Build < 0 ? 0 : v.Build, v.Revision < 0 ? 0 : v.Revision);
+    }
+    public static bool MoiHon(string a, string b) { return ChuanPhienBan(a) > ChuanPhienBan(b); }
 
     // Đọc phien-ban.json; chữ ký hoặc nội dung không đúng thì báo lỗi
     public static BanMoi DocThongTin(string json)
@@ -121,6 +126,8 @@ static class CapNhat
         ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;   // TLS 1.2: máy cũ không bật sẵn, GitHub bắt buộc
         var rq = (HttpWebRequest)WebRequest.Create(url);
         rq.UserAgent = "QLVB"; rq.Timeout = 20000; rq.ReadWriteTimeout = 30000;
+        rq.CachePolicy = new System.Net.Cache.HttpRequestCachePolicy(System.Net.Cache.HttpRequestCacheLevel.NoCacheNoStore);
+        rq.Headers["Cache-Control"] = "no-cache";
         if (rq.Proxy != null) rq.Proxy.Credentials = CredentialCache.DefaultCredentials;
         return rq;
     }
@@ -149,7 +156,7 @@ static class CapNhat
             lucKiem = DateTime.Now;
             try
             {
-                var b = DocThongTin(TaiChu(YeuCau(KhoaCapNhat.GOC + "qlvb-moi-nhat/" + TEN_TT)));
+                var b = DocThongTin(TaiChu(YeuCau(KhoaCapNhat.GOC + "qlvb-moi-nhat/" + TEN_TT + "?t=" + DateTime.UtcNow.Ticks)));
                 moi = MoiHon(b.PhienBan, App.PhienBan) ? b : null; loiKiem = null;
                 if (moi != null) App.Log("Có bản cập nhật " + b.PhienBan);
             }
@@ -362,7 +369,8 @@ static class CapNhat
                             foreach (var tenTep in new[] { TEN_TT, TEN_HD })
                             {
                                 string srcTep = Path.Combine(moiDir, tenTep);
-                                if (File.Exists(srcTep)) File.Copy(srcTep, Path.Combine(Root, tenTep), true);
+                                try { if (File.Exists(srcTep)) File.Copy(srcTep, Path.Combine(Root, tenTep), true); }
+                                catch (Exception ex) { App.Log("Không chép được " + tenTep + " khi mở khóa cập nhật: " + ex.Message); }
                             }
                             File.Delete(TepDo);
                             App.Log("Cảnh báo: tiến trình phụ dừng trước bước 'xong'; bản " + App.PhienBan + " đã tự kiểm tra khỏe 3 nhịp và mở khóa (không ghi ok=true).");
@@ -430,11 +438,12 @@ static class CapNhat
                     catch (Exception e) { loi = "Không chạy được bản mới: " + e.Message; }
                     if (loi == null)
                     {
+                        if (p != null) p.Dispose();
                         j["buoc"] = "xong"; GhiDo(j);
                         HoanTat(j);
                         return;
                     }
-                    if (p != null) { try { p.Kill(); } catch (Exception) { } p.WaitForExit(10000); }
+                    if (p != null) { try { p.Kill(); } catch (Exception) { } p.WaitForExit(10000); p.Dispose(); }
                     tam = new TraLoiTam(cong, thamSo.Contains("local"));
                 }
                 NhatKy("Cập nhật lên " + den + " lỗi, quay về " + tu + ". " + loi);

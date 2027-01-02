@@ -722,8 +722,8 @@ async function chay(){
     { soCot, coNut: !!nutNgatTram, macDinhAn: !!nutNgatTram && nutNgatTram.hasAttribute('hidden'), coCssAnBatBuoc, coAnHienNgat, coGoiDeleteTram });
 
   // --- Hồi quy QA sau 4 đợt (Gói 3) ---
-  const cssBoGocOk = /\.chedo-seg \*,\.lh-seg \*,\.bl-chip \*,\.to-chip,\.yk-chip,\.pdf-goiy-btn/.test(CSS_CHUNG)
-    && /\.chedo-seg button,\.lh-seg button,\.bl-apply,\.bl-del/.test(CSS_CHUNG)
+  const cssBoGocOk = /\.lh-seg \*,\.bl-chip \*,\.to-chip,\.yk-chip,\.pdf-goiy-btn/.test(CSS_CHUNG)
+    && /\.lh-seg button,\.bl-apply,\.bl-del/.test(CSS_CHUNG)
     && /\.lh-them \.ico\{width:14px/.test(CSS_CHUNG)
     && /\.bl-del:hover\{[^}]*var\(--bad\)/.test(CSS_CHUNG);
   const uxFixesOk = !!docIdx.querySelector('#hlAnNote')

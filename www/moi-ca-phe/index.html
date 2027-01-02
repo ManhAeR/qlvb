@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mời cà phê – Quản lý văn bản</title>
-<link rel="icon" href="/favicon.ico?v=4">
+<link rel="icon" href="/favicon.ico?v=5">
 <script src="/assets/theme.js"></script>
 <link rel="stylesheet" href="/assets/theme.css">
 <script src="/assets/qr.js"></script>
@@ -25,7 +25,7 @@
 .cf-goi .ten{display:block;font-weight:600;margin-top:4px}
 .cf-goi small{color:var(--muted)}
 .cf-dong{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius)}
-.cf-dong label{display:flex;align-items:center;gap:8px}
+.cf-dong label,.cf-dong .cf-nhom{display:flex;align-items:center;gap:8px}
 .cf-so{display:flex;gap:4px}
 .cf-so input{width:4em;text-align:center}
 .cf-so button{width:2.2em;padding:0}
@@ -65,7 +65,7 @@
           <button type="button" data-ly="4"><span class="gia">100.000đ</span>🥐<span class="ten">Bạc xỉu + bánh</span><small>Combo năng lượng</small></button>
         </div>
         <div class="cf-dong">
-          <label>Số ly:<span class="cf-so"><button type="button" id="cfBot" aria-label="Bớt 1 ly">−</button><input type="number" id="cfLy" min="1" max="100" value="1" aria-label="Số ly"><button type="button" id="cfThem" aria-label="Thêm 1 ly">+</button></span></label>
+          <div class="cf-nhom"><label for="cfLy">Số ly:</label><span class="cf-so"><button type="button" id="cfBot" aria-label="Bớt 1 ly">−</button><input type="number" id="cfLy" min="1" max="100" value="1" aria-label="Số ly"><button type="button" id="cfThem" aria-label="Thêm 1 ly">+</button></span></div>
           <label for="cfTien">Số tiền:<input type="text" id="cfTien" inputmode="numeric" value="25.000">đ</label>
         </div>
       </div>
@@ -108,20 +108,22 @@
 const GIA_LY = 25000, $ = s => document.querySelector(s);
 const dinhDang = n => Math.max(0, Number(n) || 0).toLocaleString('vi-VN');
 // Nội dung chuyển khoản: chữ in hoa không dấu (ngân hàng không nhận dấu tiếng Việt)
-const khongDau = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^a-zA-Z0-9\s]/g, '').trim().toUpperCase();
+const khongDau = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^a-zA-Z0-9\s]/g, '').trim().toUpperCase();
 let tien = GIA_LY;
 // Tài khoản nhận: MB Bank (mã ngân hàng NAPAS 970422), số tài khoản là số điện thoại
 const NHAN = { bin: '970422', stk: '0973032890' };
+const soTienHieuLuc = () => tien >= 1000 ? tien : GIA_LY;
 
 function ve(){
   // Nội dung trong mã VietQR tối đa 25 ký tự: "CAFE <TÊN> <SỐ TIỀN>", tên dài thì cắt bớt
-  const so = tien % 1000 === 0 ? tien / 1000 + 'K' : tien + 'D';
+  const st = soTienHieuLuc();
+  const so = st % 1000 === 0 ? st / 1000 + 'K' : st + 'D';
   const ten = khongDau($('#cfTen').value).replace(/\s+/g, ' ').slice(0, 25 - 6 - so.length).trim() || 'AN DANH';
   const nd = `CAFE ${ten} ${so}`;
   $('#cfNd').textContent = $('#cfNd2').textContent = nd;
-  veQR($('#cfQr'), taoQR(vietQR({ ...NHAN, tien, noiDung: nd })), 8);   // số tiền, nội dung đổi -> vẽ lại mã
-  $('#cfTienQr').textContent = dinhDang(tien) + 'đ';
-  document.querySelectorAll('#cfGoi button').forEach(b => b.classList.toggle('on', +b.dataset.ly * GIA_LY === tien));
+  veQR($('#cfQr'), taoQR(vietQR({ ...NHAN, tien: st, noiDung: nd })), 8);   // số tiền, nội dung đổi -> vẽ lại mã
+  $('#cfTienQr').textContent = dinhDang(st) + 'đ';
+  document.querySelectorAll('#cfGoi button').forEach(b => b.classList.toggle('on', +b.dataset.ly * GIA_LY === st));
 }
 function datLy(n){
   n = Math.min(100, Math.max(1, parseInt(n, 10) || 1));
@@ -153,12 +155,13 @@ $('#cfChep').addEventListener('click', async () => {
 const moPhong = () => { const c = $('#cfQrTo'); c.width = c.height = $('#cfQr').width; c.getContext('2d').drawImage($('#cfQr'), 0, 0); $('#cfPhong').showModal(); };
 $('#cfTai').addEventListener('click', () => {
   const a = document.createElement('a'); a.href = $('#cfQr').toDataURL('image/png');
-  a.download = `VietQR_MBBank_0973032890_${dinhDang(tien).replace(/\./g, '')}d.png`; a.click();
+  a.download = `VietQR_MBBank_0973032890_${soTienHieuLuc()}d.png`; a.click();
 });
 $('#cfQr').addEventListener('click', moPhong); $('#cfPhongTo').addEventListener('click', moPhong);
 $('#cfPhong').addEventListener('click', e => { if (e.target.closest('[data-dong]') || e.target === e.currentTarget) e.currentTarget.close(); });
 
 $('#cfXong').addEventListener('click', () => {
+  if (tien < 1000) datLy(1);
   const ten = $('#cfTen').value.trim() || 'Người bạn ẩn danh', loi = $('#cfLoi').value.trim();
   thongBao(dam(`Cảm ơn **${ten.replace(/\*/g, '')}** rất nhiều! 🎉\nLy cà phê **${dinhDang(tien)}đ** sẽ là động lực để MạnhNT tiếp tục duy trì và phát triển phần mềm.`)
     + (loi ? `\n\nLời nhắn: “${loi}”` : ''), 'ok', 'Cảm ơn bạn', 'coffee');

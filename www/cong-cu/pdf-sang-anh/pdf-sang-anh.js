@@ -9,4 +9,4 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang chuyển…', async chu => {
   }
   await taiNhieu(ra, t.ten + ' - ảnh.zip');
 });
-motTep(x => { if (t) t.pdf.destroy(); t = x; }, async f => { const pdf = await moPdf(f); return { ten: boDuoi(f.name), trang: pdf.numPages, pdf }; });
+motTep(x => { if (t) t.pdf.destroy(); t = x; }, async f => { const pdf = await moPdf(f); return { ten: tenAnToan(boDuoi(f.name)), trang: pdf.numPages, pdf }; });

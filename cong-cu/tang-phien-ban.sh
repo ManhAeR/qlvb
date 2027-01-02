@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.." || exit 1
 if [ "$1" = --hook ] && git grep --cached -lE '<InverseQ>[A-Za-z0-9+/=]{40}' -- :/ >&2; then echo 'DỪNG: tệp trên chứa khóa ký bí mật, không được đưa vào kho mã (git reset để bỏ ra)' >&2; exit 1; fi
 if [ "$1" = --hook ] && git diff --cached --name-only | grep -iE '(\.(pfx|p12|pvk|dpapi)$|(^|/)mat-khau-ky|(^|/)chung-chi-ky)' >&2; then echo 'DỪNG: tệp khóa Authenticode không được đưa vào kho mã (git reset để bỏ ra)' >&2; exit 1; fi
-if [ "$1" = --hook ]; then git diff --cached --quiet -- . && exit 0; fi   # commit của dự án khác trong cùng kho: không tăng
+if [ "$1" = --hook ]; then git diff --cached --quiet -- . && exit 0; fi   # không có tệp nào thay đổi trong kho: không tăng
 so() { sed -n 's/.*AssemblyVersion("\([0-9.]*\)").*/\1/p'; }
 cu=$(git show HEAD:./src/PhienBan.cs 2>/dev/null | so); nay=$(so < src/PhienBan.cs)
 [ -n "$nay" ] || { echo "Không đọc được số phiên bản trong src/PhienBan.cs" >&2; exit 1; }

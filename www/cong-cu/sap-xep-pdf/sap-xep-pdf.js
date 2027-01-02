@@ -30,7 +30,7 @@ $('#lamLai').onclick = tuDau;
 $('#lam').onclick = () => dangLam($('#lam'), 'Đang lưu…', async () => {
   const d = await PDFLib.PDFDocument.create(), trang = await d.copyPages(t.doc, ds.map(x => x.goc));
   trang.forEach((p, i) => { p.setRotation(PDFLib.degrees((p.getRotation().angle + ds[i].xoay) % 360)); d.addPage(p); });
-  await luuPdf(d, boDuoi(t.ten) + ' - đã sắp xếp.pdf');
+  await luuPdf(d, tenAnToan(boDuoi(t.ten)) + ' - đã sắp xếp.pdf');
 });
 motTep(x => {
   hinh.forEach(u => URL.revokeObjectURL(u)); hinh = []; t = x; tuDau();

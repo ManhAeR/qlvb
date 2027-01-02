@@ -14,7 +14,7 @@ $('#hoanTac').onclick = () => { vung.pop(); ve(); };
 $('#xoaHet').onclick = () => { vung = []; ve(); };
 $('#lam').onclick = () => dangLam($('#lam'), 'Đang tạo ảnh…', async () => {
   const png = /\.(png|gif|bmp|webp|avif)$/i.test(tep.name);
-  taiVe(await thanhBlob(c, png ? 'image/png' : 'image/jpeg', .93), boDuoi(tep.name) + ' - đã che.' + (png ? 'png' : 'jpg'));
+  taiVe(await thanhBlob(c, png ? 'image/png' : 'image/jpeg', .93), tenAnToan(boDuoi(tep.name)) + ' - đã che.' + (png ? 'png' : 'jpg'));
 });
 vungTha(DUOI_ANH, async ([f]) => {
   const l = ++luot;

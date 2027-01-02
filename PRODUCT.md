@@ -55,7 +55,7 @@ Bốn điểm riêng, mọi thay đổi sau này phải giữ:
 
 - Tên: **Quản lý văn bản đến** (tên tệp chương trình); trên giao diện dùng "Phần mềm Quản lý văn bản".
 - Toàn bộ giao diện và thông báo bằng tiếng Việt.
-- Tài sản có sẵn: `www/assets/logo.png`, `src/app-icon.svg`, `www/favicon.ico`.
+- Tài sản có sẵn: `www/assets/logo.png`, `src/app.ico`, `www/favicon.ico`.
 
 ## Evidence on Hand
 

@@ -225,7 +225,7 @@ Chắc tay, gọn, có biểu tượng đứng trước chữ.
 - **Primary:** dải sáng trời – chàm, chữ trắng, quầng bóng xanh. Rê chuột: nhích lên 1px, sáng thêm 6%.
 - **Thường:** nền trắng, viền 1px, bóng nhẹ. Rê chuột: nền xanh rất nhạt, viền ánh màu chủ đạo.
 - **Nguy hiểm:** như nút thường nhưng chữ đỏ. Rê chuột: nền và viền ánh đỏ.
-- **Vào sổ văn bản:** hổ phách, chữ mận chín đậm 600, nổi ở góc dưới bên phải, luôn hiện khi cuộn.
+- **Vào sổ văn bản:** nền chuyển màu chính, đặt trên thanh công cụ đầu bảng (`.chedo-bar`) cùng các nút Sổ văn bản, Lịch hạn, Chọn nhiều.
 - **Focus / Disabled:** vòng sáng 3px màu chủ đạo 22%; khóa thì mờ 50%.
 
 ### Chips

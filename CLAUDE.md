@@ -4,7 +4,9 @@ Phần mềm quản lý văn bản đến, chạy trong mạng nội bộ (khôn
 
 ### Cấu trúc
 - `src/Server.cs` — toàn bộ máy chủ trong một file C# (.NET Framework 4.5+): HTTP server tự viết, SQLite qua P/Invoke `winsqlite3.dll` (lớp `Db`), khay hệ thống (WinForms), launcher.
-- `src/build.bat` — biên dịch `Quản lý văn bản đến.exe` bằng `csc.exe` có sẵn trong Windows. Tắt máy chủ trước khi build.
+- `src/PdfPhanTich.cs` — bóc tách gợi ý thông tin văn bản (số ký hiệu, ngày ban hành, cơ quan, trích yếu) từ tệp PDF trực tiếp trên máy chủ.
+- `src/KhayMayTram.cs` — tiến trình khay hệ thống nhắc việc trên máy trạm (lưu token bằng DPAPI).
+- `src/build.bat` — biên dịch `Quản lý văn bản đến.exe` bằng `csc.exe` có sẵn trong Windows và tự động ký số Authenticode qua `cong-cu/ky-exe.ps1` (hướng dẫn chi tiết tại `HUONG-DAN-CHU-KY-SO.md`; tạo chứng chỉ ký qua `cong-cu/tao-chung-chi-ky.ps1`; kiểm thử tại `cong-cu/kiem-thu/kiem-tra-ky-so.ps1`). Tắt máy chủ trước khi build.
 - `src/CapNhat.cs` — tự cập nhật: kiểm tra, xác thực chữ ký, khóa thao tác, tiến trình phụ thay tệp và quay lui, máy trạm tự thay exe. `src/KhoaCapNhat.cs` — nguồn tải, khóa công khai, thời gian chờ (bộ thử thay tệp này; không thêm cách đổi nguồn/khóa lúc chạy).
 - Phát hành: `cong-cu/phat-hanh.ps1 -LoiNhan … -GhiChu …` (thay cho commit + push tay; `-Thu` để chạy thử). Khóa ký bí mật ở `%USERPROFILE%\.qlvb-khoa\khoa-ky.xml`: **không in ra, không chép vào kho mã**. Script chép `phien-ban.json` (đã ký, không commit) vào thư mục gốc: trang Giới thiệu và máy trạm đọc tệp này. Bản mới phải đọc được CSDL và thư mục `data\cap-nhat` của bản trước.
 - `src/PhienBan.cs` — số phiên bản, mỗi lần commit tăng một số (1.0.9 → 1.1.0, 1.9.9 → 2.0.0). Trước khi dựng exe để commit: `sh cong-cu/tang-phien-ban.sh`. Quên thì hook `pre-commit` tự tăng, khi đó phải dựng lại exe. Máy mới tải kho mã: chép `cong-cu/pre-commit` vào `.git/hooks/`. Test: `sh cong-cu/kiem-thu/kiem-tra-phien-ban.sh`.

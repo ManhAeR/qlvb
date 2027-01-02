@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/assets/theme.css">
 <style>
   /* Riêng Trang chính – phần dùng chung nằm trong /assets/theme.css */
-  /* Nút nổi góc dưới phải nằm trong #vApp: #vApp giãn hết chiều cao để nút dừng ngay trên chân trang */
+  /* #vApp giãn hết chiều cao khung giữa */
   #vApp:not([hidden]){flex:1;display:flex;flex-direction:column}
   .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}   /* 8 ô: 8 | 4+4 | 2×4 — hàng nào cũng đủ, luôn cân giữa */
   @media(min-width:1330px){.stats{grid-template-columns:repeat(8,1fr)}}
@@ -1228,7 +1228,7 @@ let hlHanhDong = '', bgNames = [], bgDs = [];
 const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
 const dsLanhDao = () => names.filter(n => n.role === 'lanhdao');
 // Giống DUOI_CAM trong Server.cs
-const DUOI_CAM = /\.(exe|com|bat|cmd|msi|scr|pif|vbs|vbe|vb|js|jse|ws|wsf|wsh|ps1|hta|lnk|cpl|reg|jar|dll|msc|chm|application|msp|url|appref-ms|xll|msix|msixbundle|appx|appxbundle|appinstaller|scf|wsc|sct|mst|inf|settingcontent-ms|library-ms|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppsm|ppam|sldm|iso|img|vhd|vhdx|jnlp|search-ms|psm1|psd1|ps1xml)[.\s]*$/i;
+const DUOI_CAM = /\.(exe|com|bat|cmd|msi|scr|pif|vbs|vbe|vb|js|jse|ws|wsf|wsh|ps1|hta|lnk|cpl|reg|jar|dll|msc|chm|application|msp|url|appref-ms|xll|msix|msixbundle|appx|appxbundle|appinstaller|scf|wsc|sct|mst|inf|settingcontent-ms|library-ms|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppsm|ppam|sldm|iso|img|vhd|vhdx|jnlp|search-ms|psm1|psd1|ps1xml|svg|svgz)[.\s]*$/i;
 const $ = s => document.querySelector(s);
 
 /* ---------- Tiện ích ---------- */
@@ -1502,9 +1502,9 @@ $('#fSetup').addEventListener('submit', async e => {
 let chuForm = '';   // tài khoản đang nhập dở form lúc hết phiên
 let nguoiTruoc = '';
 async function enter(user){
-  if ($('#dlgForm').open && user.username !== chuForm) $('#dlgForm').close();   // người khác đăng nhập: không thấy nội dung của người trước
+  if ($('#dlgForm').open && (user.username || '').toLowerCase() !== (chuForm || '').toLowerCase()) $('#dlgForm').close();   // người khác đăng nhập: không thấy nội dung của người trước
   pwBatBuoc = pfBatBuoc = null; $('#dlgPw').classList.remove('bat-buoc');   // hết phiên lúc đang bắt đổi mật khẩu: không giữ sang lần đăng nhập này
-  if (user.username !== nguoiTruoc) {
+  if ((user.username || '').toLowerCase() !== (nguoiTruoc || '').toLowerCase()) {
     document.querySelectorAll('dialog[open]').forEach(d => { if (d.id !== 'dlgForm') d.close(); });
     if (typeof xoaNhapYKien === 'function') xoaNhapYKien();
     xoaLoc();
@@ -2238,7 +2238,7 @@ function tuDongDocPdf(ds){
 }
 function renderFileList(){
   const old = (editing?.files || []).map(f => `<span class="filechip"><img class="ico" src="/assets/icons/paperclip.svg" alt=""><a href="/api/files/${f.id}" target="_blank">${esc(f.name)}</a>
-      ${laVanThu() || f.uploadedBy === me.username ? `<button type="button" data-rmold="${f.id}" title="Xóa tệp" aria-label="Xóa tệp">${ICO_BO}</button>` : ''}</span>`);
+      ${laVanThu() || (f.uploadedBy || '').toLowerCase() === (me.username || '').toLowerCase() ? `<button type="button" data-rmold="${f.id}" title="Xóa tệp" aria-label="Xóa tệp">${ICO_BO}</button>` : ''}</span>`);
   const coNutGoiY = f => !editing && me && laVanThu() && laPdfGoiY(f);
   const nw = newFiles.map((f,i) => `<span class="filechip">${iconHtml('file-plus')}${esc(f.name)} <span class="muted">(${size(f.size)})</span>${coNutGoiY(f) ? `<button type="button" class="pdf-goiy-btn" data-goiy="${i}"${pdfDangDoc ? ' disabled' : ''} title="Đọc chữ trong PDF để tự điền các mục còn trống">${pdfDangDoc ? 'Đang đọc PDF…' : 'Đọc gợi ý từ PDF'}</button>` : ''}<button type="button" data-rmnew="${i}" title="Bỏ tệp" aria-label="Bỏ tệp">${ICO_BO}</button></span>`);
   $('#frmFileList').innerHTML = [...old, ...nw].join('');

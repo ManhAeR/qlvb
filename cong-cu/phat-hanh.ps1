@@ -2,8 +2,8 @@
 # Sai ở bước nào thì dừng ở đó, chưa đăng gì. Máy chủ đang dùng phần mềm tự thấy bản mới trong vòng 6 giờ.
 #   powershell -ExecutionPolicy Bypass -File cong-cu\phat-hanh.ps1 -LoiNhan "Noi dung commit" -GhiChu "- Nội dung hiện cho quản trị viên"
 #   -Thu: chỉ tới hết bước đóng gói (không commit, không push, không đăng)
-# Hai loại bản đăng (kho mã chứa nhiều dự án nên có tiền tố riêng):  qlvb-v<phiên bản> = gói .zip;  qlvb-moi-nhat = phien-ban.json và
-# quan-ly-van-ban-den-moi-nhat.zip của bản mới nhất (tên cố định). Trang https://manh.info.vn/update-qlvb in trong phần mềm tự lấy gói qlvb-v… mới nhất
+# Hai loại bản đăng (giữ tiền tố qlvb- để tương thích ngược với bộ tự cập nhật):  qlvb-v<phiên bản> = gói .zip;
+# qlvb-moi-nhat = phien-ban.json và quan-ly-van-ban-den-moi-nhat.zip của bản mới nhất (tên cố định). Trang https://manh.info.vn/update-qlvb in trong phần mềm tự lấy gói qlvb-v… mới nhất
 param([Parameter(Mandatory)][string]$LoiNhan, [Parameter(Mandatory)][string]$GhiChu, [switch]$Thu)
 $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $goc = Split-Path $PSScriptRoot; Set-Location -LiteralPath $goc; $exe = Join-Path $goc 'Quản lý văn bản đến.exe'
@@ -58,11 +58,11 @@ git push -q origin main; if ($LASTEXITCODE) { Dung 'push không thành công (đ
 
 Buoc 'Đăng lên GitHub'
 $gc = Join-Path $ra 'ghi-chu.txt'; [IO.File]::WriteAllText($gc, $GhiChu)
-# --latest=false: nhãn Latest của kho dành cho trang chung tat-ca-phan-mem
+# Nhãn Latest trỏ vào bản phát hành qlvb-v<phiên bản> mới nhất; qlvb-moi-nhat giữ --latest=false làm kênh tải cố định
 $assets = @($zip)
 $trustZip = Join-Path $ra 'cai-tin-cay-may-moi.zip'
 if (Test-Path -LiteralPath $trustZip) { $assets += $trustZip }
-gh release create "qlvb-v$pb" @assets --latest=false --target (git rev-parse HEAD) --title "Quản lý văn bản đến $pb" --notes-file $gc; if ($LASTEXITCODE) { Dung 'không đăng được gói' }
+gh release create "qlvb-v$pb" @assets --latest --target (git rev-parse HEAD) --title "Quản lý văn bản đến $pb" --notes-file $gc; if ($LASTEXITCODE) { Dung 'không đăng được gói' }
 cmd /c 'gh release view qlvb-moi-nhat >nul 2>&1'
 if ($LASTEXITCODE) { gh release create qlvb-moi-nhat --latest=false --title 'Quản lý văn bản đến – thông tin bản mới nhất' --notes 'Phần mềm tự đọc tệp phien-ban.json ở đây để biết có bản mới. Tải phần mềm ở các bản qlvb-v….'; if ($LASTEXITCODE) { Dung 'không tạo được release qlvb-moi-nhat' } }
 $co = "$ra\quan-ly-van-ban-den-moi-nhat.zip"; Copy-Item -LiteralPath $zip $co

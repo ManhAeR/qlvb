@@ -58,6 +58,6 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang nén…', async chu => {
   const m = $('#muc').value, ra = m === 'anh' ? await thanhTrangAnh(chu) : await nenAnhTrong(MUC[m], chu);
   if (ra.size > tep.size * .95) { $('#sau').textContent = '–'; throw new Error(m === 'anh' ? 'Tệp đã gọn sẵn, chuyển thành ảnh không nhẹ hơn. Hãy dùng tệp gốc.' : 'Tệp đã gọn sẵn, không nén thêm được ở mức này. Nếu là bản quét, thử mức "Mạnh nhất".'); }
   $('#sau').textContent = co(ra.size);
-  taiVe(ra, boDuoi(tep.name) + ' - nén.pdf');
+  taiVe(ra, tenAnToan(boDuoi(tep.name)) + ' - nén.pdf');
 });
 motTep(t => { tep = t && t.tep; $('#truoc').textContent = t ? co(t.co) : '–'; $('#sau').textContent = '–'; });

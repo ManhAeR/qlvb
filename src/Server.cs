@@ -1503,7 +1503,7 @@ static class App
                 if (m == "GET") return J(DsYKien(id));
                 if (m == "POST")
                 {
-                    string nd = S(r.Json(), "noiDung").Trim();
+                    string nd = Nfc(S(r.Json(), "noiDung").Trim());
                     if (nd.Length == 0) throw new HttpError(400, "Chưa nhập nội dung ý kiến");
                     if (nd.Length > 2000) throw new HttpError(400, "Ý kiến dài quá 2000 ký tự");
                     return db.Tran(() =>
@@ -1522,7 +1522,7 @@ static class App
                     if (!DaXoa(id))
                     {
                         db.ExecPhu("INSERT OR IGNORE INTO doc_xem(docId, username, at) SELECT id, ?, ? FROM docs WHERE id=?", u["username"], Now(), id);
-                        db.ExecPhu("UPDATE doc_xem SET xemCuoi=? WHERE docId=? AND username=?", Now(), id, u["username"]);
+                        db.ExecPhu("UPDATE doc_xem SET xemCuoi=? WHERE docId=? AND username=? COLLATE NOCASE", Now(), id, u["username"]);
                     }
                     return GetDoc(id, u);
                 }
@@ -1857,7 +1857,7 @@ static class App
         var b = r.Json();
         string un = Regex.Replace(S(b, "username"), @"[\x00-\x1F]", " ").Trim();
         if (un.Length > 100) un = un.Substring(0, 100);
-        string tenMay = Regex.Replace(S(b, "tenMay"), @"[\x00-\x1F]", " ").Trim();
+        string tenMay = Nfc(Regex.Replace(S(b, "tenMay"), @"[\x00-\x1F]", " ").Trim());
         if (tenMay.Length > 100) tenMay = tenMay.Substring(0, 100);
         if (tenMay.Length == 0) tenMay = r.Ip;
         string pw = S(b, "password"), key = un.ToLowerInvariant() + "|" + r.Ip, may = r.Ip;
@@ -2328,7 +2328,7 @@ static class App
     // (không biết văn bản giao cho người nào). Trả về số văn bản đã cập nhật. Gọi trong lock (db.Lock).
     static int RenameAssignee(string oldName, string newName, long userId, string boi)
     {
-        string o = Nfc((oldName ?? "").Trim()), nw = (newName ?? "").Trim();
+        string o = Nfc((oldName ?? "").Trim()), nw = Nfc((newName ?? "").Trim());
         if (o.Length == 0 || nw.Length == 0) return 0;
         bool shared = db.Query("SELECT fullname FROM users WHERE id<>?", userId)
             .Any(x => CungTen(S(x["fullname"]), o));
@@ -2451,7 +2451,7 @@ static class App
         var giaoIds = new HashSet<long>();   // đã báo "văn bản mới giao" thì không báo thêm ý kiến / gia hạn của văn bản đó
         string vai = (string)u["role"]; bool coLD = CoLanhDao();
         var chuTri = new HashSet<long>();
-        var daXem = db.Query("SELECT docId, at, xemCuoi FROM doc_xem WHERE username=?", tk).ToDictionary(x => (long)x["docId"]);
+        var daXem = db.Query("SELECT docId, at, xemCuoi FROM doc_xem WHERE username=? COLLATE NOCASE", tk).ToDictionary(x => (long)x["docId"]);
         ILookup<long, Dictionary<string, object>> giaoViec;
         foreach (var d in DocSo(out giaoViec))
         {
@@ -2497,7 +2497,7 @@ static class App
         }
         // Xin gia hạn: báo mọi lãnh đạo, văn thư vào sổ văn bản đó; duyệt xong thì báo người xin (thay cho báo gia hạn chung)
         foreach (var x in db.Query("SELECT x.*, d.id AS id2, d.nam, d.soDen, d.soKyHieu, d.trichYeu, v.xemCuoi FROM xin_gia_han x JOIN docs d ON d.id=x.docId AND d.xoaLuc IS NULL " +
-            "LEFT JOIN doc_xem v ON v.docId=d.id AND v.username=? WHERE x.duyetLuc IS NULL OR x.duyetLuc>?", tk, tu))   // đang chờ duyệt thì báo mãi, dù quá 30 ngày
+            "LEFT JOIN doc_xem v ON v.docId=d.id AND v.username=? COLLATE NOCASE WHERE x.duyetLuc IS NULL OR x.duyetLuc>?", tk, tu))   // đang chờ duyệt thì báo mãi, dù quá 30 ngày
         {
             long id = (long)x["docId"]; x["id"] = id;
             bool toiXin = string.Equals(S(x["username"]), tk, StringComparison.OrdinalIgnoreCase);
@@ -2720,7 +2720,7 @@ static class App
     {
         var b = r.Json();
         long lienQuanId = ParseId(S(b, "lienQuanId"));
-        string loai = S(b, "loai").Trim();
+        string loai = Nfc(S(b, "loai").Trim());
         if (lienQuanId <= 0) throw new HttpError(400, "Chưa chọn văn bản liên quan");
         if (lienQuanId == docId) throw new HttpError(400, "Không thể liên kết văn bản với chính nó");
         if (!LOAI_LIEN_KET.Contains(loai)) throw new HttpError(400, "Loại liên kết không hợp lệ");
@@ -2846,7 +2846,7 @@ static class App
         d["xinGiaHan"] = db.Query("SELECT * FROM xin_gia_han WHERE docId=? ORDER BY id", id);
         foreach (var x in (List<Dictionary<string, object>>)d["xinGiaHan"]) { x["fullname"] = FullName(S(x["username"])); x["duyetBoiTen"] = FullName(S(x["duyetBoi"])); }
         ThemBaoCao(new List<Dictionary<string, object>> { d });
-        d["files"] = db.Query("SELECT f.id,f.name,f.size,f.uploadedBy,f.uploadedAt,IFNULL(u.fullname,f.uploadedBy) AS uploadedByTen FROM files f LEFT JOIN users u ON u.username=f.uploadedBy WHERE f.docId=? ORDER BY f.id", id);
+        d["files"] = db.Query("SELECT f.id,f.name,f.size,f.uploadedBy,f.uploadedAt,IFNULL(u.fullname,f.uploadedBy) AS uploadedByTen FROM files f LEFT JOIN users u ON u.username=f.uploadedBy COLLATE NOCASE WHERE f.docId=? ORDER BY f.id", id);
         // Đơn vị/người xử lý (tài khoản đang hoạt động có tên trong ô người xử lý) và lúc họ mở văn bản lần đầu
         string xl = S(d["nguoiXL"]);
         d["xem"] = db.Query("SELECT u.fullname, x.at FROM users u LEFT JOIN doc_xem x ON x.docId=? AND x.username=u.username COLLATE NOCASE WHERE u.active=1", id)
@@ -2977,7 +2977,7 @@ static class App
         foreach (var f in khoa)
         {
             if (!b.ContainsKey(f)) continue;
-            string moi = S(b[f]).Trim(), cu = old == null ? "" : S(old[f]);
+            string moi = Nfc(S(b[f]).Trim()), cu = old == null ? "" : Nfc(S(old[f]));
             if (moi == cu || (f == "trangThai" && old == null && (moi.Length == 0 || moi == "Chờ xử lý"))) continue;
             throw new HttpError(403, role == "canbo"
                 ? (f == "hanXL" ? "Hạn xử lý do lãnh đạo quyết định: hãy bấm \"Xin gia hạn\" trong Chi tiết văn bản"
@@ -3017,7 +3017,7 @@ static class App
     static Resp XinGiaHan(Req r, Dictionary<string, object> u, long id)
     {
         var d = LayVB(id); var b = r.Json();
-        string han = S(b, "hanMoi").Trim(), lyDo = S(b, "lyDo").Trim();
+        string han = S(b, "hanMoi").Trim(), lyDo = Nfc(S(b, "lyDo").Trim());
         if ((string)u["role"] != "canbo") throw new HttpError(403, "Chỉ cán bộ xử lý cần xin gia hạn; vai trò của bạn sửa hạn xử lý trực tiếp");
         if (DA_XONG.Contains(S(d["trangThai"]))) throw new HttpError(400, "Văn bản này đã xử lý xong");
         if (CoLanhDao() && ChoYKien(d)) throw new HttpError(400, "Văn bản đang chờ lãnh đạo cho ý kiến, chưa thể xin gia hạn");
@@ -3053,7 +3053,7 @@ static class App
     {
         var d = LayVB(id); var b = r.Json();
         object dy; if (!b.TryGetValue("dongY", out dy) || !(dy is bool)) throw new HttpError(400, "Lựa chọn không hợp lệ");
-        string lyDo = S(b, "lyDo").Trim();
+        string lyDo = Nfc(S(b, "lyDo").Trim());
         if (lyDo.Length > 500) throw new HttpError(400, "Lý do dài quá 500 ký tự");
         var ds = db.Query("SELECT * FROM xin_gia_han WHERE id=? AND docId=? AND duyetLuc IS NULL", ParseId(S(b, "id")), id);
         if (ds.Count == 0) throw new HttpError(409, "Đề nghị gia hạn này đã được duyệt hoặc đã tự đóng");
@@ -3063,7 +3063,7 @@ static class App
         db.Exec("UPDATE xin_gia_han SET duyetLuc=?, duyetBoi=?, dongY=?, lyDoDuyet=? WHERE id=?", luc, u["username"], dongY ? 1 : 0, lyDo, x["id"]);
         if (dongY && han != S(d["hanXL"]))
         {
-            if (S(d["hanXL"]).Length > 0) db.Exec("INSERT INTO gia_han(docId, at, username, hanCu, hanMoi, lyDo) VALUES(?,?,?,?,?,?)", id, luc, u["username"], d["hanXL"], han, S(x["lyDo"]) + " (đề nghị của " + nguoi + ")");
+            if (S(d["hanXL"]).Length > 0) db.Exec("INSERT INTO gia_han(docId, at, username, hanCu, hanMoi, lyDo) VALUES(?,?,?,?,?,?)", id, luc, u["username"], d["hanXL"], han, Nfc(S(x["lyDo"])) + " (đề nghị của " + nguoi + ")");
             db.Exec("UPDATE docs SET hanXL=?, capNhat=?, capNhatBoi=? WHERE id=?", han, LucSua(), u["username"], id);
         }
         string hanCuDuyet = S(d["hanXL"]).Length > 0 ? Dmy(S(d["hanXL"])) : "(chưa có hạn)";
@@ -3164,7 +3164,6 @@ static class App
     }
 
     // ---------- Tệp của văn bản mật: chỉ cảnh báo, người đính kèm quyết định ----------
-    static readonly string[] MAT_THUONG = { "", "Thường" };
     static int BacMat(string doMat)
     {
         string s = Regex.Replace(Nfc((doMat ?? "").Trim()), @"\s+", " ");
@@ -3236,7 +3235,7 @@ static class App
                 var changes = new List<string>();
                 foreach (var f in FIELDS)
                     if (S(old[f]) != S(v[f])) changes.Add(LABEL[f] + ": " + Short(S(old[f])) + " → " + Short(S(v[f])));
-                bool doiTrinhCho = suaTrinhCho && trinhCho != S(old["trinhCho"]);
+                bool doiTrinhCho = suaTrinhCho && !string.Equals(trinhCho, S(old["trinhCho"]), StringComparison.OrdinalIgnoreCase);
                 if (doiTrinhCho)
                 {
                     string tcCu = S(old["trinhCho"]);
@@ -3244,7 +3243,7 @@ static class App
                 }
                 if (changes.Count == 0 && !chiDao) return GetDoc(id, u);
                 // Gia hạn: đổi Hạn xử lý đã có -> ghi hạn cũ, hạn mới và lý do (nếu có) để không mất hạn ban đầu
-                string lyDo = S(b, "lyDoGiaHan").Trim();
+                string lyDo = Nfc(S(b, "lyDoGiaHan").Trim());
                 if (lyDo.Length > 500) throw new HttpError(400, "Lý do gia hạn dài quá 500 ký tự");
                 if (S(old["hanXL"]).Length > 0 && S(v["hanXL"]).Length > 0 && S(old["hanXL"]) != S(v["hanXL"]))
                 {
@@ -3319,16 +3318,16 @@ static class App
         if (hanXL.Length > 0 && (!IsDate(hanXL) || string.CompareOrdinal(hanXL, "1900") < 0 || string.CompareOrdinal(hanXL, "2100") >= 0))
             throw new HttpError(400, "Hạn xử lý không hợp lệ");
 
-        string lyDoGiaHan = S(b, "lyDoGiaHan").Trim();
+        string lyDoGiaHan = Nfc(S(b, "lyDoGiaHan").Trim());
         if (lyDoGiaHan.Length > 500) throw new HttpError(400, "Lý do gia hạn dài quá 500 ký tự");
 
-        string hoSo = S(b, "hoSo").Trim();
+        string hoSo = Nfc(S(b, "hoSo").Trim());
         if (hoSo.Length > 200) throw new HttpError(400, "Số, ký hiệu hồ sơ dài quá 200 ký tự");
 
-        string yKien = S(b, "yKien").Trim();
+        string yKien = Nfc(S(b, "yKien").Trim());
         if (yKien.Length > 2000) throw new HttpError(400, "Ý kiến chỉ đạo dài quá 2000 ký tự");
 
-        string nguoiXL = S(b, "nguoiXL").Trim();
+        string nguoiXL = Nfc(S(b, "nguoiXL").Trim());
         var nguoiXLInput = DsXuLy(nguoiXL).GroupBy(NameKey).Select(g => Regex.Replace(g.First(), @"\s+", " ")).ToList();
 
         if (hanhDong == "giao" && nguoiXLInput.Count == 0 && hanXL.Length == 0 && yKien.Length == 0)
@@ -3496,9 +3495,9 @@ static class App
     static Resp ThucHienBanGiao(Req r, Dictionary<string, object> u)
     {
         var b = r.Json();
-        string tu = Regex.Replace(S(b, "tu").Trim(), @"\s+", " ");
-        string sang = Regex.Replace(S(b, "sang").Trim(), @"\s+", " ");
-        string ghiChu = S(b, "ghiChu").Trim();
+        string tu = Nfc(Regex.Replace(S(b, "tu").Trim(), @"\s+", " "));
+        string sang = Nfc(Regex.Replace(S(b, "sang").Trim(), @"\s+", " "));
+        string ghiChu = Nfc(S(b, "ghiChu").Trim());
         if (tu.Length == 0) throw new HttpError(400, "Chưa chọn cán bộ bàn giao");
         if (sang.Length == 0) throw new HttpError(400, "Chưa chọn cán bộ nhận bàn giao");
         if (CungTen(tu, sang)) throw new HttpError(400, "Người nhận bàn giao phải khác người bàn giao");
@@ -3844,7 +3843,7 @@ static class App
     static string CleanName(string n)
     {
         // Không dùng Path.GetFileName: trên .NET Framework nó báo lỗi khi tên có " < > | (tệp từ máy không phải Windows)
-        n = (n ?? "").Replace('/', '\\');
+        n = Nfc(n ?? "").Replace('/', '\\');
         n = n.Substring(n.LastIndexOf('\\') + 1);
         n = Regex.Replace(n, @"[\u200E\u200F\u202A-\u202E\u2066-\u2069]", "");   // chặn ký tự đảo chiều Unicode Bidi giả mạo đuôi tệp
         foreach (char c in Path.GetInvalidFileNameChars()) n = n.Replace(c, '_');
@@ -3858,7 +3857,7 @@ static class App
         ".ws", ".wsf", ".wsh", ".ps1", ".hta", ".lnk", ".cpl", ".reg", ".jar", ".dll", ".msc", ".chm", ".application", ".msp",
         ".url", ".appref-ms", ".xll", ".msix", ".msixbundle", ".appx", ".appxbundle", ".appinstaller", ".scf", ".wsc", ".sct", ".mst", ".inf", ".settingcontent-ms", ".library-ms",
         ".docm", ".dotm", ".xlsm", ".xltm", ".xlam", ".pptm", ".potm", ".ppsm", ".ppam", ".sldm",
-        ".iso", ".img", ".vhd", ".vhdx", ".jnlp", ".search-ms", ".psm1", ".psd1", ".ps1xml" };
+        ".iso", ".img", ".vhd", ".vhdx", ".jnlp", ".search-ms", ".psm1", ".psd1", ".ps1xml", ".svg", ".svgz" };
     static long SaveFile(Dictionary<string, object> u, long docId, string soDen, string name, byte[] data, string ghiThem, bool xacNhanMat)
     {
         if (DUOI_CAM.Contains(Path.GetExtension(name).ToLowerInvariant()))
@@ -3933,7 +3932,7 @@ static class App
             var rows = db.Query("SELECT f.*, d.soDen, d.nam FROM files f JOIN docs d ON d.id=f.docId WHERE f.id=?", id);
             if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy tệp");
             var f = rows[0];
-            if (((string)u["role"] == "canbo" || (string)u["role"] == "lanhdao") && (string)f["uploadedBy"] != (string)u["username"])
+            if (((string)u["role"] == "canbo" || (string)u["role"] == "lanhdao") && !string.Equals(S(f["uploadedBy"]), S(u["username"]), StringComparison.OrdinalIgnoreCase))
                 throw new HttpError(403, "Bạn chỉ được xóa tệp do chính mình tải lên");
             string path = FilePath(id);   // lấy đường dẫn trước khi xóa dòng CSDL
             db.Exec("DELETE FROM files WHERE id=?", id);
@@ -3975,7 +3974,7 @@ static class App
             var d = new Dictionary<string, object>();
             foreach (var k in sec.Value)
             {
-                string val = src != null ? S(src, k).Trim() : "";
+                string val = src != null ? Nfc(S(src, k).Trim()) : "";
                 d[k] = val.Length > 300 ? val.Substring(0, 300) : val;
             }
             clean[sec.Key] = d;
