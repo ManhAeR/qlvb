@@ -4586,12 +4586,15 @@ async function chayMenu(m){
     if (m === 'logout') {
       await VbdTheme.luuNgay(); await api('POST', '/api/logout');
       xoaNhapYKien();
-      me = null; data = []; chonNhieu = false; chonIds.clear(); bgSeq++; bgOpenSeq++; bgDs = []; tkSeq++; tkNamesAll = null; inbgOpenSeq++; inbgDungChon = false;
+      me = null; data = []; nhapDs = nhapTk = []; ghimIds = new Set(); ghimSeq++; ghimDangGui.clear(); viewBackStack = [];
+      cheDoXem = 'so'; lichCheDo = 'thang'; lichMoc = new Date();
+      chonNhieu = false; chonIds.clear(); bgSeq++; bgOpenSeq++; bgDs = []; tkSeq++; tkNamesAll = null; inbgOpenSeq++; inbgDungChon = false;
       pdfGoiYSeq++; pdfDaTuDoc = false; pdfDangDoc = false;
       dmSeq++; dmOpenSeq++; dmLoaded = false; danhMuc = { chuan: { coQuan: [], nguoiKy: [], yKienMau: [] }, lichSu: { coQuan: [], nguoiKy: [] } };
       blSeq++; boLocDs = [];
       if (typeof capNhatDanhMucUI === 'function') capNhatDanhMucUI();
       if (typeof capNhatBoLocUI === 'function') capNhatBoLocUI();
+      if (window.VbdLichHan && typeof VbdLichHan.reset === 'function') VbdLichHan.reset();
       xoaLoc(); showView('vLogin');
     }   // người đăng nhập sau không thấy ô tìm kiếm / bộ lọc của người trước
   } catch(err) { toast(err.message, true); }
@@ -5346,7 +5349,7 @@ const xlWidth = px => Math.max(4, Math.round(px / 7 * 10) / 10);
 /* --- Tạo file Excel .xlsx thật (mỗi thông tin một cột), không cần thư viện ngoài --- */
 // Chữ ghi vào tệp Excel: tối đa 32.767 ký tự một ô, bỏ ký tự XML không cho phép (cả hai lỗi này làm Excel báo tệp hỏng), thoát & < > "
 const xe = v => {
-  let s = String(v ?? '');
+  let s = String(v ?? '').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
   if (s.length > 32767) {
     const c = s.charCodeAt(32766);
     s = s.slice(0, c >= 0xD800 && c <= 0xDBFF ? 32766 : 32767);
@@ -5403,7 +5406,7 @@ function goiXlsx(tenTrang, sheet, styles, them = '', trangAn = ''){
 function taiVe(blob, ten){
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = ten; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 function buildXlsx(rows){
   const col = i => String.fromCharCode(65 + i), last = col(BOOK_COLS.length - 1);

@@ -26,9 +26,11 @@ export async function veTrang(pdf, i, tyLe) {
 export async function docChu(pdf) {
   const ra = [];
   for (let i = 1; i <= pdf.numPages; i++) {
-    const p = await pdf.getPage(i), dong = thanhDong((await p.getTextContent()).items);
-    ra.push(dong.length ? thanhDoan(dong, p.getViewport({ scale: 1 }).width) : []);
-    p.cleanup();
+    const p = await pdf.getPage(i);
+    try {
+      const dong = thanhDong((await p.getTextContent()).items);
+      ra.push(dong.length ? thanhDoan(dong, p.getViewport({ scale: 1 }).width) : []);
+    } finally { p.cleanup(); }
   }
   return ra;
 }

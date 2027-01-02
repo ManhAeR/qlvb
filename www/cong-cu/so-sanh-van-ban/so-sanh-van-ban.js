@@ -31,14 +31,14 @@ async function docTep(f) {
   } catch (e) { console.warn(e); throw new Error(f.name + ': tệp hỏng hoặc không phải Word .docx'); }
 }
 vungTha(/\.(docx|txt)$/i, async (tep, i) => {
-  const loi = [];
+  const loi = []; let coDoi = false;
   for (const [j, f] of tep.entries()) {
     const idx = (i + j) % 2, l = ++luotO[idx];
     try {
       const nd = await docTep(f);
-      if (l === luotO[idx]) o[idx].value = nd;
+      if (l === luotO[idx]) { o[idx].value = nd; coDoi = true; }
     } catch (e) { if (l === luotO[idx]) loi.push(e.message); }
   }
-  so();
+  if (coDoi) so();
   if (loi.length) baoLoi(loi.join('\n'));
 }, i => o[i].value.trim());

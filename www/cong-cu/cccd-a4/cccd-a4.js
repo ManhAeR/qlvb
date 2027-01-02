@@ -19,7 +19,8 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang tạo PDF…', async () => {
   const d = await PDFLib.PDFDocument.create(), MM = 72 / 25.4, p = d.addPage([210 * MM, 297 * MM]), k = +$('#co').value, W = 85.6 * MM * k, H = 54 * MM * k, HO = 12 * MM;
   for (const [i, { c, vung: [x, y, w, h] }] of mat.entries()) {
     const t = document.createElement('canvas'); t.width = Math.max(1, Math.round(w * c.width)); t.height = Math.max(1, Math.round(h * c.height));
-    t.getContext('2d').drawImage(c, x * c.width, y * c.height, w * c.width, h * c.height, 0, 0, t.width, t.height);
+    const tg = t.getContext('2d'); if (!tg) throw new Error('Máy không đủ bộ nhớ cho ảnh này');
+    tg.drawImage(c, x * c.width, y * c.height, w * c.width, h * c.height, 0, 0, t.width, t.height);
     const a = await nhungJpg(d, t, .93), n = Math.min(W / t.width, H / t.height), aw = t.width * n, ah = t.height * n;   // giữ tỷ lệ, không kéo méo
     p.drawImage(a, { x: (p.getWidth() - aw) / 2, y: p.getHeight() - 25 * MM - H - i * (H + HO) + (H - ah) / 2, width: aw, height: ah });
   }

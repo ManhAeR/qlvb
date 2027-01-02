@@ -33,15 +33,21 @@ Buoc 'Ký số Authenticode'
 if ($Thu) { & "$PSScriptRoot\ky-exe.ps1" -Exe $exe -BatBuoc -KhongTimestamp }
 else { & "$PSScriptRoot\ky-exe.ps1" -Exe $exe -BatBuoc }
 
-Buoc "Kiểm thử bản $pb (khoảng 3 phút)"
+Buoc "Kiểm thử bản $pb (chia 3 đợt tránh nghẽn CPU)"
 $ps = 'powershell -NoProfile -ExecutionPolicy Bypass -File cong-cu\kiem-thu\'
-$ds = foreach ($l in "${ps}chay-kiem-thu.ps1", "${ps}kiem-tra-cua-so.ps1", "${ps}kiem-tra-cap-nhat.ps1", "${ps}kiem-tra-ky-so.ps1", 'node cong-cu\kiem-thu\kiem-tra-giao-dien.js', 'node cong-cu\kiem-thu\kiem-tra-qr.js', "`"$sh`" cong-cu/kiem-thu/kiem-tra-phien-ban.sh", 'node cong-cu\kiem-thu\kiem-tra-cong-cu.js') {
-  $psi = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', "/c `"chcp 65001 >nul & $l 2>&1`""; $psi.WorkingDirectory = $goc
-  $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
-  $p = [Diagnostics.Process]::Start($psi); @{ p = $p; ra = $p.StandardOutput.ReadToEndAsync(); l = ($l -split '[\\/]')[-1] }
-}
 $loi = $false
-foreach ($d in $ds) { $d.p.WaitForExit(); if ($d.p.ExitCode) { $loi = $true; Write-Host $d.ra.Result }; Write-Host "  $(if ($d.p.ExitCode) { 'SAI' } else { 'ĐẠT' })  $($d.l)" }
+foreach ($dot in @(
+  @("${ps}kiem-tra-cua-so.ps1", "${ps}kiem-tra-ky-so.ps1", 'node cong-cu\kiem-thu\kiem-tra-giao-dien.js', 'node cong-cu\kiem-thu\kiem-tra-qr.js', "`"$sh`" cong-cu/kiem-thu/kiem-tra-phien-ban.sh", 'node cong-cu\kiem-thu\kiem-tra-cong-cu.js'),
+  @("${ps}chay-kiem-thu.ps1"),
+  @("${ps}kiem-tra-cap-nhat.ps1")
+)) {
+  $ds = foreach ($l in $dot) {
+    $psi = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', "/c `"chcp 65001 >nul & $l 2>&1`""; $psi.WorkingDirectory = $goc
+    $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
+    $p = [Diagnostics.Process]::Start($psi); @{ p = $p; ra = $p.StandardOutput.ReadToEndAsync(); l = ($l -split '[\\/]')[-1] }
+  }
+  foreach ($d in $ds) { $d.p.WaitForExit(); if ($d.p.ExitCode) { $loi = $true; Write-Host $d.ra.Result }; Write-Host "  $(if ($d.p.ExitCode) { 'SAI' } else { 'ĐẠT' })  $($d.l)" }
+}
 if ($loi) { Dung 'có bộ kiểm thử không đạt' }
 
 Buoc 'Đóng gói và ký'

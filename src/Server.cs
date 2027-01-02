@@ -1548,16 +1548,17 @@ static class App
         // Xóa ý kiến: người viết hoặc quản trị viên
         if (a == "y-kien" && id > 0 && m == "DELETE")
         {
-            var yk = db.Query("SELECT docId, username, noiDung FROM y_kien WHERE id=?", id);
-            if (yk.Count == 0) throw new HttpError(404, "Không tìm thấy ý kiến (có thể đã bị xóa)");
-            long docId = Convert.ToInt64(yk[0]["docId"]);
-            EnsureDocAccess(u, docId);
-            if (DaXoa(docId)) throw new HttpError(400, "Văn bản này đang ở Thùng rác: hãy khôi phục trước khi sửa");
-            if ((string)u["role"] != "admin" && !string.Equals(S(yk[0]["username"]), S(u["username"]), StringComparison.OrdinalIgnoreCase))
-                throw new HttpError(403, "Chỉ người viết ý kiến hoặc quản trị viên được xóa ý kiến này");
             return db.Tran(() =>
             {
-                db.Exec("DELETE FROM y_kien WHERE id=?", id);
+                var yk = db.Query("SELECT docId, username, noiDung FROM y_kien WHERE id=?", id);
+                if (yk.Count == 0) throw new HttpError(404, "Không tìm thấy ý kiến (có thể đã bị xóa)");
+                long docId = Convert.ToInt64(yk[0]["docId"]);
+                EnsureDocAccess(u, docId);
+                if (DaXoa(docId)) throw new HttpError(400, "Văn bản này đang ở Thùng rác: hãy khôi phục trước khi sửa");
+                if ((string)u["role"] != "admin" && !string.Equals(S(yk[0]["username"]), S(u["username"]), StringComparison.OrdinalIgnoreCase))
+                    throw new HttpError(403, "Chỉ người viết ý kiến hoặc quản trị viên được xóa ý kiến này");
+                if (db.Exec("DELETE FROM y_kien WHERE id=?", id) == 0)
+                    throw new HttpError(404, "Không tìm thấy ý kiến (có thể đã bị xóa)");
                 Log(u, "Xóa ý kiến", docId, Short(S(yk[0]["noiDung"])));
                 return J(DsYKien(docId));
             });
