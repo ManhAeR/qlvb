@@ -612,13 +612,14 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
   const duocThay = (m, vai) => !m[4] || vai === 'admin' || (m[4] === 2 && vai === 'vanthu') || (m[4] === 3 && (vai === 'vanthu' || vai === 'lanhdao'));
 
 
-  // Mở app: mặc định cửa sổ mở ở trạng thái phóng to toàn màn hình (Maximized, không phải fullscreen), nên KHÔNG gọi moveTo
-  // để tránh hủy trạng thái phóng to của Windows; chỉ thu hẹp & căn giữa khi người dùng đang lưu Độ rộng cửa sổ = "Hẹp".
+  // Mở app: mặc định đặt cửa sổ thường kích thước 99,9% vùng làm việc và căn giữa (không Maximized, không Fullscreen);
+  // nếu người dùng đang lưu Độ rộng cửa sổ = "Hẹp" thì thu hẹp và căn giữa. Chỉ làm một lần cho mỗi cửa sổ (sessionStorage).
   function canGiuaLucMo() {
     try {
       if (sessionStorage.getItem('vbd_can_giua')) return;
       sessionStorage.setItem('vbd_can_giua', '1');
       if (cur.width === 'half') doiCuaSo('half');
+      else doiCuaSo('none', beCaoMD());
     } catch (e) {}
   }
   // Đưa cửa sổ kích thước w x h vào giữa vùng làm việc của màn hình (trừ thanh tác vụ)
@@ -627,21 +628,21 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     const y = (screen.availTop || 0) + Math.round((screen.availHeight - h) / 2);
     try { window.moveTo(Math.max(screen.availLeft || 0, x), Math.max(screen.availTop || 0, y)); } catch (e) {}
   }
-  // Cửa sổ app không được hẹp hơn độ rộng cửa sổ "Hẹp" = 50% bề ngang cửa sổ mặc định
-  // (cửa sổ mặc định giống AppArgs trong Server.cs: 5/6 màn hình, tối thiểu 1280, không quá vùng làm việc).
+  // Cửa sổ mặc định: 99,9% vùng làm việc của màn hình (giống AppArgs trong Server.cs); "Hẹp" = 50% bề ngang tối thiểu.
   // Chỉ cửa sổ chế độ ứng dụng (--app) mới cho trang tự đổi kích thước; tab trình duyệt thường bỏ qua resizeTo.
   // Tính lại theo màn hình hiện tại (độ phân giải có thể đổi khi đang mở app)
-  const beNgangMD = () => Math.min(Math.max(screen.width * 5 / 6, 1280), screen.availWidth);
-  const beCaoMD = () => Math.min(Math.max(screen.height * 5 / 6, 720), screen.availHeight);
-  const beNgangMin = () => Math.round(beNgangMD() / 2);
-  // Chọn "Hẹp": cửa sổ app thu về beNgangMin() và căn giữa; "Vừa màn hình": mở rộng kín vùng làm việc (trừ thanh tác vụ Windows).
+  const beNgangMD = () => Math.max(1, Math.min(screen.availWidth, Math.round(screen.availWidth * 0.999)));
+  const beCaoMD = () => Math.max(1, Math.min(screen.availHeight, Math.round(screen.availHeight * 0.999)));
+  const beNgangMin = () => Math.round(Math.min(Math.max(screen.width * 5 / 6, 1280), screen.availWidth) / 2);
+  // Chọn "Hẹp": cửa sổ app thu về beNgangMin() và căn giữa; "Vừa màn hình": mở kích thước 99,9% vùng làm việc và căn giữa.
   // Sau đó người dùng kéo cửa sổ rộng/hẹp tùy ý (không nhỏ hơn beNgangMin()), nội dung giãn theo.
   function doiCuaSo(v, h = window.outerHeight) {
     const cu = window.outerWidth;
     if (!cu) return;   // không đo được cửa sổ
     if (v !== 'half') {
-      const w = screen.availWidth, ch = screen.availHeight;
-      try { window.moveTo(screen.availLeft || 0, screen.availTop || 0); window.resizeTo(w, ch); } catch (e) {}
+      const w = beNgangMD(), ch = beCaoMD();
+      try { if (cu !== w || window.outerHeight !== ch) window.resizeTo(w, ch); } catch (e) {}
+      canGiua(w, ch);
       return;
     }
     const w = Math.round(beNgangMin());

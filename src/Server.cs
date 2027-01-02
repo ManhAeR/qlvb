@@ -5240,18 +5240,15 @@ static class Launcher
                        Environment.GetFolderPath(Environment.SpecialFolder.Programs) };
     }
 
-    // Tham số mở trình duyệt Chromium ở chế độ ứng dụng: cửa sổ tự theo độ phân giải màn hình chính,
-    // bằng 5/6 mỗi chiều (1920 x 1080 → 1600 x 900; 2560 x 1440 → 2133 x 1200), nằm giữa màn hình.
-    // Màn hình nhỏ: không nhỏ hơn APP_MIN_W x APP_MIN_H (1280 x 720) và không quá vùng làm việc (trừ thanh tác vụ).
+    // Tham số mở trình duyệt Chromium ở chế độ ứng dụng: cửa sổ thường (không Maximized, không Fullscreen)
+    // tự động mở kích thước 99,9% vùng làm việc của màn hình chính (trừ thanh tác vụ Windows), nằm giữa màn hình.
     // Số đo theo tỷ lệ hiển thị của Windows (125%, 150%...) vì chương trình không bật DPI-aware – khớp đơn vị của trình duyệt.
     // Dùng hồ sơ riêng (%LOCALAPPDATA%\QuanLyVanBan\Edge, ...\Chrome...) để cửa sổ luôn mở đúng kích thước
     // và không lẫn với trình duyệt thường ngày.
-    const int APP_MIN_W = 1280, APP_MIN_H = 720;
     public static string AppArgs(string browser, string url)
     {
-        var scr = System.Windows.Forms.Screen.PrimaryScreen;
-        var b = scr.Bounds; var wa = scr.WorkingArea;
-        int w = Math.Max(b.Width * 5 / 6, APP_MIN_W), h = Math.Max(b.Height * 5 / 6, APP_MIN_H);
+        var wa = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
+        int w = Math.Max((int)Math.Round(wa.Width * 0.999), 1), h = Math.Max((int)Math.Round(wa.Height * 0.999), 1);
         if (w > wa.Width) w = wa.Width;
         if (h > wa.Height) h = wa.Height;
         int x = wa.Left + (wa.Width - w) / 2, y = wa.Top + (wa.Height - h) / 2;
@@ -5259,8 +5256,7 @@ static class Launcher
         string sub = name == "msedge" ? "Edge" : name == "chrome" ? "Chrome" : name == "browser" ? "CocCoc" : name;
         string prof = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"QuanLyVanBan\" + sub);
         // --lang=vi: giao diện của trình duyệt trong cửa sổ app (hộp xác nhận, trình xem PDF, in...) bằng tiếng Việt
-        // --start-maximized: mở toàn màn hình dạng cửa sổ phóng to (Maximized, vẫn còn thanh tiêu đề và thanh tác vụ Windows, không phải F11 fullscreen)
-        return "--user-data-dir=\"" + prof + "\" --no-first-run --lang=vi --start-maximized --app=" + url +
+        return "--user-data-dir=\"" + prof + "\" --no-first-run --lang=vi --app=" + url +
                " --window-size=" + w + "," + h + " --window-position=" + x + "," + y;
     }
 
@@ -5547,6 +5543,7 @@ static class AppWindowIcon
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int nCmdShow);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, int m, IntPtr w, IntPtr l, int flags, int ms, out IntPtr res);
     [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, out IPropStore ps);
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -5555,9 +5552,10 @@ static class AppWindowIcon
     [StructLayout(LayoutKind.Explicit)] struct PropVar { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; [FieldOffset(8)] public long pad1; [FieldOffset(16)] public long pad2; }
     [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVar v);
 
-    const int WM_GETICON = 0x7F, WM_SETICON = 0x80, SMTO_ABORTIFHUNG = 2, SW_MAXIMIZE = 3;
+    const int WM_GETICON = 0x7F, WM_SETICON = 0x80, SMTO_ABORTIFHUNG = 2, SW_RESTORE = 9;
+    const uint SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
     static System.Drawing.Icon big, small;   // giữ suốt đời tiến trình: cửa sổ trình duyệt dùng chung HICON này
-    static readonly HashSet<IntPtr> daPhongTo = new HashSet<IntPtr>();   // mỗi cửa sổ phần mềm chỉ phóng to tự động 1 lần lúc mới mở
+    static readonly HashSet<IntPtr> daDatCo = new HashSet<IntPtr>();   // mỗi cửa sổ phần mềm chỉ đặt kích thước 99,9% đúng 1 lần lúc mới mở
 
     // Máy chủ: chạy nền suốt thời gian máy chủ bật
     public static void Start()
@@ -5599,9 +5597,18 @@ static class AppWindowIcon
             if (sb.ToString().IndexOf(Launcher.AppName, StringComparison.OrdinalIgnoreCase) < 0 || !IsAppWindow(h)) return true;
             n++;
             seen.Add(h);
-            // Tự động mở rộng toàn màn hình dạng Maximized (không phải F11 fullscreen) đúng 1 lần khi cửa sổ vừa mở,
-            // kể cả khi hồ sơ Edge/Chrome trước đó từng đóng ở kích thước nhỏ; người dùng vẫn thu nhỏ / kéo lại tự do.
-            if (daPhongTo.Add(h) && !IsZoomed(h)) ShowWindow(h, SW_MAXIMIZE);
+            // Tự động đặt cửa sổ thường (không Maximized, không Fullscreen) ở kích thước 99,9% vùng làm việc đúng 1 lần khi mới mở,
+            // kể cả khi hồ sơ Edge/Chrome trước đó từng đóng ở trạng thái Maximized hoặc kích thước nhỏ; sau đó người dùng tự do điều chỉnh.
+            if (daDatCo.Add(h))
+            {
+                if (IsZoomed(h)) ShowWindow(h, SW_RESTORE);
+                var wa = System.Windows.Forms.Screen.FromHandle(h).WorkingArea;
+                int cw = Math.Max((int)Math.Round(wa.Width * 0.999), 1), ch = Math.Max((int)Math.Round(wa.Height * 0.999), 1);
+                if (cw > wa.Width) cw = wa.Width;
+                if (ch > wa.Height) ch = wa.Height;
+                int cx = wa.Left + (wa.Width - cw) / 2, cy = wa.Top + (wa.Height - ch) / 2;
+                SetWindowPos(h, IntPtr.Zero, cx, cy, cw, ch, SWP_NOZORDER | SWP_NOACTIVATE);
+            }
             IntPtr cur;
             SendMessageTimeout(h, WM_GETICON, (IntPtr)1, IntPtr.Zero, SMTO_ABORTIFHUNG, 300, out cur);
             if (cur != big.Handle)
@@ -5612,7 +5619,7 @@ static class AppWindowIcon
             }
             return true;
         }, IntPtr.Zero);
-        daPhongTo.RemoveWhere(x => !seen.Contains(x));
+        daDatCo.RemoveWhere(x => !seen.Contains(x));
         return n;
     }
 
