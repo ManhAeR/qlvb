@@ -363,11 +363,10 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
   let cur = load();
   apply(cur);
   darkMq.addEventListener && darkMq.addEventListener('change', () => { if (cur.mode === 'auto') apply(cur); });
-  // Trang khác cùng máy (khung ngoài / trang trong khung, tab khác) vừa đổi giao diện: áp dụng ngay, không chờ lần hỏi máy chủ
-  window.addEventListener('storage', e => { if ((e.key === KEY || e.key === KEY_MD) && !suaMacDinh) { docMd(); cur = load(); apply(cur); sync(); } });
-
   // suaMacDinh = true: bảng cài đặt đang mở ở chế độ "Sửa giao diện mặc định" (quản trị viên), chỉnh trên bản nháp `nhap`
   let suaMacDinh = false, nhap = null;
+  // Trang khác cùng máy (khung ngoài / trang trong khung, tab khác) vừa đổi giao diện: áp dụng ngay, không chờ lần hỏi máy chủ
+  window.addEventListener('storage', e => { if ((e.key === KEY || e.key === KEY_MD) && !suaMacDinh && !(typeof hen !== 'undefined' && (hen || dangGui))) { docMd(); cur = load(); apply(cur); sync(); } });
 
   // Lấy giao diện mặc định + giao diện cá nhân mới nhất từ máy chủ (khi tải trang, đăng nhập/đăng xuất, quay lại cửa sổ và mỗi phút)
   function nhanMacDinh(x) {
@@ -395,7 +394,7 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     save(); apply(cur); sync();
   }
   async function kiemTraMacDinh() {
-    if (TRANG_CONG_CU) return;
+    if (TRANG_CONG_CU || trongKhung) return;
     try { const r = await fetch('/api/theme', { cache: 'no-store', credentials: 'same-origin' }); if (r.ok) nhanMacDinh(await r.json()); }
     catch (e) { /* mất kết nối: giữ giao diện hiện tại */ }
   }
@@ -429,8 +428,10 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     finally { dangGui--; }
   }
   kiemTraMacDinh();
-  window.addEventListener('focus', kiemTraMacDinh);
-  setInterval(() => { if (!document.hidden) kiemTraMacDinh(); }, 60000);
+  if (!trongKhung) {
+    window.addEventListener('focus', kiemTraMacDinh);
+    setInterval(() => { if (!document.hidden) kiemTraMacDinh(); }, 60000);
+  }
 
   function measureFooter() {
     const f = document.getElementById('siteFooter');
@@ -544,7 +545,13 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
       n.innerHTML = NAV.map(([h, t, ic]) => `<a href="${h}" title="${t}"${h === act ? ' class="active" aria-current="page"' : ''}>${ic ? iconHtml(ic) : ''}${t}</a>`).join('');
     });
     const f = document.getElementById('siteFooter');
-    if (f) { f.classList.add('site-footer'); f.innerHTML = FOOTER(); tick(); setInterval(tick, 1000); }
+    if (f) { f.classList.add('site-footer'); if (!trongKhung) { f.innerHTML = FOOTER(); tick(); setInterval(tick, 1000); } }
+    document.addEventListener('click', e => {
+      if (!e.target.closest('#btnLenDau') || document.getElementById('khung')) return;
+      const mo = document.querySelector('dialog[open]');
+      (mo ? document.querySelectorAll('dialog[open] .dlg-b') : [document.scrollingElement]).forEach(o =>
+        o && o.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }));
+    });
     buildDialog();
     measureFooter();
     window.addEventListener('resize', measureFooter);
@@ -658,7 +665,9 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     if (moi === doPhanGiai) return;
     doPhanGiai = moi;
     thuPhong();
+    document.documentElement.style.setProperty('--rong-hep', rongHep() + 'px');
     doiCuaSo((suaMacDinh ? nhap : cur).width, Math.round(beCaoMD()));
+    measureFooter();
   }
   let henNgang = 0;
   function giuBeNgang() {
@@ -779,8 +788,15 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     try { sessionStorage.setItem(HU_KEY, v); localStorage.setItem(HU_KEY, v); } catch (e) {}
     document.documentElement.dataset.hieuUng = v;
     document.querySelectorAll('iframe').forEach(f => { try { f.contentDocument.documentElement.dataset.hieuUng = v; } catch (e) {} });
-    if (!ok && !TRANG_CONG_CU) thongBao('Rất tiếc, máy tính bạn đang sử dụng chưa hỗ trợ các hiệu ứng đẹp mắt trên phần mềm này. Đừng lo nhé, các tính năng khác của phần mềm bạn vẫn dùng bình thường!',
-      'ok', 'Hiệu ứng giao diện', 'info-circle');
+    if (!ok && !TRANG_CONG_CU) {
+      const hienBao = () => {
+        const mo = document.querySelector('dialog[open]');
+        if (mo) { mo.addEventListener('close', () => setTimeout(hienBao, 200), { once: true }); return; }
+        thongBao('Rất tiếc, máy tính bạn đang sử dụng chưa hỗ trợ các hiệu ứng đẹp mắt trên phần mềm này. Đừng lo nhé, các tính năng khác của phần mềm bạn vẫn dùng bình thường!',
+          'ok', 'Hiệu ứng giao diện', 'info-circle');
+      };
+      hienBao();
+    }
   }
   if (!trongKhung && !huDaThu) {
     const batDau = () => setTimeout(chayThuHieuUng, 800);   // chờ trang tải xong cho đỡ nặng, kết quả đo chính xác hơn

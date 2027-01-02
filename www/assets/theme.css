@@ -91,6 +91,8 @@ h1,h2,h3,h4{line-height:1.25}
 :root[data-header=light] .site-nav a.active{background:var(--pri-soft);color:var(--pri-ink)}
 :root[data-header=light] .site-header button,:root[data-header=light] .site-header .btn{background:var(--input);border-color:var(--line)}
 :root[data-header=light] .site-header button:hover,:root[data-header=light] .site-header .btn:hover{background:var(--hover)}
+:root[data-header=light] .site-header .menu-list button{background:none;border-color:transparent}
+:root[data-header=light] .site-header .menu-list button:hover{background:var(--hover)}
 :root[data-header=light] .site-header button.light,:root[data-header=light] .site-header .btn.light{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
 
 /* ---------- Nút & ô nhập ---------- */
@@ -618,7 +620,13 @@ dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
 .bento-cuon{display:none}
 :root[data-bento] .bento-cuon{display:block;position:fixed;left:0;right:0;top:0;height:2px;z-index:200;pointer-events:none;
   background:linear-gradient(90deg,#38bdf8,#818cf8,#34d399);transform-origin:0 50%;transform:scaleX(0)}
-@media print{.bento-cuon{display:none!important}}
+@media print{
+  .bento-cuon{display:none!important}
+  :root[data-bento] .hero{background:#fff!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  :root[data-bento] .hero::before,:root[data-bento] .hero::after{display:none!important}
+  :root[data-bento] .hero h2{color:#000!important;-webkit-text-fill-color:#000!important;background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important}
+  :root[data-bento] .hero-ico{background:#000!important}
+}
 @media (prefers-reduced-motion:reduce){:root[data-bento] .stat{transition:none}}
 /* Máy yếu (thuHieuUng): bỏ làm mờ phía sau các ô, dùng nền đặc */
 :root[data-hieu-ung=tat][data-bento] :is(.hero,.card,.tablewrap,.stat,.filters,.tk-card,.yk-box,.ls-box,.ubox,.auth form,details.faq,.steps li,.detail .vf,dialog){

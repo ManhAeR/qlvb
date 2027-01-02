@@ -135,7 +135,7 @@ details.faq li{margin:3px 0}
       <ol>
         <li>Bấm “Vào sổ văn bản” ở đầu bảng văn bản.</li>
         <li>Phần mềm tự điền số đến tiếp theo của năm. Nhập các mục có dấu *: Ngày nhận, Số, ký hiệu, Cơ quan ban hành, Trích yếu.</li>
-        <li>Bấm “Chọn tệp đính kèm…” để thêm bản scan, tối đa 100 MB mỗi tệp, chọn được nhiều tệp cùng lúc. Với tệp PDF có lớp chữ (≤ 20 MB) trên biểu mẫu mới còn trống, phần mềm tự đọc gợi ý số ký hiệu, ngày ban hành, loại văn bản, cơ quan ban hành, trích yếu, độ khẩn, độ mật (không ghi đè ô bạn đã nhập) — hoặc bấm nút “Đọc gợi ý từ PDF” cạnh tên tệp.</li>
+        <li>Bấm “Chọn tệp đính kèm…” để thêm bản scan, tối đa 100 MB mỗi tệp, chọn được nhiều tệp cùng lúc (không nhận tệp chương trình/mã thực thi như .exe, .bat, .ps1, .js, .svg…). Với tệp PDF có lớp chữ (≤ 20 MB) trên biểu mẫu mới còn trống, phần mềm tự đọc gợi ý số ký hiệu, ngày ban hành, loại văn bản, cơ quan ban hành, trích yếu, độ khẩn, độ mật (không ghi đè ô bạn đã nhập) — hoặc bấm nút “Đọc gợi ý từ PDF” cạnh tên tệp.</li>
         <li>Chọn “Đơn vị/người xử lý” và “Hạn xử lý” rồi bấm “Lưu”.</li>
       </ol>
       <p>Văn bản trùng số, ký hiệu và cơ quan ban hành với văn bản đã có thì phần mềm hỏi lại trước khi lưu.</p>
@@ -350,7 +350,7 @@ details.faq li{margin:3px 0}
         <li>Phần mềm tự sao lưu mỗi ngày và mỗi khi tắt máy chủ, giữ 30 bản gần nhất.</li>
         <li><b>Khác → Sao lưu và Khôi phục</b>: chỉ bấm được trên chính máy chủ. Nên chọn “Sao lưu thêm” sang ổ đĩa khác hoặc USB để phòng hỏng ổ cứng.</li>
         <li>Khôi phục sẽ thay toàn bộ dữ liệu hiện tại bằng dữ liệu trong bản sao lưu. Phần mềm tự sao lưu dữ liệu hiện tại trước, sau đó mọi người phải đăng nhập lại.</li>
-        <li><b>Sức khỏe dữ liệu:</b> ngay trong hộp <b>Sao lưu và Khôi phục</b> hiển thị thanh dung lượng ổ đĩa (cảnh báo khi trống dưới 10%), dung lượng cơ sở dữ liệu, thống kê tệp đính kèm theo năm, số bản/dung lượng sao lưu, số văn bản trong Thùng rác, cảnh báo sao lưu và số văn bản “Đã xử lý” quá 30 ngày chưa lập hồ sơ (có thể lọc nhanh bằng lựa chọn <b>Đã xử lý quá 30 ngày chưa lập hồ sơ</b> trên Trang chính).</li>
+        <li><b>Sức khỏe dữ liệu:</b> ngay trong hộp <b>Sao lưu và Khôi phục</b> hiển thị thanh dung lượng ổ đĩa (cảnh báo khi trống dưới 10% hoặc dưới 2 GB), dung lượng cơ sở dữ liệu, thống kê tệp đính kèm theo năm, số bản/dung lượng sao lưu, số văn bản trong Thùng rác, cảnh báo sao lưu và số văn bản “Đã xử lý” quá 30 ngày chưa lập hồ sơ (có thể lọc nhanh bằng lựa chọn <b>Đã xử lý quá 30 ngày chưa lập hồ sơ</b> trên Trang chính).</li>
         <li>Đừng sửa tệp ngay trong thư mục data\files. Nếu tệp ở đó bị sửa hoặc hỏng, bản trước đó vẫn còn trong data\backup\Tep_dinh_kem, tên có thêm “.cu-” và ngày giờ.</li>
       </ul>
     </details>
@@ -388,7 +388,7 @@ function xem(vai) {
 }
 xem('');
 document.getElementById('hdChon').addEventListener('click', e => { const b = e.target.closest('[data-xem]'); if (b) xem(b.dataset.xem); });
-fetch('/api/me', { cache: 'no-store' }).then(r => r.json()).then(({ user }) => {
+fetch('/api/me', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(({ user }) => {
   if (!user) return;
   document.getElementById('hdQuanTri').hidden = user.role !== 'admin';
   xem(user.role);

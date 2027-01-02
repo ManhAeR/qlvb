@@ -151,12 +151,19 @@
   }
   // Chuỗi VietQR (chuẩn NAPAS 247, EMVCo) chuyển khoản vào tài khoản: bin = mã ngân hàng (MB Bank 970422),
   // stk = số tài khoản, tien = số tiền VNĐ (0: người chuyển tự nhập), noiDung = nội dung chuyển khoản (chữ không dấu, tối đa 25 ký tự)
-  function vietQR({ bin, stk, tien, noiDung }) {
-    const t = (id, v) => id + String(v.length).padStart(2, '0') + v;
-    const s = t('00', '01') + t('01', tien ? '12' : '11')
+  function vietQR({ bin, stk, tien, noiDung } = {}) {
+    const t = (id, v) => {
+      const sv = String(v ?? '');
+      const len = new TextEncoder().encode(sv).length;
+      if (len > 99) throw new RangeError('Trường VietQR ' + id + ' vượt quá 99 byte');
+      return id + String(len).padStart(2, '0') + sv;
+    };
+    const soTien = Number(tien), coTien = Number.isFinite(soTien) && soTien > 0;
+    const nd = noiDung == null ? '' : String(noiDung);
+    const s = t('00', '01') + t('01', coTien ? '12' : '11')
       + t('38', t('00', 'A000000727') + t('01', t('00', bin) + t('01', stk)) + t('02', 'QRIBFTTA'))
-      + t('53', '704') + (tien ? t('54', String(tien)) : '') + t('58', 'VN')
-      + (noiDung ? t('62', t('08', noiDung)) : '') + '6304';
+      + t('53', '704') + (coTien ? t('54', String(Math.round(soTien))) : '') + t('58', 'VN')
+      + (nd ? t('62', t('08', nd)) : '') + '6304';
     return s + crc16(s);
   }
 

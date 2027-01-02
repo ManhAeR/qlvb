@@ -333,11 +333,15 @@ static class CapNhat
     static string TenKhoaTram { get { return "Global\\QLVB-CN-TRAM-" + KhoaHash; } }
     static bool PhuDangChay()
     {
-        using (var m = new Mutex(false, TenKhoaPhu))
+        try
         {
-            try { if (!m.WaitOne(0)) return true; } catch (AbandonedMutexException) { }
-            m.ReleaseMutex(); return false;
+            using (var m = new Mutex(false, TenKhoaPhu))
+            {
+                try { if (!m.WaitOne(0)) return true; } catch (AbandonedMutexException) { }
+                m.ReleaseMutex(); return false;
+            }
         }
+        catch (UnauthorizedAccessException) { return true; }
     }
 
     // Gọi đầu tiên khi máy chủ khởi động. false = không chạy tiếp (đang cập nhật, hoặc vừa giao cho tiến trình phụ làm nốt lần dở)
@@ -369,7 +373,7 @@ static class CapNhat
                             foreach (var tenTep in new[] { TEN_TT, TEN_HD })
                             {
                                 string srcTep = Path.Combine(moiDir, tenTep);
-                                try { if (File.Exists(srcTep)) File.Copy(srcTep, Path.Combine(Root, tenTep), true); }
+                                try { if (File.Exists(srcTep)) ChepAnToan(srcTep, Path.Combine(Root, tenTep)); }
                                 catch (Exception ex) { App.Log("Không chép được " + tenTep + " khi mở khóa cập nhật: " + ex.Message); }
                             }
                             File.Delete(TepDo);
@@ -403,7 +407,10 @@ static class CapNhat
 
     public static void ChayPhu(int pid)
     {
-        using (var m = new Mutex(false, TenKhoaPhu))
+        Mutex m = null;
+        try { m = new Mutex(false, TenKhoaPhu); }
+        catch (UnauthorizedAccessException) { return; }
+        using (m)
         {
             try { if (!m.WaitOne(0)) return; } catch (AbandonedMutexException) { }
             try { ChayPhu2(pid); }
@@ -464,10 +471,24 @@ static class CapNhat
 
     static Dictionary<string, object> DocDo() { return (Dictionary<string, object>)App.Json.DeserializeObject(File.ReadAllText(TepDo)); }
 
+    // Chép nguyên tử (qua tệp tạm + Flush + thử lại nếu AV/máy trạm đang giữ khóa đọc) để tránh lỗi hỏng hoặc thiếu phien-ban.json
+    static void ChepAnToan(string src, string dst)
+    {
+        string tam = dst + ".tam";
+        File.Copy(src, tam, true);
+        try
+        {
+            using (var fs = new FileStream(tam, FileMode.Open, FileAccess.Write, FileShare.None)) fs.Flush(true);
+            ThuLai(() => { if (File.Exists(dst)) File.Replace(tam, dst, null, true); else File.Move(tam, dst); });
+        }
+        catch { try { File.Delete(tam); } catch { } throw; }
+    }
+
     static void HoanTat(Dictionary<string, object> j)
     {
         foreach (var f in new[] { TEN_HD, TEN_TT })
-            try { File.Copy(Path.Combine(Dir, "moi", f), Path.Combine(Root, f), true); } catch (Exception e) { NhatKy("Không chép được " + f + ": " + e.Message); }
+            try { string s = Path.Combine(Dir, "moi", f); if (File.Exists(s)) ChepAnToan(s, Path.Combine(Root, f)); }
+            catch (Exception e) { NhatKy("Không chép được " + f + ": " + e.Message); }
         GhiKq(true, Str(j, "tu"), Str(j, "den"), null);
         File.Delete(TepDo);
         NhatKy("Đã cập nhật từ " + Str(j, "tu") + " lên " + Str(j, "den"));
@@ -478,11 +499,18 @@ static class CapNhat
         GhiAn(TepKq, new Dictionary<string, object> { { "ok", ok }, { "tu", tu }, { "den", den }, { "loi", loi }, { "luc", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") } });
     }
 
+    static string ThoatThamSo(string x)
+    {
+        string s = Regex.Replace(x ?? "", @"(\\*)" + "\"", "$1$1\\\"");
+        s = Regex.Replace(s, @"(\\+)$", "$1$1");
+        return "\"" + s + "\"";
+    }
+
     static Process Chay(List<string> thamSo, bool choXacNhan)
     {
         var a = thamSo.Where(x => x != "--khong-mo-app").Concat(new[] { "--khong-mo-app" });   // cửa sổ phần mềm của người dùng vẫn đang mở
         if (choXacNhan) a = a.Concat(new[] { "--sau-cap-nhat" });
-        return Process.Start(new ProcessStartInfo(Exe, string.Join(" ", a.Select(x => "\"" + (x.EndsWith("\\") ? x + "\\" : x) + "\""))) { UseShellExecute = true, WorkingDirectory = Root });
+        return Process.Start(new ProcessStartInfo(Exe, string.Join(" ", a.Select(ThoatThamSo))) { UseShellExecute = true, WorkingDirectory = Root });
     }
 
     // Thay tệp: www trước, exe sau cùng. Chạy lại từ bất kỳ chỗ nào cũng được
@@ -574,6 +602,7 @@ static class CapNhat
                 {
                     c.ReceiveTimeout = c.SendTimeout = 5000;
                     var s = c.GetStream(); var bo = new byte[8192]; int n = s.Read(bo, 0, bo.Length);
+                    if (n <= 0) return;
                     string dau = Encoding.ASCII.GetString(bo, 0, n), path = dau.Split(' ').ElementAtOrDefault(1) ?? "";
                     bool tt = path.StartsWith("/api/trang-thai"), api = path.StartsWith("/api/");
                     string than = tt ? "{\"dangCapNhat\":true}" : api ? "{\"error\":\"" + CHU_CHO + "\"}"
@@ -584,7 +613,9 @@ static class CapNhat
                         + "; charset=utf-8\r\nContent-Length: " + b.Length + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
                     s.Write(h, 0, h.Length); s.Write(b, 0, b.Length); s.Flush();
                     c.Client.Shutdown(SocketShutdown.Send);
-                    while (s.Read(bo, 0, bo.Length) > 0) { }   // nhận nốt dữ liệu đang gửi, nếu không trình duyệt thấy kết nối bị ngắt
+                    c.ReceiveTimeout = 2000;
+                    var han = DateTime.UtcNow.AddSeconds(2); int daBo = 0;
+                    while (DateTime.UtcNow < han && daBo < 256 * 1024 && (n = s.Read(bo, 0, bo.Length)) > 0) daBo += n;   // xả giới hạn 2s / 256 KB
                 }
             }
             catch (Exception) { }   // máy khách ngắt kết nối
@@ -621,6 +652,7 @@ static class CapNhat
                 try
                 {
                     try { File.Delete(cuExe); } catch (Exception) { }   // cửa sổ mở từ bản cũ còn chạy: lần sau xóa
+                    if (File.Exists(cuExe)) return false;               // bản .cu còn bị giữ khóa: không tải thừa gói exe mới
                     var rq = YeuCau(url.TrimEnd('/') + "/api/may-tram/phien-ban"); rq.Proxy = null; rq.Timeout = 5000;
                     var b = DocThongTin(TaiChu(rq));
                     if (!MoiHon(b.PhienBan, FileVersionInfo.GetVersionInfo(Exe).FileVersion)) return false;   // theo tệp trên đĩa: cửa sổ khác có thể vừa thay xong
